@@ -140,9 +140,9 @@ As in the engines (PixiJS's `animations`, Phaser's `generateFrameNames` with `fr
     "sound": { "version": 1, "features": [] }
   },
   "assets": {
-    "spritesheet": { "dir": "public/assets/sprites", "tools": ["packer", "pixel"] },
-    "animation": "public/assets/sprites",
-    "level": { "dir": "public/assets/levels", "file": "maze-{id}.level.json" },
+    "spritesheet": { "dir": "assets/sprites", "tools": ["packer", "pixel"] },
+    "animation": "assets/sprites",
+    "level": { "dir": "assets/levels" },
     "sound": "src/audio/sounds"
   },
   "workFiles": "art",
@@ -163,6 +163,12 @@ As in the engines (PixiJS's `animations`, Phaser's `generateFrameNames` with `fr
 - In `@gs2d/contracts`: `validateManifest` lists every problem; `assetPlace` and `assetPath` give where an asset goes; `assetProblems(manifest, asset, tool)` says why a tool shouldn't write it (kind not read, another tool's job, sound features, a level's missing grids, values or unknown entity types); `missingClips` lists the clips no animation gives yet.
 - In the studio: the hub keeps the current game (the browser database's `games` store, v4) and shows it checked; Pixel, Packer and Levels add the game's note to their Game Studio 2D exports, and Levels names its files by `file`. With a game folder open (12.3), work files saved inside it export on save: the tools write the game-ready files where the manifest says (see the manual's "Your game's gs2d.json").
 
+## Checking a game (roadmap 12.5)
+
+`vp run game:check -- <game folder>` reads a game's folder (never writes) and checks it against its `gs2d.json`: every file of each kind in the folder and with the file name the manifest gives, against its contract; a sheet's image next to it; an animation's sprites on its sheet; levels against `requires.level`; sounds against the features the game's engine plays; and the required clips against the sheets' frame names and any animation files. Errors make it exit with 1; required clips no file gives and kinds with no files yet are warnings (the game draws or bundles its own). The check itself is `checkGame` in `@gs2d/contracts`, plain data in and out, so the hub can run it on a folder handle too.
+
+Run on a copy of the pilot game's assets with the draft `gs2d.json` (2026-11-29): its default skin sheet passes, all 36 required clips resolve from its frame names, all 15 sounds pass, and Levels' Arcade maze exported where the manifest says passes too (a test). The game adds its `gs2d.json` and a level loader next.
+
 ## The pilot game's names (agreed 2026-11-28, updated the same day)
 
 The pilot (Pac-Man, now titled "Arcade Maze Lab": the player and the enemies) reads the `spritesheet`, `animation` and `level` contracts, copied from `@gs2d/contracts` (at `dca64f1`) into its `src/assets/contracts.ts`. It draws every actor from sprite sheets through one entry, `skin.replace(asset, image?)` (`window.gameAssets` in dev builds): it validates the asset, shows it on the next frame even while paused, refuses a bad one with every problem listed, and keeps a default skin baked from its old drawings underneath (a later sheet wins per clip). One art pixel is one game pixel (the original sprites are 16 × 16); `scale`, `rotated`, `source` and pivots are honoured.
@@ -172,7 +178,18 @@ The pilot (Pac-Man, now titled "Arcade Maze Lab": the player and the enemies) re
 - **Timing is the game's, in whole game frames** (60.606 Hz, as the arcade counted; never clock time, no frame rates). The mouth follows the player's position in the tile (a 3-drawing clip is closed, half, wide as the arcade's table gives it; other counts spread over one 8-pixel chomp, so a 4-frame closed/half/wide/half works); the death is spread over its 110 frames; enemy bodies step every 8 frames (an estimate, to measure on footage); the frightened flash (14-frame halves) is a game rule choosing the clip, not an animation.
 - **The default skin** follows the names (`player.move.left/0..2`, `enemy.BLINKY.move.up/0..1`, `fruit.Cherry`, `life`…) and has no animation file. `vp run skin:export` in the game writes `default-sprites.png` and `default-sprites.sheet.json` (119 sprites, 1020 × 722, `scale` 4) to its `exports/default-skin/`, checking that every required clip resolves. Checked here: the sheet passes the contract, Packer reads all 119 sprites, and their names make 45 numbered clips.
 
+**Where the game reads** (no `public/`: a Vite game can't list it; root folders are bundled with `import.meta.glob` and hot-reloaded in dev, so **Send to game** shows up in a running dev build):
+
+- `assets/sprites/`: every `*.sheet.json`, every other `*.json` that is TexturePacker JSON (matched by its `meta.image`), every `*.animation.json` as overrides, and each sheet's image beside it. No fixed list; sheets go on top of the default skin.
+- `assets/levels/*.level.json`, any id (loader in progress). A level with the id `classic` is shown as an edited copy of the built-in maze, which the golden replays keep; Levels' **Arcade maze** names its level `classic` for this.
+- `src/audio/sounds/*.sound.json`, bundled at build time.
+- The game's `gs2d.json` places sprites and animations in `assets/sprites`, levels in `assets/levels`, sounds in `src/audio/sounds`, work files in `art`.
+
 **Level** (Levels' **Arcade maze** preset follows it, rebuilt from the game's map by `scripts/pacman-preset.ts`): `tileSize` 8, 28 × 36 cells (rows 0–2 and 34–35 are HUD rows).
+
+- **Fixed for now:** the enemy house (its `gate` and `enemy_house` cells, the four `Enemy` seats) and the `Fruit` spot stay where the arcade's are: the simulation's house logic is at fixed places, and a level that moves them is refused with that reason.
+- **Free:** walls, dots, energizers, tunnels (`tunnel` cells at both edges of a row), `no_up`, the `Player` (on a tile seam: `x` a multiple of 8, `y` a tile's centre) and the `ScatterTarget`s.
+- **Level fields** (optional): `wallColor`, `dotColor`, `gateColor`; `background` is honoured.
 
 - `collision` grid: `wall`, `gate`, `enemy_house`, `tunnel`, `no_up`. Intersections are derived by the game.
 - `collectibles` grid: `dot`, `energizer`.

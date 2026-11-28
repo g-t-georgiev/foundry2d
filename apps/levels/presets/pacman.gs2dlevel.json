@@ -216,7 +216,7 @@
   "levels": [
     {
       "uid": 4,
-      "identifier": "level_0",
+      "identifier": "classic",
       "worldX": 0,
       "worldY": 0,
       "width": 28,

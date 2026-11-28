@@ -204,6 +204,8 @@ for (const [name, [col, row]] of Object.entries(TARGETS)) {
     { [targetName.uid]: name }
   );
 }
+// The game shows a level with the id "classic" as an edited copy of its built-in maze.
+project.renameLevel(level.uid, "classic");
 project.setDefaultLevelBg("#000000");
 project.setLevelProperties(level, { bgColor: null }); // the level uses the default
 

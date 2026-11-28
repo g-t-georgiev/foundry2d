@@ -40,9 +40,9 @@ When you export in the **Game Studio 2D** format (Pixel, Packer) or with **Expor
     "sound": { "version": 1, "features": [] }
   },
   "assets": {
-    "spritesheet": { "dir": "public/assets/sprites", "tools": ["packer"] },
-    "animation": "public/assets/sprites",
-    "level": { "dir": "public/assets/levels", "file": "maze-{id}.level.json" },
+    "spritesheet": { "dir": "assets/sprites", "tools": ["packer"] },
+    "animation": "assets/sprites",
+    "level": { "dir": "assets/levels" },
     "sound": "src/audio/sounds"
   },
   "workFiles": "art",
@@ -63,4 +63,4 @@ When you export in the **Game Studio 2D** format (Pixel, Packer) or with **Expor
 | `workFiles` | Where the tools' work files (`.gs2dsprite`, `.gs2dlevel`, `.gs2dpack`) live in the game's repository.                                                                                                                                                                                                                                  |
 | `requires`  | What the game needs: animation `clips` (found in the sheets' frame names or in animation files), and for levels the `grids` with the value names each must have and the `entities` types a level may hold.                                                                                                                             |
 
-Paths stay inside the game's folder: no drive letters, no leading `/` and no `..`. The file's JSON schema is `gs2d.schema.json` in the studio's `packages/contracts/schemas/`.
+Paths stay inside the game's folder: no drive letters, no leading `/` and no `..`. For a Vite game, prefer folders the game imports (for example `assets/` at its root, read with `import.meta.glob`) over `public/`: a game can't list what's in `public/`, and Vite reloads imported files in a running dev build, so **Send to game** shows up without a restart. The file's JSON schema is `gs2d.schema.json` in the studio's `packages/contracts/schemas/`.

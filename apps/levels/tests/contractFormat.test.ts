@@ -1,4 +1,13 @@
-import { cellName, validateAsset, validateLevel, validateSpriteSheet } from "@gs2d/contracts";
+import { readFileSync } from "node:fs";
+import {
+  assetPath,
+  cellName,
+  checkGame,
+  validateAsset,
+  validateLevel,
+  validateSpriteSheet,
+  type GameManifest,
+} from "@gs2d/contracts";
 import { describe, expect, it } from "vite-plus/test";
 import {
   contractJson,
@@ -122,5 +131,25 @@ describe("the Game Studio 2D level export", () => {
       fields: { name: "INKY", inHouse: true, dir: "UP" },
     });
     expect(byId["scatter-clyde"]).toMatchObject({ type: "ScatterTarget", x: 4, y: 284 });
+  });
+
+  it("passes the pilot game's check where its gs2d.json puts it", () => {
+    const manifestText = readFileSync(
+      new URL("../../../packages/contracts/tests/fixtures/gs2d.json", import.meta.url),
+      "utf8"
+    );
+    const manifest = JSON.parse(manifestText) as GameManifest;
+    const project = createProjectFromPreset("pacman");
+    const asset = toLevelContract(project, project.levels[0]);
+    const path = assetPath(manifest, "level", asset.id)!;
+    expect(path).toBe("public/assets/levels/maze-classic.level.json");
+    const report = checkGame(
+      new Map([
+        ["gs2d.json", manifestText],
+        [path, contractJson(asset)],
+      ])
+    );
+    expect(report.found.level).toEqual([path]);
+    expect(report.errors).toEqual([]);
   });
 });

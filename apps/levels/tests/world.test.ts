@@ -18,7 +18,7 @@ describe("world model", () => {
     const first = project.levels[0];
     expect(first.worldRect(project.gridSize)).toEqual({ x: 0, y: 0, width: 224, height: 288 });
     const second = project.createLevel("level_0", 10, 10, { worldX: 300, worldY: -40 });
-    expect(second.identifier).toBe("level_1");
+    expect(second.identifier).toBe("level_0");
     expect(project.getWorldBounds()).toEqual({ x: 0, y: -40, width: 380, height: 328 });
     expect(project.levelAt(310, 0)?.uid).toBe(second.uid);
     expect(project.levelAt(250, 0)).toBeUndefined();
@@ -50,7 +50,7 @@ describe("world model", () => {
     const source = project.levels[0];
     source.doc.layers[0].set(1, 1, 1);
     const copy = project.cloneLevel(source.uid, 300, 0)!;
-    expect(copy.identifier).toBe("level_0_copy");
+    expect(copy.identifier).toBe("classic_copy");
     expect(copy.doc.layers[0].get(1, 1)).toBe(1);
     copy.doc.layers[0].set(1, 1, 0);
     expect(source.doc.layers[0].get(1, 1)).toBe(1);
@@ -69,7 +69,7 @@ describe("world commands", () => {
     history.execute(new MoveLevelCommand(project, copy.uid, { x: 300, y: 0 }, { x: 400, y: 50 }));
     history.execute(new RenameLevelCommand(project, copy, "bonus"));
     history.execute(new ReorderLevelCommand(project, 1, 0));
-    expect(project.levels.map((l) => l.identifier)).toEqual(["bonus", "level_0"]);
+    expect(project.levels.map((l) => l.identifier)).toEqual(["bonus", "classic"]);
     expect([copy.worldX, copy.worldY]).toEqual([400, 50]);
 
     const remove = new RemoveLevelCommand(project, first);
@@ -84,11 +84,11 @@ describe("world commands", () => {
     expect(refused.succeeded).toBe(false);
 
     for (let i = 0; i < 5; i++) history.undo();
-    expect(project.levels.map((l) => l.identifier)).toEqual(["level_0"]);
+    expect(project.levels.map((l) => l.identifier)).toEqual(["classic"]);
     for (let i = 0; i < 5; i++) history.redo();
     expect(project.levels.map((l) => l.identifier)).toEqual(["bonus"]);
     history.undo();
-    expect(project.levels.map((l) => l.identifier)).toEqual(["bonus", "level_0"]);
+    expect(project.levels.map((l) => l.identifier)).toEqual(["bonus", "classic"]);
   });
 
   it("persists world layout, grid and positions", () => {
@@ -100,7 +100,7 @@ describe("world commands", () => {
     expect(copy.worldLayout).toBe("gridvania");
     expect(copy.worldGrid).toEqual({ width: 112, height: 144 });
     expect(copy.levels.map((l) => [l.identifier, l.worldX, l.worldY])).toEqual([
-      ["level_0", 0, 0],
+      ["classic", 0, 0],
       ["east", 224, 0],
     ]);
   });

@@ -44,3 +44,4 @@ export function validateAsset(raw: unknown): ValidationResult {
       ]);
   }
 }
+export * from "./gameCheck";

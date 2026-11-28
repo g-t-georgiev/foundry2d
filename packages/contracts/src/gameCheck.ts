@@ -1,0 +1,149 @@
+import { validateAnimation, type AnimationAsset } from "./animation";
+import { isRecord } from "./common";
+import { validateLevel, type LevelAsset } from "./level";
+import {
+  assetPlace,
+  clipsOfSprites,
+  levelProblems,
+  soundProblems,
+  validateManifest,
+  type GameManifest,
+  type ManifestKind,
+} from "./manifest";
+import { validateSoundAsset, type SoundAsset } from "./sound";
+import { validateSpriteSheet, type SpriteSheetAsset } from "./spritesheet";
+
+/**
+ * A whole game against its gs2d.json (roadmap 12.5): every asset where the
+ * manifest says, checked against its contract and what the game requires.
+ * Plain data in, plain data out: a script reads a folder for it (`vp run
+ * game:check`), the hub can read a folder handle.
+ */
+
+/** The game's files the check needs: path (relative, "/") → text. */
+export type GameFiles = ReadonlyMap<string, string>;
+
+export interface GameReport {
+  game: string;
+  /** What the game would refuse or the studio wrote wrong. */
+  errors: string[];
+  /** Worth a look, not wrong (e.g. required clips no sheet gives: the game draws its own). */
+  warnings: string[];
+  /** What was found, kind by kind. */
+  found: Partial<Record<ManifestKind, string[]>>;
+}
+
+const KINDS: ManifestKind[] = ["spritesheet", "animation", "level", "sound"];
+
+/** The files of a kind: in its folder (not below), matching its file name. */
+function filesOf(manifest: GameManifest, kind: ManifestKind, files: GameFiles): string[] {
+  const place = assetPlace(manifest, kind);
+  if (!place) return [];
+  const prefix = place.dir ? `${place.dir}/` : "";
+  const name = new RegExp(
+    `^${place.file
+      .split("{id}")
+      .map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+      .join("[^/]+")}$`
+  );
+  return [...files.keys()]
+    .filter((path) => path.startsWith(prefix) && name.test(path.slice(prefix.length)))
+    .sort();
+}
+
+/** Checks a game's gs2d.json (the text at "gs2d.json") and every asset it places. */
+export function checkGame(files: GameFiles): GameReport {
+  const text = files.get("gs2d.json");
+  const report: GameReport = { game: "?", errors: [], warnings: [], found: {} };
+  if (text === undefined) {
+    report.errors.push("There is no gs2d.json at the game's root.");
+    return report;
+  }
+  let raw: unknown;
+  try {
+    raw = JSON.parse(text);
+  } catch (error) {
+    report.errors.push(`gs2d.json isn't valid JSON: ${(error as Error).message}`);
+    return report;
+  }
+  const { errors } = validateManifest(raw);
+  if (isRecord(raw) && typeof raw.game === "string") report.game = raw.game;
+  if (errors.length) {
+    report.errors.push(...errors.map((e) => `gs2d.json: ${e}`));
+    return report;
+  }
+  const manifest = raw as GameManifest;
+
+  const parsed = new Map<string, unknown>();
+  for (const kind of KINDS) {
+    const paths = filesOf(manifest, kind, files);
+    report.found[kind] = paths;
+    for (const path of paths) {
+      try {
+        parsed.set(path, JSON.parse(files.get(path)!));
+      } catch (error) {
+        report.errors.push(`${path} isn't valid JSON: ${(error as Error).message}`);
+      }
+    }
+  }
+  const assets = <T>(kind: ManifestKind) =>
+    (report.found[kind] ?? []).flatMap((path) =>
+      parsed.has(path) ? [{ path, asset: parsed.get(path) as T }] : []
+    );
+  const problems = (path: string, list: readonly string[]) =>
+    report.errors.push(...list.map((e) => `${path}: ${e}`));
+
+  const sheets = assets<SpriteSheetAsset>("spritesheet");
+  const sheetSprites = new Map<string, string[]>();
+  for (const { path, asset } of sheets) {
+    const { errors } = validateSpriteSheet(asset);
+    problems(path, errors);
+    if (!errors.length) {
+      sheetSprites.set(asset.id, Object.keys(asset.frames));
+      const image = `${path.slice(0, path.lastIndexOf("/") + 1)}${asset.image}`;
+      if (!files.has(image)) report.errors.push(`${path}: its image ${image} is missing.`);
+    }
+  }
+  const animations = assets<AnimationAsset>("animation");
+  for (const { path, asset } of animations) {
+    const sprites = isRecord(asset) ? sheetSprites.get(asset.sheet) : undefined;
+    problems(path, validateAnimation(asset, sprites).errors);
+    if (isRecord(asset) && !sprites) {
+      report.errors.push(`${path}: no sprite sheet with the id "${String(asset.sheet)}".`);
+    }
+  }
+  for (const { path, asset } of assets<LevelAsset>("level")) {
+    const { errors } = validateLevel(asset);
+    problems(path, errors);
+    if (!errors.length) problems(path, levelProblems(manifest, asset));
+  }
+  for (const { path, asset } of assets<SoundAsset>("sound")) {
+    const { errors } = validateSoundAsset(asset);
+    problems(path, errors);
+    if (!errors.length) problems(path, soundProblems(manifest, asset));
+  }
+
+  const asked = manifest.requires?.animation?.clips ?? [];
+  if (asked.length) {
+    const have = new Set<string>();
+    for (const sprites of sheetSprites.values())
+      for (const c of clipsOfSprites(sprites)) have.add(c);
+    for (const { asset } of animations) {
+      if (isRecord(asset) && isRecord(asset.clips))
+        for (const c of Object.keys(asset.clips)) have.add(c);
+    }
+    const missing = asked.filter((c) => !have.has(c));
+    if (missing.length) {
+      report.warnings.push(
+        `${missing.length} of the ${asked.length} required clips are in no sheet or animation (the game draws its own): ${missing.join(", ")}.`
+      );
+    }
+  }
+  // Animation files are optional: clips come from frame names.
+  for (const kind of KINDS.filter((k) => k !== "animation")) {
+    if (assetPlace(manifest, kind) && !report.found[kind]?.length) {
+      report.warnings.push(`No ${kind} files where gs2d.json puts them.`);
+    }
+  }
+  return report;
+}

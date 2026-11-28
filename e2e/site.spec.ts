@@ -361,9 +361,9 @@ test("a game's folder: its gs2d.json, its work files, and export on save", async
     .click();
   await page.keyboard.press("Control+Shift+s");
   await expect(page.locator("#statMessage")).toContainText(
-    "Exported to game: assets/levels/level_0.level.json"
+    "Exported to game: assets/levels/classic.level.json"
   );
-  const level = JSON.parse(await read("assets/levels/level_0.level.json")) as {
+  const level = JSON.parse(await read("assets/levels/classic.level.json")) as {
     kind: string;
     grids: Record<string, { values: Record<string, number> }>;
   };

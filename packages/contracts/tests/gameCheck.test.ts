@@ -1,0 +1,92 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vite-plus/test";
+import { checkGame } from "../src";
+
+const fixture = (name: string) =>
+  readFileSync(new URL(`./fixtures/${name}`, import.meta.url), "utf8");
+
+const sheet = {
+  version: 1,
+  kind: "spritesheet",
+  id: "actors",
+  name: "Actors",
+  image: "actors.png",
+  width: 32,
+  height: 16,
+  frames: {
+    "player.move.left/0": { x: 0, y: 0, w: 16, h: 16 },
+    "player.move.left/1": { x: 16, y: 0, w: 16, h: 16 },
+  },
+};
+
+/** The pilot's gs2d.json and a few of its files, by path. */
+const game = (extra: Record<string, unknown> = {}) =>
+  new Map<string, string>([
+    ["gs2d.json", fixture("gs2d.json")],
+    ["public/assets/sprites/actors.sheet.json", JSON.stringify(sheet)],
+    ["public/assets/sprites/actors.png", ""],
+    ["src/audio/sounds/waka-wa.sound.json", fixture("waka-wa.sound.json")],
+    ["src/audio/sounds/notes.txt.json", "not checked: not a sound file name"],
+    ...Object.entries(extra).map(
+      ([k, v]) => [k, typeof v === "string" ? v : JSON.stringify(v)] as [string, string]
+    ),
+  ]);
+
+describe("checking a game against its gs2d.json", () => {
+  it("finds each kind where the manifest puts it and checks it", () => {
+    const report = checkGame(game());
+    expect(report.game).toBe("Arcade Maze Lab");
+    expect(report.found).toEqual({
+      spritesheet: ["public/assets/sprites/actors.sheet.json"],
+      animation: [],
+      level: [],
+      sound: ["src/audio/sounds/waka-wa.sound.json"],
+    });
+    expect(report.errors).toEqual([]);
+    expect(report.warnings).toEqual([
+      "4 of the 5 required clips are in no sheet or animation (the game draws its own): player.death, enemy.frightened, fruit.Cherry, life.",
+      "No level files where gs2d.json puts them.",
+    ]);
+  });
+
+  it("names every problem with its file", () => {
+    const report = checkGame(
+      game({
+        "public/assets/sprites/broken.sheet.json": { ...sheet, id: "broken", image: "gone.png" },
+        "public/assets/sprites/bad.animation.json": {
+          version: 1,
+          kind: "animation",
+          id: "bad",
+          name: "Bad",
+          sheet: "actors",
+          clips: { walk: { frames: [{ sprite: "nope", ms: 100 }] } },
+        },
+        "public/assets/levels/maze-1.level.json": {
+          version: 1,
+          kind: "level",
+          id: "1",
+          name: "1",
+          tileSize: 8,
+          columns: 1,
+          rows: 1,
+          grids: { collision: { values: { wall: 1 }, cells: [0] } },
+        },
+        "src/audio/sounds/odd.sound.json": "{ nope",
+      })
+    );
+    expect(report.errors).toEqual([
+      expect.stringMatching(/^src\/audio\/sounds\/odd\.sound\.json isn't valid JSON/),
+      "public/assets/sprites/broken.sheet.json: its image public/assets/sprites/gone.png is missing.",
+      'public/assets/sprites/bad.animation.json: clips["walk"].frames[0].sprite "nope" isn\'t on the sheet.',
+      'public/assets/levels/maze-1.level.json: The "collision" grid needs the values: gate, enemy_house, tunnel, no_up.',
+      'public/assets/levels/maze-1.level.json: Arcade Maze Lab needs a "collectibles" grid.',
+    ]);
+  });
+
+  it("stops at a missing or broken gs2d.json", () => {
+    expect(checkGame(new Map()).errors).toEqual(["There is no gs2d.json at the game's root."]);
+    expect(checkGame(new Map([["gs2d.json", '{"version":2}']])).errors[0]).toBe(
+      "gs2d.json: version must be 1."
+    );
+  });
+});

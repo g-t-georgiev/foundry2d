@@ -27,7 +27,8 @@
     "format:check": "vp fmt --check .",
     "prepare": "vp config",
     "test:e2e": "playwright test -c e2e/playwright.config.ts",
-    "docs": "vpx scripts/docs.ts"
+    "docs": "vpx scripts/docs.ts",
+    "game:check": "vpx scripts/game-check.ts"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.0",
