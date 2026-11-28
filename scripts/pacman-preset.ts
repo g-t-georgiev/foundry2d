@@ -68,6 +68,7 @@ const level = project.levels[0];
 // Fresh definitions: the old layers, entities and enums go.
 for (const uid of project.defs.entities.map((d) => d.uid)) project.removeEntityDef(uid);
 for (const uid of project.defs.enums.map((d) => d.uid)) project.removeEnum(uid);
+for (const uid of project.defs.levelFields.map((f) => f.uid)) project.removeLevelField(uid);
 const oldLayers = project.defs.layers.map((l) => l.uid);
 for (const uid of oldLayers.slice(0, -1)) project.removeLayerDef(uid);
 
@@ -207,6 +208,17 @@ for (const [name, [col, row]] of Object.entries(TARGETS)) {
 // The game shows a level with the id "classic" as an edited copy of its built-in maze.
 project.renameLevel(level.uid, "classic");
 project.setDefaultLevelBg("#000000");
+// The colours the game draws the maze with, as it exports them (optional level fields).
+const COLOURS = [
+  ["wallColor", "#2121ff"],
+  ["dotColor", "#ffb8ae"],
+  ["gateColor", "#ffb8ff"],
+] as const;
+const colourFields = COLOURS.map(([identifier, defaultValue]) => {
+  const f = project.addLevelField("Color", identifier)!;
+  project.updateLevelField(f.uid, { defaultValue });
+  return f;
+});
 project.setLevelProperties(level, { bgColor: null }); // the level uses the default
 
 const out = {
@@ -238,6 +250,7 @@ const UIDS = new Map<number, number>([
   [targetName.uid, 14],
   [playerDir.uid, 15],
   [dirEnum.uid, 16],
+  ...colourFields.map((f, i) => [f.uid, 17 + i] as [number, number]),
 ]);
 const uid = (n: number) => UIDS.get(n) ?? n;
 for (const l of out.defs.layers) l.uid = uid(l.uid);
@@ -261,7 +274,13 @@ for (const l of out.levels) {
     );
   }
 }
-out.nextUid = 17;
+for (const f of out.defs.levelFields ?? []) f.uid = uid(f.uid);
+for (const l of out.levels) {
+  l.fields = Object.fromEntries(
+    Object.entries(l.fields ?? {}).map(([k, v]) => [String(uid(Number(k))), v])
+  );
+}
+out.nextUid = 20;
 
 const { format, version, preset, ...rest } = out;
 const text = `${JSON.stringify({ format, version, preset, ...rest }, null, 2)}\n`;

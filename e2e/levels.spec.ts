@@ -212,7 +212,10 @@ test.describe("with the arcade maze preset", () => {
     await dialog.getByRole("tab", { name: "Levels" }).click();
     await dialog.locator("#levelFieldType").selectOption("Int");
     await dialog.locator("#addLevelField").click();
-    await expect(dialog.locator("#levelFieldsTable input").first()).toHaveValue("int");
+    // The preset has its colour fields; the new one comes last.
+    await expect(
+      dialog.locator("#levelFieldsTable").getByLabel("Field identifier").last()
+    ).toHaveValue("int");
     await dialog.getByRole("button", { name: "Close" }).click();
     await expect(dialog).toBeHidden();
 

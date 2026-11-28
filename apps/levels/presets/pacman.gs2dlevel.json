@@ -14,7 +14,7 @@
     "height": 288
   },
   "defaultLevelBg": "#000000",
-  "nextUid": 17,
+  "nextUid": 20,
   "defs": {
     "layers": [
       {
@@ -211,7 +211,26 @@
         ]
       }
     ],
-    "levelFields": []
+    "levelFields": [
+      {
+        "uid": 17,
+        "identifier": "wallColor",
+        "type": "Color",
+        "defaultValue": "#2121ff"
+      },
+      {
+        "uid": 18,
+        "identifier": "dotColor",
+        "type": "Color",
+        "defaultValue": "#ffb8ae"
+      },
+      {
+        "uid": 19,
+        "identifier": "gateColor",
+        "type": "Color",
+        "defaultValue": "#ffb8ff"
+      }
+    ]
   },
   "levels": [
     {

@@ -73,8 +73,13 @@ describe("game JSON import", () => {
     expect(enemy.color).toBe(original.color);
     expect(enemy.fields.find((f) => f.identifier === "inHouse")?.type).toBe("Bool");
     expect(project.levels[0].entities).toHaveLength(pacman.levels[0].entities.length);
-    expect(project.defs.levelFields.map((f) => f.identifier)).toEqual(["music"]);
-    expect(Object.values(project.levels[0].fields)).toEqual(["theme.ogg"]);
+    expect(project.defs.levelFields.map((f) => f.identifier)).toEqual([
+      "wallColor",
+      "dotColor",
+      "gateColor",
+      "music",
+    ]);
+    expect(Object.values(project.levels[0].fields)).toContain("theme.ogg");
   });
 
   it("infers field types from exported values", () => {

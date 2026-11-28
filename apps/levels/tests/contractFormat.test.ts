@@ -73,7 +73,10 @@ describe("the Game Studio 2D level export", () => {
         pivot: { x: 0.5, y: 0.5 },
       })
     );
-    expect(asset.fields).toEqual({ time: expect.any(Number) as number });
+    expect(asset.fields).toMatchObject({
+      wallColor: "#2121ff",
+      time: expect.any(Number) as number,
+    });
     expect(asset.background).toBe("#000000");
   });
 
@@ -131,6 +134,12 @@ describe("the Game Studio 2D level export", () => {
       fields: { name: "INKY", inHouse: true, dir: "UP" },
     });
     expect(byId["scatter-clyde"]).toMatchObject({ type: "ScatterTarget", x: 4, y: 284 });
+    expect(asset.id).toBe("classic");
+    expect(asset.fields).toEqual({
+      wallColor: "#2121ff",
+      dotColor: "#ffb8ae",
+      gateColor: "#ffb8ff",
+    });
   });
 
   it("passes the pilot game's check where its gs2d.json puts it", () => {
