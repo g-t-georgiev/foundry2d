@@ -7,9 +7,15 @@ import {
   type ProjectBrowser,
   type SplitButton,
 } from "@gs2d/ui";
-import { downloadBlob, ProjectFiles, ProjectSession, Workspace } from "@gs2d/workspace";
+import {
+  downloadBlob,
+  gameExportNote,
+  ProjectFiles,
+  ProjectSession,
+  Workspace,
+} from "@gs2d/workspace";
 import { toCanvas } from "./canvas";
-import { frameName, spriteOfFrame } from "./export";
+import { contractAssets, frameName, spriteOfFrame } from "./export";
 import { externalizeSprites, internalizeSprites } from "./io/assets";
 import {
   filesFromDrop,
@@ -492,7 +498,16 @@ export default class Application {
       for (const { name, mime, bytes } of files) {
         downloadBlob(new Blob([bytes as Uint8Array<ArrayBuffer>], { type: mime }), name);
       }
-      this.notify(`Exported ${files.map((f) => f.name).join(", ")}`, 4000);
+      const note =
+        settings.dataFormat === "gs2d"
+          ? await gameExportNote(
+              this.session.storage,
+              contractAssets(name, this.atlas.sheets, this.animations),
+              "packer"
+            )
+          : null;
+      const exported = `Exported ${files.map((f) => f.name).join(", ")}`;
+      this.notify(note ? `${exported} · ${note}` : exported, note ? 8000 : 4000);
     } catch (error) {
       this.notify(`Export failed: ${(error as Error).message}`, 6000);
     }

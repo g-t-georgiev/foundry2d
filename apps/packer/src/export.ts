@@ -7,7 +7,14 @@ import {
   type RgbaImage,
 } from "@gs2d/atlas";
 import { createZip } from "@gs2d/core";
-import { sheetDataFiles, sheetFormat, type SheetDataFile } from "@gs2d/formats";
+import type { AnimationAsset, SpriteSheetAsset } from "@gs2d/contracts";
+import {
+  contractAnimation,
+  contractSpriteSheet,
+  sheetDataFiles,
+  sheetFormat,
+  type SheetDataFile,
+} from "@gs2d/formats";
 import { frameTags, type Animation } from "./model/animations";
 import { MAX_SHEET_SIDE, type PackSettings } from "./model/settings";
 
@@ -65,6 +72,30 @@ export function* sheetFiles(
       };
     }
   }
+}
+
+/**
+ * The Game Studio 2D contracts an export writes, at scale 1 (the other
+ * scales only differ in sizes), to check against the current game.
+ */
+export function contractAssets(
+  name: string,
+  sheets: readonly AtlasSheet[],
+  animations: readonly Animation[] = []
+): (SpriteSheetAsset | AnimationAsset)[] {
+  return sheets.flatMap((sheet, i) => {
+    const image = `${safeName(name)}${sheets.length > 1 ? `-${i}` : ""}.png`;
+    const tags = frameTags(
+      sheet.frames.map((f) => spriteOfFrame(f.filename)),
+      animations
+    );
+    const data = sheetData(sheet);
+    const options = { image, scale: 1, frameTags: tags };
+    const animation = contractAnimation(data, options);
+    return animation
+      ? [contractSpriteSheet(data, options), animation]
+      : [contractSpriteSheet(data, options)];
+  });
 }
 
 /** One file to download. */

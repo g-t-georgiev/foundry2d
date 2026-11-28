@@ -84,6 +84,16 @@ describe("MemoryStorage", () => {
     await storage.recentFiles.put({ id: "2", app: "level", name: "b", openedAt: 9, handle: null });
     expect((await storage.recentFiles.list("level")).map((r) => r.name)).toEqual(["b", "a"]);
   });
+
+  it("keeps games, the last opened first", async () => {
+    const storage = new MemoryStorage();
+    const game = { manifest: "{}", handle: null };
+    await storage.games.put({ ...game, id: "a", name: "A", openedAt: 5 });
+    await storage.games.put({ ...game, id: "b", name: "B", openedAt: 9 });
+    expect((await storage.games.list()).map((g) => g.name)).toEqual(["B", "A"]);
+    await storage.games.delete("b");
+    expect((await storage.games.list()).map((g) => g.id)).toEqual(["a"]);
+  });
 });
 
 describe("data URLs", () => {

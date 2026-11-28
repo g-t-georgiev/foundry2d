@@ -6,6 +6,7 @@ How to use the three apps. Chapters and articles are numbered in reading order; 
    - [The three apps](01-getting-started/01-the-apps.md)
    - [Projects, saving and files](01-getting-started/02-projects-and-files.md)
    - [Canvas, zoom and the status bar](01-getting-started/03-canvas.md)
+   - [Your game's gs2d.json](01-getting-started/04-game-manifest.md)
 2. **Pixel**
    - [A tour of Pixel](02-pixel/01-tour.md)
    - [Drawing tools](02-pixel/02-drawing.md)

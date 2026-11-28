@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "game": "Arcade Maze Lab",
+  "contracts": {
+    "spritesheet": 1,
+    "animation": 1,
+    "level": 1,
+    "sound": { "version": 1, "features": [] }
+  },
+  "assets": {
+    "spritesheet": { "dir": "public/assets/sprites", "tools": ["packer", "pixel"] },
+    "animation": "public/assets/sprites",
+    "level": { "dir": "public/assets/levels", "file": "maze-{id}.level.json" },
+    "sound": "src/audio/sounds"
+  },
+  "workFiles": "art",
+  "requires": {
+    "animation": {
+      "clips": ["player.move.left", "player.death", "enemy.frightened", "fruit.Cherry", "life"]
+    },
+    "level": {
+      "grids": {
+        "collision": ["wall", "gate", "enemy_house", "tunnel", "no_up"],
+        "collectibles": ["dot", "energizer"]
+      },
+      "entities": ["Player", "Enemy", "Fruit", "ScatterTarget"]
+    }
+  }
+}

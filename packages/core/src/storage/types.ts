@@ -78,6 +78,28 @@ export interface RecentFilesStore {
   delete(id: string): Promise<void>;
 }
 
+/**
+ * A game the studio works for (roadmap 12.2): its `gs2d.json`, kept as
+ * text so a broken one can still be shown with its errors.
+ */
+export interface GameRecord {
+  id: string;
+  /** The game's name from the manifest, or the file's name when it has none. */
+  name: string;
+  /** The `gs2d.json` text. */
+  manifest: string;
+  /** Where it came from: a `FileSystemFileHandle` (a folder's handle from 12.3), or null. */
+  handle: unknown;
+  openedAt: number;
+}
+
+export interface GameStore {
+  /** Most recently opened first; the first is the current game. */
+  list(): Promise<GameRecord[]>;
+  put(record: GameRecord): Promise<void>;
+  delete(id: string): Promise<void>;
+}
+
 /** Everything the editors persist in the browser. */
 export interface Storage {
   /** "indexeddb" or "memory" (data is lost on reload). */
@@ -86,6 +108,7 @@ export interface Storage {
   readonly projects: ProjectStore;
   readonly assets: AssetStore;
   readonly recentFiles: RecentFilesStore;
+  readonly games: GameStore;
 }
 
 export interface Gs2dDBSchema extends DBSchema {
@@ -93,6 +116,7 @@ export interface Gs2dDBSchema extends DBSchema {
   projects: { key: string; value: ProjectRecord; indexes: { app: string } };
   assets: { key: string; value: AssetRecord };
   recentFiles: { key: string; value: RecentFileRecord; indexes: { app: string } };
+  games: { key: string; value: GameRecord };
   /** Bookkeeping, e.g. "migrated" once the old database was copied. */
   meta: { key: string; value: { from: string | null; at: number } };
 }

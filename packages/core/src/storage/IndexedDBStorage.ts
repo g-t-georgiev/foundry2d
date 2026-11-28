@@ -1,7 +1,14 @@
 import { openDB, type IDBPDatabase } from "idb";
 import { sha256Hex } from "./hash";
 import { migrateLegacyDatabase } from "./legacy";
-import type { Gs2dDBSchema, ProjectMeta, ProjectRecord, RecentFileRecord, Storage } from "./types";
+import type {
+  GameRecord,
+  Gs2dDBSchema,
+  ProjectMeta,
+  ProjectRecord,
+  RecentFileRecord,
+  Storage,
+} from "./types";
 
 export const GS2D_DB_NAME = "gs2d";
 /**
@@ -9,8 +16,9 @@ export const GS2D_DB_NAME = "gs2d";
  * v2: `projects` (index `app`), `assets`, `recentFiles` (index `app`)
  * v3: `meta` (the database is called "gs2d" since Game Studio 2D; the old
  *     "foundry2d" one is copied into it once, see `legacy.ts`)
+ * v4: `games` (the games' `gs2d.json`, roadmap 12.2)
  */
-export const GS2D_DB_VERSION = 3;
+export const GS2D_DB_VERSION = 4;
 
 const metaOf = ({ data: _data, ...meta }: ProjectRecord): ProjectMeta => meta;
 
@@ -23,6 +31,7 @@ function upgradeDatabase(db: IDBPDatabase<Gs2dDBSchema>, oldVersion: number): vo
     db.createObjectStore("recentFiles", { keyPath: "id" }).createIndex("app", "app");
   }
   if (oldVersion < 3) db.createObjectStore("meta");
+  if (oldVersion < 4) db.createObjectStore("games", { keyPath: "id" });
 }
 
 /** `Storage` backed by one IndexedDB database. */
@@ -127,6 +136,17 @@ export class IndexedDBStorage implements Storage {
     },
     delete: async (id: string) => {
       await (await this.db).delete("recentFiles", id);
+    },
+  };
+
+  readonly games = {
+    list: async () =>
+      (await (await this.db).getAll("games")).sort((a, b) => b.openedAt - a.openedAt),
+    put: async (record: GameRecord) => {
+      await (await this.db).put("games", record);
+    },
+    delete: async (id: string) => {
+      await (await this.db).delete("games", id);
     },
   };
 }

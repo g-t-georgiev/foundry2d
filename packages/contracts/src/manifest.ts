@@ -1,11 +1,14 @@
 import { isInt, isRecord, isText, result, type ValidationResult } from "./common";
+import type { AnimationAsset } from "./animation";
+import type { LevelAsset } from "./level";
 import { SOUND_FEATURES, soundFeatures, type SoundAsset, type SoundFeature } from "./sound";
+import type { SpriteSheetAsset } from "./spritesheet";
 
 /**
  * `gs2d.json` at the root of a game's folder (roadmap 12.2): which
- * contracts the game reads, where each kind of asset goes, and where the
- * tools keep their work files. The studio writes nothing the game didn't
- * ask for.
+ * contracts the game reads, where and under which names each kind of asset
+ * is written, which tools may write it, and what the game needs. The studio
+ * writes nothing the game didn't ask for.
  */
 export interface GameManifest {
   version: 1;
@@ -18,25 +21,152 @@ export interface GameManifest {
     /** With the optional features the game's sound engine plays. */
     sound: ContractUse<SoundFeature>;
   }>;
-  /** Where each kind is written, relative to the game's folder. */
-  assets: Partial<Record<ManifestKind, string>>;
+  /** Where each kind is written: a folder relative to the game's, or the full place. */
+  assets: Partial<Record<ManifestKind, string | AssetPlace>>;
   /** Where the tools keep their work files in the game's repository. */
   workFiles?: string;
+  /** What the game needs, so a tool can say what's missing before writing. */
+  requires?: Requirements;
 }
 
 /** The kinds a manifest names. */
 export type ManifestKind = "spritesheet" | "animation" | "level" | "sound";
+
+/** The studio's tools that write assets. */
+export type ToolName = "pixel" | "packer" | "levels" | "sound";
 
 /** A contract's version, or the version and the optional features the game supports. */
 export type ContractUse<Feature extends string = string> =
   | number
   | { version: number; features?: Feature[] };
 
+/** Where and how one kind of asset is written. */
+export interface AssetPlace {
+  /** The folder, relative to the game's. */
+  dir: string;
+  /** The file name, with `{id}` for the asset's id. Defaults to "{id}.sheet.json" and so on. */
+  file?: string;
+  /** The tools that may write it. Defaults to every tool that can. */
+  tools?: ToolName[];
+}
+
+export interface Requirements {
+  /** Clip names the game asks for (every animation file together). */
+  animation?: { clips: string[] };
+  level?: {
+    /** Grid names and the value names each must define. */
+    grids?: Record<string, string[]>;
+    /** Entity types a level may hold; others are refused. */
+    entities?: string[];
+  };
+}
+
+/** A kind's place with the defaults filled in. */
+export interface ResolvedPlace {
+  dir: string;
+  file: string;
+  tools: ToolName[];
+}
+
 const KINDS = ["spritesheet", "animation", "level", "sound"] as const;
+
+/** Each kind's file name when the manifest gives none. */
+export const DEFAULT_FILES: Record<ManifestKind, string> = {
+  spritesheet: "{id}.sheet.json",
+  animation: "{id}.animation.json",
+  level: "{id}.level.json",
+  sound: "{id}.sound.json",
+};
+
+/** The tools that can write each kind (Levels writes its tilesets as sheets). */
+export const WRITERS: Record<ManifestKind, readonly ToolName[]> = {
+  spritesheet: ["pixel", "packer", "levels"],
+  animation: ["pixel", "packer"],
+  level: ["levels"],
+  sound: ["sound"],
+};
+
+const TOOL_LABELS: Record<ToolName, string> = {
+  pixel: "Pixel",
+  packer: "Packer",
+  levels: "Levels",
+  sound: "Sound",
+};
+
+const KIND_LABELS: Record<ManifestKind, string> = {
+  spritesheet: "sprite sheets",
+  animation: "animations",
+  level: "levels",
+  sound: "sounds",
+};
 
 /** A relative path inside the game's folder: no drive, no leading slash, no "..". */
 const isInsidePath = (v: unknown): v is string =>
   isText(v) && !/^([a-z]:|[\\/])/i.test(v) && !v.split(/[\\/]/).includes("..");
+
+/** A file name with `{id}` in it, ending in .json, without folders. */
+const isFilePattern = (v: unknown): v is string =>
+  isText(v) && v.includes("{id}") && v.endsWith(".json") && !/[\\/]/.test(v);
+
+const isNameList = (v: unknown): v is string[] =>
+  Array.isArray(v) && v.every(isText) && new Set(v).size === v.length;
+
+function checkPlace(kind: ManifestKind, place: unknown, errors: string[]): void {
+  const where = `assets.${kind}`;
+  if (typeof place === "string") {
+    if (!isInsidePath(place)) errors.push(`${where} must be a path inside the game's folder.`);
+    return;
+  }
+  if (!isRecord(place)) {
+    errors.push(`${where} must be a folder, or { dir, file, tools }.`);
+    return;
+  }
+  if (!isInsidePath(place.dir))
+    errors.push(`${where}.dir must be a path inside the game's folder.`);
+  if (place.file !== undefined && !isFilePattern(place.file)) {
+    errors.push(`${where}.file must be a file name with {id} in it, ending in .json.`);
+  }
+  if (place.tools !== undefined) {
+    const allowed = WRITERS[kind];
+    const bad = Array.isArray(place.tools)
+      ? place.tools.filter((t) => !allowed.includes(t as ToolName))
+      : ["(not a list)"];
+    if (bad.length) {
+      errors.push(
+        `${where}.tools: ${bad.join(", ")} can't write ${KIND_LABELS[kind]} (${allowed.join(", ")} can).`
+      );
+    }
+  }
+}
+
+function checkRequirements(raw: unknown, errors: string[]): void {
+  if (raw === undefined) return;
+  if (!isRecord(raw)) {
+    errors.push("requires must be an object.");
+    return;
+  }
+  for (const key of Object.keys(raw)) {
+    if (key !== "animation" && key !== "level") {
+      errors.push(`requires.${key} isn't something a game can require (animation, level).`);
+    }
+  }
+  const { animation, level } = raw;
+  if (animation !== undefined && !(isRecord(animation) && isNameList(animation.clips))) {
+    errors.push("requires.animation.clips must be a list of different clip names.");
+  }
+  if (level === undefined) return;
+  if (!isRecord(level)) {
+    errors.push("requires.level must be an object.");
+    return;
+  }
+  if (level.grids !== undefined) {
+    const ok = isRecord(level.grids) && Object.values(level.grids).every(isNameList);
+    if (!ok) errors.push("requires.level.grids must map grid names to lists of value names.");
+  }
+  if (level.entities !== undefined && !isNameList(level.entities)) {
+    errors.push("requires.level.entities must be a list of different entity types.");
+  }
+}
 
 export function validateManifest(raw: unknown): ValidationResult {
   if (!isRecord(raw)) return result(["gs2d.json must be a JSON object."]);
@@ -66,11 +196,13 @@ export function validateManifest(raw: unknown): ValidationResult {
   }
   if (!isRecord(raw.assets)) errors.push("assets must say where each kind goes.");
   else {
-    for (const [kind, path] of Object.entries(raw.assets)) {
-      if (!(KINDS as readonly string[]).includes(kind)) errors.push(`assets.${kind} isn't a kind.`);
-      else if (!isInsidePath(path))
-        errors.push(`assets.${kind} must be a path inside the game's folder.`);
-      else if (isRecord(raw.contracts) && !(kind in raw.contracts)) {
+    for (const [kind, place] of Object.entries(raw.assets)) {
+      if (!(KINDS as readonly string[]).includes(kind)) {
+        errors.push(`assets.${kind} isn't a kind.`);
+        continue;
+      }
+      checkPlace(kind as ManifestKind, place, errors);
+      if (isRecord(raw.contracts) && !(kind in raw.contracts)) {
         errors.push(`assets.${kind} has no matching contracts.${kind}.`);
       }
     }
@@ -78,7 +210,55 @@ export function validateManifest(raw: unknown): ValidationResult {
   if (raw.workFiles !== undefined && !isInsidePath(raw.workFiles)) {
     errors.push("workFiles must be a path inside the game's folder.");
   }
+  checkRequirements(raw.requires, errors);
   return result(errors);
+}
+
+/** Where a kind is written, with the defaults; `null` when the game doesn't read it. */
+export function assetPlace(manifest: GameManifest, kind: ManifestKind): ResolvedPlace | null {
+  const place = manifest.assets[kind];
+  if (place === undefined || manifest.contracts[kind] === undefined) return null;
+  const given = typeof place === "string" ? { dir: place } : place;
+  return {
+    dir: given.dir.replace(/[\\/]+$/, ""),
+    file: given.file ?? DEFAULT_FILES[kind],
+    tools: given.tools ?? [...WRITERS[kind]],
+  };
+}
+
+/** The path, relative to the game's folder, of the asset `id` of `kind`; `null` when not read. */
+export function assetPath(manifest: GameManifest, kind: ManifestKind, id: string): string | null {
+  const place = assetPlace(manifest, kind);
+  if (!place) return null;
+  const file = place.file.replaceAll("{id}", id);
+  return place.dir ? `${place.dir}/${file}` : file;
+}
+
+/** The manifest kind of an asset (sounds keep their contract's kinds). */
+export const assetKind = (asset: { kind: string }): ManifestKind =>
+  asset.kind === "sequence" || asset.kind === "loop" ? "sound" : (asset.kind as ManifestKind);
+
+type AnyAsset = SpriteSheetAsset | AnimationAsset | LevelAsset | SoundAsset;
+
+/**
+ * Why `tool` shouldn't write `asset` into this game, or an empty list: the
+ * game doesn't read the kind, another tool writes it, a sound uses
+ * features its engine lacks, or a level misses what the game requires.
+ */
+export function assetProblems(manifest: GameManifest, asset: AnyAsset, tool?: ToolName): string[] {
+  const kind = assetKind(asset);
+  const place = assetPlace(manifest, kind);
+  if (!place) return [`${manifest.game} doesn't read ${KIND_LABELS[kind]}.`];
+  const problems: string[] = [];
+  if (tool && !place.tools.includes(tool)) {
+    const who = place.tools.map((t) => TOOL_LABELS[t]).join(", ") || "no tool";
+    problems.push(
+      `${manifest.game}'s gs2d.json lets ${who} write its ${KIND_LABELS[kind]}, not ${TOOL_LABELS[tool]}.`
+    );
+  }
+  if (kind === "sound") problems.push(...soundProblems(manifest, asset as SoundAsset));
+  if (kind === "level") problems.push(...levelProblems(manifest, asset as LevelAsset));
+  return problems;
 }
 
 /**
@@ -93,4 +273,42 @@ export function soundProblems(manifest: GameManifest, sound: SoundAsset): string
   return missing.length
     ? [`${manifest.game}'s sound engine doesn't play: ${missing.join(", ")}.`]
     : [];
+}
+
+/** What a level misses of the game's `requires.level`, or holds that the game doesn't know. */
+export function levelProblems(manifest: GameManifest, level: LevelAsset): string[] {
+  const needs = manifest.requires?.level;
+  if (!needs) return [];
+  const problems: string[] = [];
+  for (const [grid, values] of Object.entries(needs.grids ?? {})) {
+    const have = level.grids[grid];
+    if (!have) {
+      problems.push(`${manifest.game} needs a "${grid}" grid.`);
+      continue;
+    }
+    const missing = values.filter((v) => !(v in have.values));
+    if (missing.length) {
+      problems.push(`The "${grid}" grid needs the values: ${missing.join(", ")}.`);
+    }
+  }
+  if (needs.entities) {
+    const known = new Set(needs.entities);
+    const unknown = [...new Set((level.entities ?? []).map((e) => e.type))].filter(
+      (t) => !known.has(t)
+    );
+    if (unknown.length) {
+      problems.push(`${manifest.game} doesn't know the entity types: ${unknown.join(", ")}.`);
+    }
+  }
+  return problems;
+}
+
+/**
+ * The clips of `requires.animation` no animation file gives yet. Not a
+ * reason to refuse a file: the game may draw those itself.
+ */
+export function missingClips(manifest: GameManifest, animations: AnimationAsset[]): string[] {
+  const clips = manifest.requires?.animation?.clips ?? [];
+  const have = new Set(animations.flatMap((a) => Object.keys(a.clips)));
+  return clips.filter((c) => !have.has(c));
 }

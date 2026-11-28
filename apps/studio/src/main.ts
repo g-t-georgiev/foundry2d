@@ -14,6 +14,7 @@ import {
   toolForFile,
   type FileHandleLike,
 } from "@gs2d/workspace";
+import { GameSection } from "./game";
 import { TOURS } from "./help";
 import { toolOf, TOOLS, toolUrl, type Tool } from "./tools";
 
@@ -337,7 +338,9 @@ renderToolLinks();
 renderNew();
 const library = new Library(storage);
 bindStorage(storage, library);
+const game = new GameSection(storage, $("#gameSection"));
 const ready = Promise.all([
+  game.load(),
   unsavedWork(storage).then(renderContinue),
   library.load(),
   renderRecent(storage),
@@ -359,4 +362,4 @@ addEventListener("pageshow", (ev) => {
 });
 
 // Exposed for debugging and tests.
-Object.assign(window, { studio: { storage, ready } });
+Object.assign(window, { studio: { storage, ready, game } });

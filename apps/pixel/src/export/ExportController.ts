@@ -1,4 +1,5 @@
-import { downloadBlob } from "@gs2d/workspace";
+import type { Storage } from "@gs2d/core";
+import { downloadBlob, gameExportNote } from "@gs2d/workspace";
 import type { Sprite } from "../model/Sprite";
 import {
   compositeFrame,
@@ -94,8 +95,23 @@ export class ExportController {
   constructor(
     private readonly sprite: Sprite,
     private readonly getName: () => string,
-    private readonly getActiveLayerId: () => string | null
+    private readonly getActiveLayerId: () => string | null,
+    /** Where the current game is kept, to check Game Studio 2D exports against it. */
+    private readonly storage?: Storage
   ) {}
+
+  /** What the current game says about Game Studio 2D data files, as " · …", or "". */
+  private async gameNote(
+    data: readonly { text: string }[],
+    format: SheetFormatId
+  ): Promise<string> {
+    if (format !== "gs2d" || !this.storage) return "";
+    const assets = data.map(
+      (f) => JSON.parse(f.text) as Parameters<typeof gameExportNote>[1][number]
+    );
+    const note = await gameExportNote(this.storage, assets, "pixel");
+    return note ? ` · ${note}` : "";
+  }
 
   get frameCount(): number {
     return this.sprite.frames.length;
@@ -233,10 +249,11 @@ export class ExportController {
         })
       : [];
 
+    const note = options.data === "none" ? "" : await this.gameNote(data, options.data);
     if (options.output === "files" || !data.length) {
       downloadBlob(png, imageName);
       for (const f of data) downloadBlob(new Blob([f.text], { type: f.mime }), f.name);
-      return [imageName, ...data.map((f) => f.name)].join(" + ");
+      return [imageName, ...data.map((f) => f.name)].join(" + ") + note;
     }
     const zip = createZip([
       { name: imageName, data: new Uint8Array(await png.arrayBuffer()) },
@@ -244,7 +261,7 @@ export class ExportController {
     ]);
     const zipName = `${base}-spritesheet.zip`;
     downloadBlob(new Blob([zip as Uint8Array<ArrayBuffer>], { type: "application/zip" }), zipName);
-    return zipName;
+    return zipName + note;
   }
 
   /** Animated GIF using each frame's duration. */

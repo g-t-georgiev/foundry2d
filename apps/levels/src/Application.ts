@@ -20,8 +20,10 @@ import {
   ProjectFiles,
   ProjectSession,
   Workspace,
+  currentGame,
   downloadBlob,
   editorBlock,
+  gameExportNote,
   readBoolean,
   readCamera,
   readInteger,
@@ -85,6 +87,7 @@ import {
   isGameFormat,
   toGameFormat,
 } from "./io/gameFormat";
+import { assetPlace } from "@gs2d/contracts";
 import { externalizeAssets, internalizeAssets } from "./io/assets";
 import {
   contractJson,
@@ -742,7 +745,7 @@ export default class Application {
   /** Runs an export action: one of the split button's options ("json", "gs2d", "csv"…). */
   runExport(action: string): void {
     if (action === "csv") this.exportCsv();
-    else if (action === "gs2d") this.exportContract();
+    else if (action === "gs2d") void this.exportContract();
     else if (action === "png") void this.exportPng(false);
     else if (action === "png-layer") void this.exportPng(true);
     else if (action === "copy-array") void this.copyActiveLayer();
@@ -794,16 +797,30 @@ export default class Application {
    * The level as Game Studio 2D's level contract, with a sprite sheet and
    * the image of every tileset it uses, in one ZIP.
    */
-  exportContract(): void {
+  async exportContract(): Promise<void> {
     const level = this.exportLevel();
     const encoder = new TextEncoder();
     const json = (value: unknown) => encoder.encode(contractJson(value));
     const base = this.exportBaseName(level);
+    const game = (await currentGame(this.session.storage))?.manifest ?? null;
+    // Files are named as the current game's gs2d.json says, when there is one.
+    const fileName = (kind: "level" | "spritesheet", id: string, fallback: string) => {
+      const place = game && assetPlace(game, kind);
+      return place ? place.file.replaceAll("{id}", id) : fallback;
+    };
+    const asset = toLevelContract(this.project, level);
+    const sheets = levelTilesets(this.project).map((tileset) => ({
+      tileset,
+      sheet: tilesetSheet(tileset),
+    }));
     const entries: { name: string; data: Uint8Array }[] = [
-      { name: `${base}.level.json`, data: json(toLevelContract(this.project, level)) },
+      { name: fileName("level", asset.id, `${base}.level.json`), data: json(asset) },
     ];
-    for (const tileset of levelTilesets(this.project)) {
-      entries.push({ name: `${tileset.identifier}.sheet.json`, data: json(tilesetSheet(tileset)) });
+    for (const { tileset, sheet } of sheets) {
+      entries.push({
+        name: fileName("spritesheet", sheet.id, `${sheet.id}.sheet.json`),
+        data: json(sheet),
+      });
       if (tileset.image.dataUrl.startsWith("data:")) {
         const { bytes } = dataUrlToBytes(tileset.image.dataUrl);
         entries.push({ name: tilesetImageName(tileset), data: bytes });
@@ -814,7 +831,13 @@ export default class Application {
       new Blob([zip as Uint8Array<ArrayBuffer>], { type: "application/zip" }),
       `${base}-gs2d.zip`
     );
-    this.showMessage(`Exported ${level.identifier} for Game Studio 2D`);
+    const note = await gameExportNote(
+      this.session.storage,
+      [asset, ...sheets.map((s) => s.sheet)],
+      "levels"
+    );
+    const exported = `Exported ${level.identifier} for Game Studio 2D`;
+    this.showMessage(note ? `${exported} · ${note}` : exported, note ? 8000 : 2500);
   }
 
   /** One CSV per layer; zipped when there is more than one. */

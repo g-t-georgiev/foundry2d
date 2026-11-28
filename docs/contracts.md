@@ -114,14 +114,14 @@ Status: **draft for review** with the pilot game and Sound DSP Studio; the sound
 - **Not in the contract yet:** auto-layer tile stacks (a cell keeps its top tile); they can come as an optional field within version 1.
 - **Checked:** the tests validate every file the exporters write against the contracts, and read sheets back.
 
-## The manifest (draft, roadmap 12.2)
+## The manifest (roadmap 12.2)
 
-`gs2d.json` at the root of a game's folder tells the studio what the game reads and where it goes:
+`gs2d.json` at the root of a game's folder tells the studio what the game reads, where and under which names each kind goes, which tools may write it, and what the game needs:
 
 ```json
 {
   "version": 1,
-  "game": "Pac-Man",
+  "game": "Arcade Maze Lab",
   "contracts": {
     "spritesheet": 1,
     "animation": 1,
@@ -129,22 +129,32 @@ Status: **draft for review** with the pilot game and Sound DSP Studio; the sound
     "sound": { "version": 1, "features": [] }
   },
   "assets": {
-    "spritesheet": "public/assets/sprites",
+    "spritesheet": { "dir": "public/assets/sprites", "tools": ["packer", "pixel"] },
     "animation": "public/assets/sprites",
-    "level": "public/assets/levels",
+    "level": { "dir": "public/assets/levels", "file": "maze-{id}.level.json" },
     "sound": "src/audio/sounds"
   },
-  "workFiles": "art"
+  "workFiles": "art",
+  "requires": {
+    "animation": { "clips": ["player.move.left", "player.death"] },
+    "level": {
+      "grids": { "collision": ["wall", "gate", "enemy_house", "tunnel", "no_up"] },
+      "entities": ["Player", "Enemy", "Fruit", "ScatterTarget"]
+    }
+  }
 }
 ```
 
 - `contracts`: the kinds and versions the game reads; the studio writes nothing else.
-- `assets`: where each kind is written, relative to the game's folder.
+- `assets`: per kind, a folder relative to the game's, or `{ dir, file, tools }`: `file` is the name with `{id}` (defaults `{id}.sheet.json`, `{id}.animation.json`, `{id}.level.json`, `{id}.sound.json`) and `tools` the tools that may write it (`pixel`, `packer`, `levels`, `sound`; by default every tool that can: Levels writes its tilesets as sheets).
 - `workFiles`: where the tools keep their work files (`.gs2dsprite`…) in the game's repository.
+- `requires`: the animation clips the game asks for (across all animation files: the game may draw the rest itself), and for levels the grids with their value names and the entity types a level may hold.
+- In `@gs2d/contracts`: `validateManifest` lists every problem; `assetPlace` and `assetPath` give where an asset goes; `assetProblems(manifest, asset, tool)` says why a tool shouldn't write it (kind not read, another tool's job, sound features, a level's missing grids, values or unknown entity types); `missingClips` lists the clips no animation gives yet.
+- In the studio: the hub keeps the current game (the browser database's `games` store, v4) and shows it checked; Pixel, Packer and Levels add the game's note to their Game Studio 2D exports, and Levels names its files by `file`. 12.3 reads it from the game's folder and writes there.
 
 ## The pilot game's names (agreed 2026-11-28)
 
-The pilot (Pac-Man, now titled "Arcade Maze Lab": the player and the enemies) reads the `spritesheet`, `animation` and `level` contracts, copied from `@gs2d/contracts` for now. It loads assets through one `replace(asset)` entry, which takes a validated contract object (and a sheet's image), so the channel for live updates (12.4) stays open.
+The pilot (Pac-Man, now titled "Arcade Maze Lab": the player and the enemies) reads the `spritesheet`, `animation` and `level` contracts, copied from `@gs2d/contracts` (at `dca64f1`). It draws every actor from sheets and clips through one entry, `skin.replace(asset, image?)` (`window.gameAssets` in dev builds): it validates the asset (an animation against its sheet's sprites), shows it on the next frame even while paused, refuses a bad one with every problem listed, and keeps a default skin baked from its old drawings underneath. One art pixel is one game pixel (the original sprites are 16 × 16); `scale`, `rotated`, `source` and pivots are honoured.
 
 **Level** (Levels' **Arcade maze** preset follows it, rebuilt from the game's map by `scripts/pacman-preset.ts`): `tileSize` 8, 28 × 36 cells (rows 0–2 and 34–35 are HUD rows).
 
@@ -154,19 +164,20 @@ The pilot (Pac-Man, now titled "Arcade Maze Lab": the player and the enemies) re
 
 **Animation clips**, drawn with pivot 0.5, 0.5 unless the sheet says otherwise; `frames` at `fpsBasis` 60.606 or `ms`:
 
-| Clips                                                                                     | Playback | Notes                                                                    |
-| ----------------------------------------------------------------------------------------- | -------- | ------------------------------------------------------------------------ |
-| `player.move.left`, `.right`, `.up`, `.down`                                              | loop     | 4 frames; stepped by distance moved (durations ignored); frame 0 at rest |
-| `player.death`                                                                            | once     | about 11 frames                                                          |
-| `player.giant.move.right`                                                                 | loop     | the intermission's giant; falls back to `player.move.right` at 2×        |
-| `enemy.<NAME>.move.<dir>` (BLINKY, PINKY, INKY, CLYDE × left, right, up, down)            | loop     | 2 frames, eyes looking that way                                          |
-| `enemy.frightened`, `enemy.frightened.flash`                                              | loop     | 2 frames each, alternated near the end of frightened time                |
-| `enemy.eyes.<dir>`                                                                        | –        | 1 frame each                                                             |
-| `fruit.Cherry`, `.Strawberry`, `.Peach`, `.Apple`, `.Melon`, `.Galaxian`, `.Bell`, `.Key` | –        | 1 frame each, also in the HUD                                            |
-| `life`                                                                                    | –        | 1 frame; falls back to a `player.move.left` frame                        |
-| `score.200`, `.400`, `.800`, `.1600`; `score.100` … `score.5000` (fruit)                  | –        | optional; the game falls back to text                                    |
+| Clips                                                                                     | Playback | Notes                                                                            |
+| ----------------------------------------------------------------------------------------- | -------- | -------------------------------------------------------------------------------- |
+| `player.move.left`, `.right`, `.up`, `.down`                                              | loop     | 4 frames; stepped by distance moved (durations ignored); frame 0 at rest         |
+| `player.death`                                                                            | once     | about 11 frames                                                                  |
+| `player.giant.move.left`, `.right` (optional)                                             | loop     | the intermission's giant; falls back to `player.move.*` at 2.3×                  |
+| `enemy.<NAME>.move.<dir>` (BLINKY, PINKY, INKY, CLYDE × left, right, up, down)            | loop     | 2 frames or more (the default has 6), eyes looking that way                      |
+| `enemy.frightened`, `enemy.frightened.flash`                                              | loop     | alternated near the end of frightened time                                       |
+| `enemy.frightened.ending` (optional)                                                      | loop     | with reduced flashing, the steady look instead; falls back to `enemy.frightened` |
+| `enemy.eyes.<dir>`                                                                        | –        | 1 frame each                                                                     |
+| `fruit.Cherry`, `.Strawberry`, `.Peach`, `.Apple`, `.Melon`, `.Galaxian`, `.Bell`, `.Key` | –        | 1 frame each, also in the HUD                                                    |
+| `life`                                                                                    | –        | 1 frame; falls back to a `player.move.left` frame                                |
+| `score.200`, `.400`, `.800`, `.1600`; `score.100` … `score.5000` (fruit)                  | –        | optional; the game falls back to text                                            |
 
-Later, optional: maze wall tiles, `dot`, `energizer`. The game draws its actors in code today; until a sheet is supplied, a default skin baked from those drawings keeps its look.
+Any clip may have a `<clip>.colorblind` variant, used first with the colourblind palette. Later, optional: maze wall tiles, `dot`, `energizer`. The game's default skin is itself a valid sheet and animation (58 clips, durations in `frames` at 60.606).
 
 ## The sound contract (decided 2026-11-28)
 

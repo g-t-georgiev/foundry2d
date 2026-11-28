@@ -13,6 +13,12 @@ export const TOURS: Tour[] = [
         text: "Tools for 2D games: Pixel for sprites, Levels for maps, Packer for spritesheets. This page is where you start and come back to.",
       },
       {
+        target: "#gameSection",
+        title: "Your game",
+        text: "Open your game's gs2d.json: what it reads, where each kind of asset goes and what it needs. The tools check their exports against it.",
+        link: more("getting-started/game-manifest"),
+      },
+      {
         target: "#newSection",
         title: "Start something new",
         text: "Each tool's templates: sprite sizes, level presets like an arcade maze, packs set up for an engine. A click opens the tool with it.",

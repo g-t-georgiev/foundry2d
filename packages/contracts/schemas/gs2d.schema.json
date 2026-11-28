@@ -36,24 +36,56 @@
           "type": "object",
           "properties": {
             "spritesheet": {
-              "type": "string"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "$ref": "#/definitions/AssetPlace"
+                }
+              ]
             },
             "animation": {
-              "type": "string"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "$ref": "#/definitions/AssetPlace"
+                }
+              ]
             },
             "level": {
-              "type": "string"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "$ref": "#/definitions/AssetPlace"
+                }
+              ]
             },
             "sound": {
-              "type": "string"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "$ref": "#/definitions/AssetPlace"
+                }
+              ]
             }
           },
           "additionalProperties": false,
-          "description": "Where each kind is written, relative to the game's folder."
+          "description": "Where each kind is written: a folder relative to the game's, or the full place."
         },
         "workFiles": {
           "type": "string",
           "description": "Where the tools keep their work files in the game's repository."
+        },
+        "requires": {
+          "$ref": "#/definitions/Requirements",
+          "description": "What the game needs, so a tool can say what's missing before writing."
         }
       },
       "required": [
@@ -63,7 +95,7 @@
         "assets"
       ],
       "additionalProperties": false,
-      "description": "`gs2d.json` at the root of a game's folder (roadmap 12.2): which contracts the game reads, where each kind of asset goes, and where the tools keep their work files. The studio writes nothing the game didn't ask for."
+      "description": "`gs2d.json` at the root of a game's folder (roadmap 12.2): which contracts the game reads, where and under which names each kind of asset is written, which tools may write it, and what the game needs. The studio writes nothing the game didn't ask for."
     },
     "ContractUse": {
       "anyOf": [
@@ -124,6 +156,86 @@
         "envelope",
         "noise"
       ]
+    },
+    "AssetPlace": {
+      "type": "object",
+      "properties": {
+        "dir": {
+          "type": "string",
+          "description": "The folder, relative to the game's."
+        },
+        "file": {
+          "type": "string",
+          "description": "The file name, with `{id}` for the asset's id. Defaults to \"{id}.sheet.json\" and so on."
+        },
+        "tools": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ToolName"
+          },
+          "description": "The tools that may write it. Defaults to every tool that can."
+        }
+      },
+      "required": [
+        "dir"
+      ],
+      "additionalProperties": false,
+      "description": "Where and how one kind of asset is written."
+    },
+    "ToolName": {
+      "type": "string",
+      "enum": [
+        "pixel",
+        "packer",
+        "levels",
+        "sound"
+      ],
+      "description": "The studio's tools that write assets."
+    },
+    "Requirements": {
+      "type": "object",
+      "properties": {
+        "animation": {
+          "type": "object",
+          "properties": {
+            "clips": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "clips"
+          ],
+          "additionalProperties": false,
+          "description": "Clip names the game asks for (every animation file together)."
+        },
+        "level": {
+          "type": "object",
+          "properties": {
+            "grids": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "description": "Grid names and the value names each must define."
+            },
+            "entities": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Entity types a level may hold; others are refused."
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
     }
   },
   "$id": "https://gs2d.dev/schemas/gs2d.schema.json",

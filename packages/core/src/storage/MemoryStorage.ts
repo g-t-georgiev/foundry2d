@@ -1,5 +1,12 @@
 import { sha256Hex } from "./hash";
-import type { AssetRecord, ProjectMeta, ProjectRecord, RecentFileRecord, Storage } from "./types";
+import type {
+  AssetRecord,
+  GameRecord,
+  ProjectMeta,
+  ProjectRecord,
+  RecentFileRecord,
+  Storage,
+} from "./types";
 
 const byUpdated = (a: ProjectMeta, b: ProjectMeta) => b.updatedAt - a.updatedAt;
 const metaOf = ({ data: _data, ...meta }: ProjectRecord): ProjectMeta => meta;
@@ -21,6 +28,7 @@ export class MemoryStorage implements Storage {
   private readonly projectMap = new Map<string, ProjectRecord>();
   private readonly assetMap = new Map<string, AssetRecord>();
   private readonly recentMap = new Map<string, RecentFileRecord>();
+  private readonly gameMap = new Map<string, GameRecord>();
 
   readonly recovery = {
     saveRecovery: (key: string, data: Uint8Array): Promise<void> => {
@@ -99,6 +107,19 @@ export class MemoryStorage implements Storage {
     },
     delete: (id: string): Promise<void> => {
       this.recentMap.delete(id);
+      return done();
+    },
+  };
+
+  readonly games = {
+    list: (): Promise<GameRecord[]> =>
+      Promise.resolve([...this.gameMap.values()].sort((a, b) => b.openedAt - a.openedAt)),
+    put: (record: GameRecord): Promise<void> => {
+      this.gameMap.set(record.id, { ...record });
+      return done();
+    },
+    delete: (id: string): Promise<void> => {
+      this.gameMap.delete(id);
       return done();
     },
   };

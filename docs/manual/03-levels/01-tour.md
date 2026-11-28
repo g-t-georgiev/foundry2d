@@ -7,7 +7,7 @@ Levels builds the levels of a game on grids. It follows the model of [LDtk](http
 ## Concepts
 
 - A **project** holds a **world** of **levels**, and the **definitions** they share.
-- A **level** is a rectangle of cells (its size in cells times the **grid size** in pixels, 8 px in the Pac-Man preset). Each level has its own name, background, field values and content.
+- A **level** is a rectangle of cells (its size in cells times the **grid size** in pixels, 8 px in the Arcade maze preset). Each level has its own name, background, field values and content.
 - **Layers** are defined once for the whole project and exist in every level. There are three types:
   - **IntGrid:** a number per cell, each with a name and colour, for things like walls, water or pellets. Games read these as data.
   - **Tiles:** a tile from a **tileset** image per cell, painted by hand or **generated** from an IntGrid layer by rules (an auto-layer).

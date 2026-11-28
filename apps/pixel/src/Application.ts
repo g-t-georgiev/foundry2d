@@ -173,7 +173,8 @@ export default class Application implements ApplicationContext {
     this.exporter = new ExportController(
       this.sprite,
       () => this.name,
-      () => this.sprite.doc.activeLayerId
+      () => this.sprite.doc.activeLayerId,
+      storage
     );
     this.exportDialog = new ExportDialog(elements.exportDialog, this.exporter, (message) =>
       notify(message, 3500)

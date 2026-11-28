@@ -6,6 +6,7 @@ All three apps save the same way. What you are working on is called a **project*
 
 The studio's start page (the hub, the site's address without a tool, e.g. http://localhost:3000/ in development) is where everything begins:
 
+- **Game:** your game's `gs2d.json`, which the tools check their exports against. See [Your game's gs2d.json](04-game-manifest.md).
 - **Continue:** unsaved work from your last session, one card per tool. A click opens the tool, which restores it.
 - **New:** each tool's templates. A click opens the tool with it.
 - **In this browser:** what you saved in any tool, with thumbnails, filters per tool and search. A click opens it in its tool; **✕** deletes it from the browser (never from your disk).
@@ -16,7 +17,7 @@ The studio's start page (the hub, the site's address without a tool, e.g. http:/
 
 Press **Ctrl+O** or click **Open** (**Projects…** in Pixel) to switch to other work without leaving the tool. It never opens by itself: a tool opened directly opens the file it was given, brings back unsaved work, or starts a new blank project. It has:
 
-- **New:** templates. Pixel offers empty sprites of 16, 32, 64 and 128 pixels; Levels its presets (Blank, Pac-Man, Platformer); Packer packs set up for an engine (Empty for Phaser and PixiJS, Godot 4, LibGDX, Web).
+- **New:** templates. Pixel offers empty sprites of 16, 32, 64 and 128 pixels; Levels its presets (Blank, Arcade maze, Platformer); Packer packs set up for an engine (Empty for Phaser and PixiJS, Godot 4, LibGDX, Web).
 - **Open file…:** a work file from your disk.
 - **Recent files:** files you opened or saved lately (Chrome and Edge).
 - **In this browser:** your library, with thumbnails, how much storage it uses, and buttons to duplicate (⧉) or delete (✕) an entry. Deleting asks first and never touches files on disk.

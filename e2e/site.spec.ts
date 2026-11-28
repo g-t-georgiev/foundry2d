@@ -240,3 +240,82 @@ test("the installed studio opens any work file in its tool", async ({ page }) =>
   await toolReady(page);
   await expect(page.locator("#statFile")).toContainText("maze.gs2dlevel");
 });
+
+test("the hub keeps the game's gs2d.json, and the tools check their exports against it", async ({
+  page,
+}) => {
+  const manifest = {
+    version: 1,
+    game: "Arcade Maze Lab",
+    contracts: { spritesheet: 1, level: 1 },
+    assets: {
+      spritesheet: { dir: "public/sprites", tools: ["packer"] },
+      level: { dir: "public/levels", file: "maze-{id}.level.json" },
+    },
+    requires: { level: { grids: { collision: ["wall", "warp"] }, entities: ["Player"] } },
+  };
+  // The browser's private file system stands in for the open picker.
+  await page.addInitScript(() => {
+    Object.assign(window, {
+      showOpenFilePicker: async () => [
+        await (await navigator.storage.getDirectory()).getFileHandle("gs2d.json"),
+      ],
+    });
+  });
+  const write = (text: string) =>
+    page.evaluate(async (text) => {
+      const root = await navigator.storage.getDirectory();
+      const file = await root.getFileHandle("gs2d.json", { create: true });
+      const writable = await file.createWritable();
+      await writable.write(text);
+      await writable.close();
+    }, text);
+
+  await page.goto("./");
+  await hubReady(page);
+  const section = page.locator("#gameSection");
+  await expect(section).toContainText("Open your game's gs2d.json");
+
+  // A broken one is kept and its problems listed.
+  await write(JSON.stringify({ ...manifest, version: 2, assets: { level: "../x" } }));
+  await section.getByRole("button", { name: "Open gs2d.json…" }).click();
+  await expect(section.locator(".game-problems li")).toHaveText([
+    "version must be 1.",
+    "assets.level must be a path inside the game's folder.",
+  ]);
+
+  // Fixed and read again: where each kind goes, and what the game needs.
+  await write(JSON.stringify(manifest));
+  await section.getByRole("button", { name: "Read again" }).click();
+  await expect(section.locator(".game-name")).toHaveText("Arcade Maze Lab");
+  await expect(section.locator(".game-places tbody tr")).toHaveText([
+    /Sprite sheets.*version 1.*public\/sprites\/\{id\}\.sheet\.json.*Packer/,
+    /Levels.*public\/levels\/maze-\{id\}\.level\.json.*Levels/,
+  ]);
+  await expect(section).toContainText("collision (wall, warp)");
+
+  // Levels' export says what the game won't take.
+  await page.goto("./levels/");
+  await toolReady(page);
+  await page.locator('[data-command="open"]').click();
+  await page
+    .locator("project-browser")
+    .getByRole("button", { name: /Arcade maze/ })
+    .click();
+  await page.evaluate(() => {
+    const app = (window as unknown as { foundry: { runExport(action: string): void } }).foundry;
+    app.runExport("gs2d");
+  });
+  await expect(page.locator("#statMessage")).toContainText(
+    'The "collision" grid needs the values: warp.'
+  );
+  await expect(page.locator("#statMessage")).toContainText(
+    "doesn't know the entity types: Enemy, Fruit, ScatterTarget."
+  );
+
+  // Forgotten, the hub asks for a gs2d.json again.
+  await page.goto("./");
+  await hubReady(page);
+  await section.getByRole("button", { name: "Forget" }).click();
+  await expect(section).toContainText("Open your game's gs2d.json");
+});

@@ -10,3 +10,4 @@ export * from "./project/ProjectFiles";
 export * from "./project/templates";
 export * from "./project/tools";
 export * from "./project/editorState";
+export * from "./project/games";

@@ -13,7 +13,8 @@
   },
   "dependencies": {
     "@gs2d/core": "workspace:*",
-    "@gs2d/render": "workspace:*"
+    "@gs2d/render": "workspace:*",
+    "@gs2d/contracts": "workspace:*"
   },
   "devDependencies": {
     "typescript": "^5.4.0",

@@ -315,3 +315,47 @@ body {
     width: 100%;
   }
 }
+
+.game .section-head h2 {
+  margin-right: 0;
+}
+
+.game-name {
+  font-size: 1.05rem;
+}
+
+.game-places {
+  border-collapse: collapse;
+  font-size: 0.9rem;
+  margin: 0.5rem 0;
+  width: 100%;
+}
+
+.game-places th,
+.game-places td {
+  border-bottom: 1px solid var(--theme-border-color);
+  padding: 0.35rem 0.6rem 0.35rem 0;
+  text-align: left;
+  vertical-align: top;
+}
+
+.game-places thead th {
+  color: var(--theme-text-muted);
+  font-weight: 500;
+}
+
+.game-places code {
+  overflow-wrap: anywhere;
+}
+
+.game-problems {
+  color: var(--theme-danger);
+  margin: 0.25rem 0 0.5rem;
+  padding-left: 1.25rem;
+}
+
+.game .button-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
