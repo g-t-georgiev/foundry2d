@@ -303,12 +303,43 @@ export function levelProblems(manifest: GameManifest, level: LevelAsset): string
   return problems;
 }
 
+/** A numbered frame: the clip's name, a separator ("/", "_", "-", ".", " " or "(n)") and the number. */
+const FRAME = /^(.+?)(?:[\s_\-./]+\(?|\s*\()(\d+)\)?$/;
+
 /**
- * The clips of `requires.animation` no animation file gives yet. Not a
- * reason to refuse a file: the game may draw those itself.
+ * The clips a sheet's sprite names give, the way engines build animations
+ * from frame names (Phaser's `generateFrameNames`, PixiJS's `animations`):
+ * every sprite is a one-frame clip of its own name, and numbered frames
+ * (`player.move.left/0`, `walk_0001`, `run (2)`) are frames of the clip
+ * named before the number.
  */
-export function missingClips(manifest: GameManifest, animations: AnimationAsset[]): string[] {
+export function clipsOfSprites(names: Iterable<string>): Set<string> {
+  const clips = new Set<string>();
+  for (const name of names) {
+    clips.add(name);
+    const frame = FRAME.exec(name);
+    if (frame) clips.add(frame[1]);
+  }
+  return clips;
+}
+
+/**
+ * The clips of `requires.animation` the files don't give yet: neither a
+ * sheet's sprite names (see `clipsOfSprites`) nor an animation file's
+ * clips. Not a reason to refuse a file: the game may draw those itself.
+ */
+export function missingClips(
+  manifest: GameManifest,
+  assets: readonly (AnimationAsset | SpriteSheetAsset)[]
+): string[] {
   const clips = manifest.requires?.animation?.clips ?? [];
-  const have = new Set(animations.flatMap((a) => Object.keys(a.clips)));
+  const have = new Set<string>();
+  for (const asset of assets) {
+    const names =
+      asset.kind === "animation"
+        ? Object.keys(asset.clips)
+        : clipsOfSprites(Object.keys(asset.frames));
+    for (const name of names) have.add(name);
+  }
   return clips.filter((c) => !have.has(c));
 }

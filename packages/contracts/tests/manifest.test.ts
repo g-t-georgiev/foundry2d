@@ -4,6 +4,7 @@ import {
   assetPath,
   assetPlace,
   assetProblems,
+  clipsOfSprites,
   missingClips,
   validateManifest,
   type AnimationAsset,
@@ -136,5 +137,47 @@ describe("gs2d.json places and requirements", () => {
       "fruit.Cherry",
     ]);
     expect(missingClips({ ...pilot, requires: undefined }, [])).toEqual([]);
+    // A sheet's frame names give clips too, as engines read them.
+    const skin = {
+      ...sheet,
+      frames: Object.fromEntries(
+        ["player.death/0", "player.death/1", "enemy.frightened_0001", "fruit.Cherry"].map((n) => [
+          n,
+          { x: 0, y: 0, w: 1, h: 1 },
+        ])
+      ),
+    };
+    expect(missingClips(pilot, [skin, animation])).toEqual([]);
+    expect(missingClips(pilot, [skin])).toEqual(["player.move.left", "life"]);
+  });
+
+  it("reads clips from frame names, keeping single sprites by their own names", () => {
+    expect([
+      ...clipsOfSprites([
+        "player.move.left/0",
+        "walk_0001",
+        "run-2",
+        "jump.3",
+        "idle (1)",
+        "score.200",
+        "life",
+        "hero1",
+      ]),
+    ]).toEqual([
+      "player.move.left/0",
+      "player.move.left",
+      "walk_0001",
+      "walk",
+      "run-2",
+      "run",
+      "jump.3",
+      "jump",
+      "idle (1)",
+      "idle",
+      "score.200",
+      "score",
+      "life",
+      "hero1",
+    ]);
   });
 });

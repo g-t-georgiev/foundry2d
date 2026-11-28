@@ -25,7 +25,7 @@ Only the kinds the game reads, and lets that tool write, are written. Images go 
 
 ## Checks on export
 
-When you export in the **Game Studio 2D** format (Pixel, Packer) or with **Export (Game Studio 2D)** (Levels), the status bar adds what the current game makes of it: a kind it doesn't read, a tool it doesn't let write that kind, a level grid or value it needs that's missing, entity types it doesn't know, or how many of the animation clips it asks for the export gives. The export is still written. Levels also names its files as the game's `gs2d.json` says.
+When you export in the **Game Studio 2D** format (Pixel, Packer) or with **Export (Game Studio 2D)** (Levels), the status bar adds what the current game makes of it: a kind it doesn't read, a tool it doesn't let write that kind, a level grid or value it needs that's missing, entity types it doesn't know, or how many of the animation clips it asks for the export gives (from the sprites' frame names and any animation file, see [Animations from frame names](../05-file-formats/03-spritesheet-data.md#animations-from-frame-names)). The export is still written. Levels also names its files as the game's `gs2d.json` says.
 
 ## The file
 
@@ -61,6 +61,6 @@ When you export in the **Game Studio 2D** format (Pixel, Packer) or with **Expor
 | `contracts` | The kinds the game reads and their version (1). Sounds list the optional features the game's sound engine plays: `harmonicWaves`, `envelope`, `noise`. The studio writes nothing else.                                                                                                                                                 |
 | `assets`    | Where each kind goes, relative to the game's folder: a folder, or `{ dir, file, tools }`. `file` is the file name with `{id}` (by default `{id}.sheet.json`, `{id}.animation.json`, `{id}.level.json`, `{id}.sound.json`); `tools` the tools that may write it (`pixel`, `packer`, `levels`, `sound`; by default every tool that can). |
 | `workFiles` | Where the tools' work files (`.gs2dsprite`, `.gs2dlevel`, `.gs2dpack`) live in the game's repository.                                                                                                                                                                                                                                  |
-| `requires`  | What the game needs: animation `clips` (across every animation file), and for levels the `grids` with the value names each must have and the `entities` types a level may hold.                                                                                                                                                        |
+| `requires`  | What the game needs: animation `clips` (found in the sheets' frame names or in animation files), and for levels the `grids` with the value names each must have and the `entities` types a level may hold.                                                                                                                             |
 
 Paths stay inside the game's folder: no drive letters, no leading `/` and no `..`. The file's JSON schema is `gs2d.schema.json` in the studio's `packages/contracts/schemas/`.

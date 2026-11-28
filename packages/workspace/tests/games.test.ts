@@ -71,6 +71,13 @@ describe("the current game", () => {
     expect(await gameExportNote(storage, [sheet, animation], "pixel")).toBe(
       "Maze's gs2d.json lets Packer write its sprite sheets, not Pixel. It gives 1 of the 2 clips Maze asks for."
     );
-    expect(await gameExportNote(storage, [sheet], "packer")).toBeNull();
+    // A sheet alone gives clips through its frame names ("walk_0" is a frame of "walk").
+    expect(await gameExportNote(storage, [sheet], "packer")).toBe(
+      "It gives 1 of the 2 clips Maze asks for."
+    );
+    // Levels' tile sheets give no clips: only the sheet rule speaks.
+    expect(await gameExportNote(storage, [sheet], "levels")).toBe(
+      "Maze's gs2d.json lets Packer write its sprite sheets, not Levels."
+    );
   });
 });

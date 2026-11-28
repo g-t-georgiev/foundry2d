@@ -107,6 +107,17 @@ Status: **draft for review** with the pilot game and Sound DSP Studio; the sound
 - The difference from Levels' game JSON today: each grid names its values (`values`), so a game reads cells by name (`cellName`) and renumbering in the editor never breaks it.
 - Tile layers name their sprite sheet and its tile sprites (`tiles`), cells hold tile id + 1 with flip flags (bits 29 and 30), as now.
 
+## Clips from frame names (decided 2026-11-28)
+
+As in the engines (PixiJS's `animations`, Phaser's `generateFrameNames` with `frameRate` and `repeat`, Godot's SpriteFrames, Unity's and Unreal's clips made from sliced sprites), **the art tools deliver frames with consistent names, and the game defines its clips**: their timing, looping and what drives them. Packer stays a generic TexturePacker-style packer and Pixel exports numbered frames, like Piskel.
+
+- **The naming is the contract.** The frames of clip `X` are the sprites named `X`, a separator (`/`, `_`, `-`, `.`, a space, or `(n)`) and a number: `player.move.left/0`, `walk_0001`, `run (2)`. Numbers order them; padding and gaps are fine. A one-frame clip is a sprite named exactly `X` (`fruit.Cherry`, `life`, `score.200`).
+- **Look clips up by name**, frames first (`X/<n>`, one is enough), then a sprite named `X`. Grouping every name by what comes before its last number would merge `score.100` … `score.5000` into one `score`.
+- **The tools produce it already.** Packer names a sprite by its file path without the extension, so a folder per clip (`player.move.left/0.png`, `1.png`…) gives `player.move.left/0`…, and it writes TexturePacker's `animations` map and `.animation.json` from the same grouping. Pixel names its frames after the sprite (`player.move.left_0`…).
+- **Timing is the game's.** Its clip table says how each clip plays (loop, once, ping-pong; by frame rate, distance moved or progress). Durations in the files (Pixel's per-frame ms, TexturePacker or Aseprite `duration`, an animation file) are defaults it may use.
+- **The `animation` file is optional**: extra data, like Aseprite's tags. When a game reads it, its clips override the name-derived ones of the same names.
+- In `@gs2d/contracts`: `clipsOfSprites(names)` gives the clips a sheet's sprite names make, and `missingClips` counts sprite names as well as animation files, so the studio's "gives N of the clips" note works for any sheet.
+
 ## The exporters
 
 - **Pixel and Packer:** the **Game Studio 2D** data format writes `name.sheet.json` and, when there are animations, `name.animation.json` (Packer's animations; Pixel's frames as one clip). Packer reads `.sheet.json` back when unpacking. In `@gs2d/formats` (`gs2d.ts`), so both tools share it.
@@ -148,7 +159,7 @@ Status: **draft for review** with the pilot game and Sound DSP Studio; the sound
 - `contracts`: the kinds and versions the game reads; the studio writes nothing else.
 - `assets`: per kind, a folder relative to the game's, or `{ dir, file, tools }`: `file` is the name with `{id}` (defaults `{id}.sheet.json`, `{id}.animation.json`, `{id}.level.json`, `{id}.sound.json`) and `tools` the tools that may write it (`pixel`, `packer`, `levels`, `sound`; by default every tool that can: Levels writes its tilesets as sheets).
 - `workFiles`: where the tools keep their work files (`.gs2dsprite`…) in the game's repository.
-- `requires`: the animation clips the game asks for (across all animation files: the game may draw the rest itself), and for levels the grids with their value names and the entity types a level may hold.
+- `requires`: the animation clips the game asks for (from the sheets' frame names and any animation files, see [Clips from frame names](#clips-from-frame-names-decided-2026-11-28); the game may draw the rest itself), and for levels the grids with their value names and the entity types a level may hold.
 - In `@gs2d/contracts`: `validateManifest` lists every problem; `assetPlace` and `assetPath` give where an asset goes; `assetProblems(manifest, asset, tool)` says why a tool shouldn't write it (kind not read, another tool's job, sound features, a level's missing grids, values or unknown entity types); `missingClips` lists the clips no animation gives yet.
 - In the studio: the hub keeps the current game (the browser database's `games` store, v4) and shows it checked; Pixel, Packer and Levels add the game's note to their Game Studio 2D exports, and Levels names its files by `file`. With a game folder open (12.3), work files saved inside it export on save: the tools write the game-ready files where the manifest says (see the manual's "Your game's gs2d.json").
 
@@ -200,4 +211,4 @@ A `spritesheet` and its `animation` files are separate. An animation names its s
 - a sheet can be repacked (new layout, trim, rotation) without rewriting any animation, since clips refer to sprite names, not rectangles;
 - an animation can later gain richer data (events, per-frame offsets, layered clips) as optional fields of its own contract without changing the sheet's.
 
-A small game simply writes one of each.
+A small game simply writes one of each, or only the sheet: clips can come from its frame names alone (see [Clips from frame names](#clips-from-frame-names-decided-2026-11-28)).

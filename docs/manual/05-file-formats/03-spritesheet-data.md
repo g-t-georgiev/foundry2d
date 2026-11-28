@@ -52,6 +52,10 @@ Game Studio 2D's own contracts, for games that list them in a `gs2d.json` (see [
 
 Several animation files can name one sheet, and a sheet can be repacked without touching them, since clips name sprites rather than rectangles.
 
+### Animations from frame names
+
+As in PixiJS, Phaser, Godot, Unity and Unreal, a game can build its animations from the sheet alone: the frames of clip `X` are the sprites named `X`, a separator (`/`, `_`, `-`, `.`, a space or `(n)`) and a number, in number order, and a single sprite named `X` is a one-frame clip. The game sets each clip's speed and looping itself; durations in the data are defaults. So name your sprites after the game's clips: in Packer, a folder per clip (`player.move.left/0.png`, `1.png`…) or numbered files (`walk_0.png`…); in Pixel, name the sprite after the clip, and its frames export as `name_0`, `name_1`…. The animation file is then optional.
+
 ## TexturePacker JSON
 
 ```json

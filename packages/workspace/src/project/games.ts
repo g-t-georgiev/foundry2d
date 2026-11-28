@@ -1,10 +1,10 @@
 import {
-  assetPlace,
   assetProblems,
   missingClips,
   validateManifest,
   type AnimationAsset,
   type GameManifest,
+  type SpriteSheetAsset,
   type ToolName,
 } from "@gs2d/contracts";
 import type { GameRecord, Storage } from "@gs2d/core";
@@ -113,10 +113,14 @@ export async function gameExportNote(
   const manifest = game?.manifest;
   if (!manifest) return null;
   const notes = [...new Set(assets.flatMap((a) => assetProblems(manifest, a, tool)))];
+  // Clips come from sprite names or animation files; Levels' tile sheets give none.
   const asked = manifest.requires?.animation?.clips ?? [];
-  const animations = assets.filter((a): a is AnimationAsset => a.kind === "animation");
-  if (asked.length && animations.length && assetPlace(manifest, "animation")) {
-    const given = asked.length - missingClips(manifest, animations).length;
+  const art = assets.filter(
+    (a): a is AnimationAsset | SpriteSheetAsset =>
+      a.kind === "animation" || a.kind === "spritesheet"
+  );
+  if (asked.length && art.length && tool !== "levels") {
+    const given = asked.length - missingClips(manifest, art).length;
     notes.push(`It gives ${given} of the ${asked.length} clips ${manifest.game} asks for.`);
   }
   return notes.length ? notes.join(" ") : null;
