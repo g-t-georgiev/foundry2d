@@ -163,9 +163,14 @@ As in the engines (PixiJS's `animations`, Phaser's `generateFrameNames` with `fr
 - In `@gs2d/contracts`: `validateManifest` lists every problem; `assetPlace` and `assetPath` give where an asset goes; `assetProblems(manifest, asset, tool)` says why a tool shouldn't write it (kind not read, another tool's job, sound features, a level's missing grids, values or unknown entity types); `missingClips` lists the clips no animation gives yet.
 - In the studio: the hub keeps the current game (the browser database's `games` store, v4) and shows it checked; Pixel, Packer and Levels add the game's note to their Game Studio 2D exports, and Levels names its files by `file`. With a game folder open (12.3), work files saved inside it export on save: the tools write the game-ready files where the manifest says (see the manual's "Your game's gs2d.json").
 
-## The pilot game's names (agreed 2026-11-28)
+## The pilot game's names (agreed 2026-11-28, updated the same day)
 
-The pilot (Pac-Man, now titled "Arcade Maze Lab": the player and the enemies) reads the `spritesheet`, `animation` and `level` contracts, copied from `@gs2d/contracts` (at `dca64f1`). It draws every actor from sheets and clips through one entry, `skin.replace(asset, image?)` (`window.gameAssets` in dev builds): it validates the asset (an animation against its sheet's sprites), shows it on the next frame even while paused, refuses a bad one with every problem listed, and keeps a default skin baked from its old drawings underneath. One art pixel is one game pixel (the original sprites are 16 × 16); `scale`, `rotated`, `source` and pivots are honoured.
+The pilot (Pac-Man, now titled "Arcade Maze Lab": the player and the enemies) reads the `spritesheet`, `animation` and `level` contracts, copied from `@gs2d/contracts` (at `dca64f1`) into its `src/assets/contracts.ts`. It draws every actor from sprite sheets through one entry, `skin.replace(asset, image?)` (`window.gameAssets` in dev builds): it validates the asset, shows it on the next frame even while paused, refuses a bad one with every problem listed, and keeps a default skin baked from its old drawings underneath (a later sheet wins per clip). One art pixel is one game pixel (the original sprites are 16 × 16); `scale`, `rotated`, `source` and pivots are honoured.
+
+- **Sheets:** the `spritesheet` contract, or TexturePacker JSON (Hash or Array), read into the contract and checked by its validator (frame names lose their image extension; trimmed → `source`, `anchor` → `pivot`, `meta.scale` → `scale`).
+- **Clips from frame names** (see [Clips from frame names](#clips-from-frame-names-decided-2026-11-28)): the frames of clip `X` are `X<sep><n>`; a lone sprite `X` is a one-frame clip; a series wins over a sprite of the same name. An `.animation.json` is optional and only overrides the frames and playback of the clips it names; its durations are not used.
+- **Timing is the game's, in whole game frames** (60.606 Hz, as the arcade counted; never clock time, no frame rates). The mouth follows the player's position in the tile (a 3-drawing clip is closed, half, wide as the arcade's table gives it; other counts spread over one 8-pixel chomp, so a 4-frame closed/half/wide/half works); the death is spread over its 110 frames; enemy bodies step every 8 frames (an estimate, to measure on footage); the frightened flash (14-frame halves) is a game rule choosing the clip, not an animation.
+- **The default skin** follows the names (`player.move.left/0..2`, `enemy.BLINKY.move.up/0..1`, `fruit.Cherry`, `life`…) and has no animation file. `vp run skin:export` in the game writes `default-sprites.png` and `default-sprites.sheet.json` (119 sprites, 1020 × 722, `scale` 4) to its `exports/default-skin/`, checking that every required clip resolves. Checked here: the sheet passes the contract, Packer reads all 119 sprites, and their names make 45 numbered clips.
 
 **Level** (Levels' **Arcade maze** preset follows it, rebuilt from the game's map by `scripts/pacman-preset.ts`): `tileSize` 8, 28 × 36 cells (rows 0–2 and 34–35 are HUD rows).
 
@@ -173,22 +178,19 @@ The pilot (Pac-Man, now titled "Arcade Maze Lab": the player and the enemies) re
 - `collectibles` grid: `dot`, `energizer`.
 - Entities: `Player` (1, `dir`), `Enemy` (4, `name` BLINKY, PINKY, INKY or CLYDE, `inHouse`, `dir`), `Fruit` (1) and `ScatterTarget` (4, `name` of its enemy, a cell on or outside the maze's edge). An entity's `x`, `y` is its pivot, so a spawn between two tiles (the game's `seamPx`) is exact.
 
-**Animation clips**, drawn with pivot 0.5, 0.5 unless the sheet says otherwise; `frames` at `fpsBasis` 60.606 or `ms`:
+**Clips the game requires** (`REQUIRED_CLIPS`, 36: the list for `requires.animation.clips` in its `gs2d.json`), drawn with pivot 0.5, 0.5 unless the sheet says otherwise:
 
-| Clips                                                                                     | Playback | Notes                                                                            |
-| ----------------------------------------------------------------------------------------- | -------- | -------------------------------------------------------------------------------- |
-| `player.move.left`, `.right`, `.up`, `.down`                                              | loop     | 4 frames; stepped by distance moved (durations ignored); frame 0 at rest         |
-| `player.death`                                                                            | once     | about 11 frames                                                                  |
-| `player.giant.move.left`, `.right` (optional)                                             | loop     | the intermission's giant; falls back to `player.move.*` at 2.3×                  |
-| `enemy.<NAME>.move.<dir>` (BLINKY, PINKY, INKY, CLYDE × left, right, up, down)            | loop     | 2 frames or more (the default has 6), eyes looking that way                      |
-| `enemy.frightened`, `enemy.frightened.flash`                                              | loop     | alternated near the end of frightened time                                       |
-| `enemy.frightened.ending` (optional)                                                      | loop     | with reduced flashing, the steady look instead; falls back to `enemy.frightened` |
-| `enemy.eyes.<dir>`                                                                        | –        | 1 frame each                                                                     |
-| `fruit.Cherry`, `.Strawberry`, `.Peach`, `.Apple`, `.Melon`, `.Galaxian`, `.Bell`, `.Key` | –        | 1 frame each, also in the HUD                                                    |
-| `life`                                                                                    | –        | 1 frame; falls back to a `player.move.left` frame                                |
-| `score.200`, `.400`, `.800`, `.1600`; `score.100` … `score.5000` (fruit)                  | –        | optional; the game falls back to text                                            |
+| Clips                                                                                     | Plays                         | Notes                                                    |
+| ----------------------------------------------------------------------------------------- | ----------------------------- | -------------------------------------------------------- |
+| `player.move.left`, `.right`, `.up`, `.down`                                              | by position in the tile       | 3 drawings (closed, half, wide) or more; frame 0 at rest |
+| `player.death`                                                                            | over the death's 110 frames   | once                                                     |
+| `enemy.<NAME>.move.<dir>` (BLINKY, PINKY, INKY, CLYDE × left, right, up, down)            | a drawing every 8 game frames | 2 drawings or more, eyes looking that way                |
+| `enemy.frightened`, `enemy.frightened.flash`                                              | every 8 game frames           | the game alternates them near the end of frightened time |
+| `enemy.eyes.<dir>`                                                                        | –                             | 1 frame each                                             |
+| `fruit.Cherry`, `.Strawberry`, `.Peach`, `.Apple`, `.Melon`, `.Galaxian`, `.Bell`, `.Key` | –                             | 1 frame each, also in the HUD                            |
+| `life`                                                                                    | –                             | 1 frame                                                  |
 
-Any clip may have a `<clip>.colorblind` variant, used first with the colourblind palette. Later, optional: maze wall tiles, `dot`, `energizer`. The game's default skin is itself a valid sheet and animation (58 clips, durations in `frames` at 60.606).
+**Optional clips**, each with a fallback: `player.giant.move.left`, `.right` (the intermission's giant; else `player.move.*` at 2.3×), `enemy.frightened.ending` (the steady look with reduced flashing; else `enemy.frightened`), `score.<points>` (`score.200` … `score.1600` for enemies, `score.100` … `score.5000` for fruit; else the number as text) and `<clip>.colorblind` for any clip (looked up first with the colourblind palette). Later, optional: maze wall tiles, `dot`, `energizer`.
 
 ## The sound contract (decided 2026-11-28)
 
