@@ -70,7 +70,7 @@ export const TOURS: Tour[] = [
       {
         target: "help-button",
         title: "Help",
-        text: "The tour, the manual and the keyboard shortcuts are here. The presets under Open → New are a good place to start, Pac-Man among them.",
+        text: "The tour, the manual and the keyboard shortcuts are here. The presets under Open → New are a good place to start, the arcade maze among them.",
       },
     ],
   },

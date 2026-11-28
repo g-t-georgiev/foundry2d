@@ -12,7 +12,7 @@ const screenScale = (ctx: CanvasRenderingContext2D) => Math.abs(ctx.getTransform
 
 /**
  * Display colour of an instance: the colour of its first set Enum value
- * (so a "Ghost" with kind "blinky" shows red), otherwise the def colour.
+ * (so an "Enemy" named "BLINKY" shows red), otherwise the def colour.
  */
 export function entityColor(project: LevelProject, def: EntityDef, instance: EntityInstance) {
   for (const field of def.fields) {

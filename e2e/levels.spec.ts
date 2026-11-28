@@ -63,13 +63,13 @@ async function openPreset(page: Page, label: RegExp, name: string): Promise<void
   await expect.poll(() => app(page)).toBe(name);
 }
 
-test.describe("with the Pac-Man preset", () => {
+test.describe("with the arcade maze preset", () => {
   test.beforeEach(async ({ page }) => {
     await openApp(page);
-    await openPreset(page, /Pac-Man/, "pacman");
+    await openPreset(page, /Arcade maze/, "pacman");
   });
 
-  test("paints a wall on the Pac-Man maze and undoes it", async ({ page }) => {
+  test("paints a wall on the arcade maze and undoes it", async ({ page }) => {
     // The collision layer (def_1) is active and "wall" (1) is the first value.
     const p = await atCell(page, 3, 4);
     await page.mouse.click(p.x, p.y);
@@ -80,21 +80,21 @@ test.describe("with the Pac-Man preset", () => {
 
   test("drags an entity by whole cells and undoes the move", async ({ page }) => {
     await selectLayer(page, "entities");
-    const pacman = await entity(page, "pacman-spawn");
+    const pacman = await entity(page, "player-spawn");
     expect(pacman).toMatchObject({ x: 112, y: 212 });
 
     const from = await toScreen(page, CANVAS, { x: 112, y: 212 });
     const to = await toScreen(page, CANVAS, { x: 112 + 16, y: 212 });
     await drag(page, from, to);
-    await expect.poll(async () => (await entity(page, "pacman-spawn"))?.x).toBe(128);
-    await expect(page.locator("#entityInspector")).toContainText("PacMan");
+    await expect.poll(async () => (await entity(page, "player-spawn"))?.x).toBe(128);
+    await expect(page.locator("#entityInspector")).toContainText("Player");
 
     await page.keyboard.press("Control+z");
-    await expect.poll(async () => (await entity(page, "pacman-spawn"))?.x).toBe(112);
+    await expect.poll(async () => (await entity(page, "player-spawn"))?.x).toBe(112);
   });
 
   test("picks an entity reference on the canvas and undoes it", async ({ page }) => {
-    // A Ghost "chases" field pointing at any entity.
+    // An Enemy "chases" field pointing at any entity.
     await page.evaluate(() => {
       const { project } = window.foundry as unknown as {
         project: {
@@ -102,11 +102,11 @@ test.describe("with the Pac-Man preset", () => {
           addField(uid: number, type: string, identifier: string): unknown;
         };
       };
-      const ghost = project.defs.entities.find((d) => d.identifier === "Ghost")!;
+      const ghost = project.defs.entities.find((d) => d.identifier === "Enemy")!;
       project.addField(ghost.uid, "EntityRef", "chases");
     });
     await selectLayer(page, "entities");
-    const blinky = (await entity(page, "ghost-blinky"))!;
+    const blinky = (await entity(page, "enemy-blinky"))!;
     await page.mouse.click(...xy(await toScreen(page, CANVAS, blinky)));
     const inspector = page.locator("#entityInspector");
     await expect(inspector).toContainText("chases");
@@ -121,15 +121,15 @@ test.describe("with the Pac-Man preset", () => {
         const app = window.foundry as unknown as {
           level: { entities: { iid: string; fields: Record<string, unknown> }[] };
         };
-        const ghost = app.level.entities.find((e) => e.iid === "ghost-blinky")!;
+        const ghost = app.level.entities.find((e) => e.iid === "enemy-blinky")!;
         return (
           Object.values(ghost.fields).find(
             (v) => typeof v === "object" && v !== null && "entityIid" in v
           ) ?? null
         );
       });
-    await expect.poll(chases).toMatchObject({ entityIid: "pacman-spawn" });
-    await expect(inspector.getByRole("combobox", { name: "chases" })).toHaveValue(/:pacman-spawn$/);
+    await expect.poll(chases).toMatchObject({ entityIid: "player-spawn" });
+    await expect(inspector.getByRole("combobox", { name: "chases" })).toHaveValue(/:player-spawn$/);
 
     await page.keyboard.press("Control+z");
     await expect.poll(chases).toBeNull();
@@ -139,11 +139,11 @@ test.describe("with the Pac-Man preset", () => {
     await selectLayer(page, "entities");
     const from = await toScreen(page, CANVAS, { x: 112, y: 212 });
     await drag(page, from, await toScreen(page, CANVAS, { x: 112, y: 212 - 24 }));
-    await expect.poll(async () => (await entity(page, "pacman-spawn"))?.y).toBe(188);
+    await expect.poll(async () => (await entity(page, "player-spawn"))?.y).toBe(188);
 
     await reloadAfterRecovery(page);
     await expect(page.locator("#statMessage")).toContainText("Restored");
-    expect((await entity(page, "pacman-spawn"))?.y).toBe(188);
+    expect((await entity(page, "player-spawn"))?.y).toBe(188);
   });
 
   test("auto-layer tiles follow painted terrain in the platformer preset", async ({ page }) => {
@@ -186,13 +186,13 @@ test.describe("with the Pac-Man preset", () => {
     await expect(dialog.locator('[data-panel="tilesets"]')).toBeHidden();
 
     await dialog.getByRole("tab", { name: "Entities" }).click();
-    await expect(dialog.locator("#entityDefsList")).toContainText("Ghost");
+    await expect(dialog.locator("#entityDefsList")).toContainText("Enemy");
     await page.keyboard.press("ArrowRight");
     await expect(dialog.getByRole("tab", { name: "Enums" })).toHaveAttribute(
       "aria-selected",
       "true"
     );
-    await expect(dialog.locator("#enumsList")).toContainText("ghost");
+    await expect(dialog.locator("#enumsList")).toContainText("EnemyName");
   });
 
   test("defines a level field and sets its value and the background per level", async ({

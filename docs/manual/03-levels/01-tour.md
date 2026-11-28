@@ -34,5 +34,5 @@ Switch with the **World** and **Level** tabs in the toolbar, **Enter** (open the
 **Open** (Ctrl+O) → **New** offers the presets:
 
 - **Blank:** one empty 32 × 32 level with one IntGrid layer on a 16 px grid.
-- **Pac-Man (arcade):** the 28 × 36 maze on an 8 px grid, with collision and collectibles layers and Pac-Man, ghost and fruit entities. See [Build a Pac-Man maze](08-workflow-pacman.md).
+- **Arcade maze:** the pilot game's 28 × 36 maze on an 8 px grid, already drawn: collision and collectibles grids, the player, four enemies, the fruit and the scatter targets. See [Build an arcade maze](08-workflow-pacman.md).
 - **Platformer (auto-tiles):** a 40 × 22 side-scroller where you paint terrain and rules place grass, dirt, edges and planks.

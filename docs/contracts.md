@@ -146,7 +146,7 @@ Status: **draft for review** with the pilot game and Sound DSP Studio; the sound
 
 The pilot (Pac-Man, now titled "Arcade Maze Lab": the player and the enemies) reads the `spritesheet`, `animation` and `level` contracts, copied from `@gs2d/contracts` for now. It loads assets through one `replace(asset)` entry, which takes a validated contract object (and a sheet's image), so the channel for live updates (12.4) stays open.
 
-**Level** (the Levels preset follows it): `tileSize` 8, 28 × 36 cells (rows 0–2 and 34–35 are HUD rows).
+**Level** (Levels' **Arcade maze** preset follows it, rebuilt from the game's map by `scripts/pacman-preset.ts`): `tileSize` 8, 28 × 36 cells (rows 0–2 and 34–35 are HUD rows).
 
 - `collision` grid: `wall`, `gate`, `enemy_house`, `tunnel`, `no_up`. Intersections are derived by the game.
 - `collectibles` grid: `dot`, `energizer`.

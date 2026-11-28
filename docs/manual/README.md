@@ -23,7 +23,7 @@ How to use the three apps. Chapters and articles are numbered in reading order; 
    - [Auto-layers](03-levels/05-auto-layers.md)
    - [Entities, fields and enums](03-levels/06-entities.md)
    - [Exporting and importing](03-levels/07-exporting.md)
-   - [Workflow: build a Pac-Man maze](03-levels/08-workflow-pacman.md)
+   - [Workflow: build an arcade maze](03-levels/08-workflow-pacman.md)
    - [Workflow: a sprite as a tileset](03-levels/09-workflow-tileset.md)
    - [Keyboard shortcuts](03-levels/10-shortcuts.md)
 4. **Packer**

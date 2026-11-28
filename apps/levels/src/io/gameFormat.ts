@@ -47,7 +47,7 @@ const entityFields = (project: LevelProject, def: EntityDef, instance: EntityIns
 
 /** One placed entity in a game export. */
 export interface GameEntity {
-  /** Entity definition identifier, e.g. "Ghost". */
+  /** Entity definition identifier, e.g. "Enemy". */
   id: string;
   /** Stable instance id. */
   iid: string;

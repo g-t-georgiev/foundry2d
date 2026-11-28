@@ -28,7 +28,7 @@ function setup() {
   });
   const art = project.addTilesLayer("walls_art", tileset.uid);
   level.doc.getLayer(layerIdFor(art.uid))!.set(2, 3, encodeTile(5, true));
-  const ghost = project.defs.entities.find((e) => e.identifier === "Ghost")!;
+  const ghost = project.defs.entities.find((e) => e.identifier === "Enemy")!;
   project.insertEntity(level, {
     iid: "extra-ghost",
     defUid: ghost.uid,
@@ -48,15 +48,15 @@ describe("the Game Studio 2D level export", () => {
     expect(validateLevel(asset).errors).toEqual([]);
     expect(validateAsset(asset).valid).toBe(true);
     const collision = asset.grids.collision;
-    expect(collision.values).toMatchObject({ wall: 1, ghost_house_door: 4 });
+    expect(collision.values).toMatchObject({ wall: 1, tunnel: 4 });
     expect(cellName(collision, 0, 0, asset.columns)).toBe("wall");
-    expect(cellName(collision, 1, 0, asset.columns)).toBe("ghost_house_door");
+    expect(cellName(collision, 1, 0, asset.columns)).toBe("tunnel");
     expect(cellName(collision, 2, 0, asset.columns)).toBeNull();
     expect(asset.tiles!.walls_art).toMatchObject({ sheet: "maze" });
     expect(asset.tiles!.walls_art.cells[3 * asset.columns + 2]).toBe(encodeTile(5, true));
     expect(asset.entities).toContainEqual(
       expect.objectContaining({
-        type: "Ghost",
+        type: "Enemy",
         id: "extra-ghost",
         layer: "entities",
         x: 108,
@@ -65,7 +65,7 @@ describe("the Game Studio 2D level export", () => {
       })
     );
     expect(asset.fields).toEqual({ time: expect.any(Number) as number });
-    expect(asset.background).toMatch(/^#[0-9a-f]{6}$/);
+    expect(asset.background).toBe("#000000");
   });
 
   it("writes every tileset it uses as a sprite sheet holding its tile names", () => {
@@ -86,5 +86,41 @@ describe("the Game Studio 2D level export", () => {
     expect(JSON.parse(text)).toEqual(asset);
     expect(text).toMatch(/"cells": \[1, 4, 0, 0, /);
     expect(text.split("\n").length).toBeLessThan(400);
+  });
+
+  it("exports the arcade maze preset as the pilot game reads it", () => {
+    const project = createProjectFromPreset("pacman");
+    const asset = toLevelContract(project, project.levels[0]);
+    expect(validateLevel(asset).errors).toEqual([]);
+    const { collision, collectibles } = asset.grids;
+    const at = (grid: typeof collision, col: number, row: number) =>
+      cellName(grid, col, row, asset.columns);
+    const count = (grid: typeof collision, name: string) =>
+      grid.cells.filter((c) => c === grid.values[name]).length;
+    expect(Object.keys(collision.values)).toEqual([
+      "wall",
+      "gate",
+      "enemy_house",
+      "tunnel",
+      "no_up",
+    ]);
+    expect(Object.keys(collectibles.values)).toEqual(["dot", "energizer"]);
+    expect([count(collectibles, "dot"), count(collectibles, "energizer")]).toEqual([240, 4]);
+    expect([at(collision, 13, 15), at(collision, 14, 15)]).toEqual(["gate", "gate"]);
+    expect(count(collision, "enemy_house")).toBe(18);
+    expect([at(collision, 0, 17), at(collision, 27, 17)]).toEqual(["tunnel", "tunnel"]);
+    expect([at(collision, 12, 14), at(collision, 15, 26)]).toEqual(["no_up", "no_up"]);
+    for (const row of [0, 1, 2, 34, 35]) {
+      expect(collision.cells.slice(row * 28, row * 28 + 28).every((c) => c === 0)).toBe(true);
+    }
+    const byId = Object.fromEntries((asset.entities ?? []).map((e) => [e.id, e]));
+    expect(byId["player-spawn"]).toMatchObject({ type: "Player", x: 112, y: 212 });
+    expect(byId["enemy-inky"]).toMatchObject({
+      type: "Enemy",
+      x: 96,
+      y: 140,
+      fields: { name: "INKY", inHouse: true, dir: "UP" },
+    });
+    expect(byId["scatter-clyde"]).toMatchObject({ type: "ScatterTarget", x: 4, y: 284 });
   });
 });

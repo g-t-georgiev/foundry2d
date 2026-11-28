@@ -175,16 +175,15 @@ describe("entity files", () => {
     const level = project.levels[0];
     const game = toGameFormat(project, level);
     expect(game.entities?.entities.map((e) => e.id)).toEqual([
-      "PacMan",
-      "Ghost",
-      "Ghost",
-      "Ghost",
-      "Ghost",
+      "Player",
+      ...Array<string>(4).fill("Enemy"),
       "Fruit",
+      ...Array<string>(4).fill("ScatterTarget"),
     ]);
     expect(game.entities?.entities[1].fields).toEqual({
-      kind: "blinky",
-      scatterTarget: { x: 25, y: 0 },
+      name: "BLINKY",
+      inHouse: false,
+      dir: "LEFT",
     });
     // The IntGrid layers the game already reads are unchanged.
     expect(Object.keys(game.layers)).toEqual(["collision", "collectibles"]);
@@ -334,10 +333,10 @@ describe("CSV export", () => {
     expect(collision[0].startsWith("0,1,0")).toBe(true);
 
     const [header, ...rows] = files[2].text.trim().split("\n");
-    expect(header).toBe("id,iid,x,y,cx,cy,left,top,width,height,kind,scatterTarget,points");
-    expect(rows).toHaveLength(6);
-    expect(rows[1]).toBe("Ghost,ghost-blinky,112,116,14,14,104,108,16,16,blinky,25;0,");
-    expect(rows[0].endsWith(",,,")).toBe(true); // PacMan has none of the fields
-    expect(rows[5].endsWith(",,,100")).toBe(true); // Fruit: points only
+    expect(header).toBe("id,iid,x,y,cx,cy,left,top,width,height,dir,name,inHouse");
+    expect(rows).toHaveLength(10);
+    expect(rows[1]).toBe("Enemy,enemy-blinky,112,116,14,14,104,108,16,16,LEFT,BLINKY,false");
+    expect(rows[0].endsWith(",LEFT,,")).toBe(true); // the player has a direction only
+    expect(rows[5].endsWith(",,,")).toBe(true); // the fruit has no fields
   });
 });

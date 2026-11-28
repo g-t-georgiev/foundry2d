@@ -58,7 +58,7 @@ test("new work starts from the hub, and saved work comes back to it", async ({ p
   await expect(page.locator("#libraryEmpty")).toContainText("Nothing saved");
   await page
     .locator("#newList")
-    .getByRole("link", { name: /Pac-Man/ })
+    .getByRole("link", { name: /Arcade maze/ })
     .click();
   await toolReady(page);
   // The tool opened the template, without its start panel, and the address is clean again.

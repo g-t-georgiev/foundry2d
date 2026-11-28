@@ -15,7 +15,7 @@ export const TOURS: Tour[] = [
       {
         target: "#newSection",
         title: "Start something new",
-        text: "Each tool's templates: sprite sizes, level presets like Pac-Man, packs set up for an engine. A click opens the tool with it.",
+        text: "Each tool's templates: sprite sizes, level presets like an arcade maze, packs set up for an engine. A click opens the tool with it.",
       },
       {
         target: "#librarySection",

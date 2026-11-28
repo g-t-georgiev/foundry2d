@@ -1,9 +1,9 @@
 {
   "format": "gs2d.level",
-  "version": 2,
+  "version": 3,
   "preset": {
-    "label": "Pac-Man (arcade)",
-    "description": "28×36 tile maze with collision and collectibles layers, plus Pac-Man, ghost and fruit entities.",
+    "label": "Arcade maze",
+    "description": "The pilot game's 28×36 maze: collision and collectibles grids, the player, four enemies, the fruit and the enemies' scatter targets.",
     "order": 1
   },
   "name": "pacman",
@@ -13,7 +13,8 @@
     "width": 224,
     "height": 288
   },
-  "nextUid": 13,
+  "defaultLevelBg": "#000000",
+  "nextUid": 17,
   "defs": {
     "layers": [
       {
@@ -24,27 +25,27 @@
           {
             "value": 1,
             "identifier": "wall",
-            "color": "#1919a3"
+            "color": "#2121ff"
           },
           {
             "value": 2,
-            "identifier": "intersection_a",
-            "color": "#47a400"
+            "identifier": "gate",
+            "color": "#ffb8ff"
           },
           {
             "value": 3,
-            "identifier": "intersection_b",
-            "color": "#a69801"
+            "identifier": "enemy_house",
+            "color": "#6b3f6b"
           },
           {
             "value": 4,
-            "identifier": "ghost_house_door",
-            "color": "#fcb9f8"
+            "identifier": "tunnel",
+            "color": "#9a9a9a"
           },
           {
             "value": 5,
-            "identifier": "tunnel_entry",
-            "color": "#ffffff"
+            "identifier": "no_up",
+            "color": "#ff9900"
           }
         ]
       },
@@ -55,12 +56,12 @@
         "intGridValues": [
           {
             "value": 1,
-            "identifier": "pellet",
+            "identifier": "dot",
             "color": "#ffb8ae"
           },
           {
             "value": 2,
-            "identifier": "power_pellet",
+            "identifier": "energizer",
             "color": "#ff8a65"
           }
         ]
@@ -73,34 +74,9 @@
       }
     ],
     "tilesets": [],
-    "enums": [
-      {
-        "uid": 5,
-        "identifier": "ghost",
-        "values": [
-          {
-            "id": "blinky",
-            "color": "#ff0000"
-          },
-          {
-            "id": "pinky",
-            "color": "#ffb8ff"
-          },
-          {
-            "id": "inky",
-            "color": "#00ffff"
-          },
-          {
-            "id": "clyde",
-            "color": "#ffb852"
-          }
-        ]
-      }
-    ],
     "entities": [
       {
-        "uid": 6,
-        "identifier": "PacMan",
+        "identifier": "Player",
         "color": "#ffff00",
         "width": 16,
         "height": 16,
@@ -109,11 +85,19 @@
         "shape": "ellipse",
         "tile": null,
         "maxPerLevel": 1,
-        "fields": []
+        "fields": [
+          {
+            "uid": 15,
+            "identifier": "dir",
+            "type": "Enum",
+            "defaultValue": "LEFT",
+            "enumUid": 16
+          }
+        ],
+        "uid": 6
       },
       {
-        "uid": 7,
-        "identifier": "Ghost",
+        "identifier": "Enemy",
         "color": "#ff0000",
         "width": 16,
         "height": 16,
@@ -125,21 +109,28 @@
         "fields": [
           {
             "uid": 8,
-            "identifier": "kind",
+            "identifier": "name",
             "type": "Enum",
-            "defaultValue": "blinky",
+            "defaultValue": "BLINKY",
             "enumUid": 5
           },
           {
             "uid": 9,
-            "identifier": "scatterTarget",
-            "type": "Point",
-            "defaultValue": null
+            "identifier": "inHouse",
+            "type": "Bool",
+            "defaultValue": false
+          },
+          {
+            "uid": 11,
+            "identifier": "dir",
+            "type": "Enum",
+            "defaultValue": "LEFT",
+            "enumUid": 16
           }
-        ]
+        ],
+        "uid": 7
       },
       {
-        "uid": 10,
         "identifier": "Fruit",
         "color": "#e5484d",
         "width": 12,
@@ -149,18 +140,78 @@
         "shape": "ellipse",
         "tile": null,
         "maxPerLevel": 1,
+        "fields": [],
+        "uid": 10
+      },
+      {
+        "identifier": "ScatterTarget",
+        "color": "#8a8a8a",
+        "width": 8,
+        "height": 8,
+        "pivotX": 0.5,
+        "pivotY": 0.5,
+        "shape": "rectangle",
+        "tile": null,
+        "maxPerLevel": 4,
         "fields": [
           {
-            "uid": 11,
-            "identifier": "points",
-            "type": "Int",
-            "defaultValue": 100,
-            "min": 0,
-            "max": null
+            "uid": 14,
+            "identifier": "name",
+            "type": "Enum",
+            "defaultValue": "BLINKY",
+            "enumUid": 5
+          }
+        ],
+        "uid": 13
+      }
+    ],
+    "enums": [
+      {
+        "uid": 5,
+        "identifier": "EnemyName",
+        "values": [
+          {
+            "id": "BLINKY",
+            "color": "#ff0000"
+          },
+          {
+            "id": "PINKY",
+            "color": "#ffb8ff"
+          },
+          {
+            "id": "INKY",
+            "color": "#00ffff"
+          },
+          {
+            "id": "CLYDE",
+            "color": "#ffb852"
+          }
+        ]
+      },
+      {
+        "uid": 16,
+        "identifier": "Dir",
+        "values": [
+          {
+            "id": "LEFT",
+            "color": "#ffff00"
+          },
+          {
+            "id": "RIGHT",
+            "color": "#ffff00"
+          },
+          {
+            "id": "UP",
+            "color": "#ffff00"
+          },
+          {
+            "id": "DOWN",
+            "color": "#ffff00"
           }
         ]
       }
-    ]
+    ],
+    "levelFields": []
   },
   "levels": [
     {
@@ -176,13 +227,50 @@
           "defUid": 1,
           "visible": true,
           "opacity": 1,
-          "data": [1008, 0]
+          "data": [
+            84, 0, 29, 1, 12, 0, 2, 1, 12, 0, 2, 1, 1, 0, 4, 1, 1, 0, 5, 1, 1, 0, 2, 1, 1, 0, 5, 1,
+            1, 0, 4, 1, 1, 0, 2, 1, 1, 0, 4, 1, 1, 0, 5, 1, 1, 0, 2, 1, 1, 0, 5, 1, 1, 0, 4, 1, 1,
+            0, 2, 1, 1, 0, 4, 1, 1, 0, 5, 1, 1, 0, 2, 1, 1, 0, 5, 1, 1, 0, 4, 1, 1, 0, 2, 1, 26, 0,
+            2, 1, 1, 0, 4, 1, 1, 0, 2, 1, 1, 0, 8, 1, 1, 0, 2, 1, 1, 0, 4, 1, 1, 0, 2, 1, 1, 0, 4,
+            1, 1, 0, 2, 1, 1, 0, 8, 1, 1, 0, 2, 1, 1, 0, 4, 1, 1, 0, 2, 1, 6, 0, 2, 1, 4, 0, 2, 1,
+            4, 0, 2, 1, 6, 0, 7, 1, 1, 0, 5, 1, 1, 0, 2, 1, 1, 0, 5, 1, 1, 0, 6, 1, 5, 0, 1, 1, 1,
+            0, 5, 1, 1, 0, 2, 1, 1, 0, 5, 1, 1, 0, 1, 1, 10, 0, 1, 1, 1, 0, 2, 1, 3, 0, 1, 5, 2, 0,
+            1, 5, 3, 0, 2, 1, 1, 0, 1, 1, 10, 0, 1, 1, 1, 0, 2, 1, 1, 0, 3, 1, 2, 2, 3, 1, 1, 0, 2,
+            1, 1, 0, 1, 1, 5, 0, 6, 1, 1, 0, 2, 1, 1, 0, 1, 1, 6, 3, 1, 1, 1, 0, 2, 1, 1, 0, 6, 1,
+            6, 4, 4, 0, 1, 1, 6, 3, 1, 1, 4, 0, 6, 4, 6, 1, 1, 0, 2, 1, 1, 0, 1, 1, 6, 3, 1, 1, 1,
+            0, 2, 1, 1, 0, 6, 1, 5, 0, 1, 1, 1, 0, 2, 1, 1, 0, 8, 1, 1, 0, 2, 1, 1, 0, 1, 1, 10, 0,
+            1, 1, 1, 0, 2, 1, 10, 0, 2, 1, 1, 0, 1, 1, 10, 0, 1, 1, 1, 0, 2, 1, 1, 0, 8, 1, 1, 0, 2,
+            1, 1, 0, 1, 1, 5, 0, 6, 1, 1, 0, 2, 1, 1, 0, 8, 1, 1, 0, 2, 1, 1, 0, 7, 1, 12, 0, 2, 1,
+            12, 0, 2, 1, 1, 0, 4, 1, 1, 0, 5, 1, 1, 0, 2, 1, 1, 0, 5, 1, 1, 0, 4, 1, 1, 0, 2, 1, 1,
+            0, 4, 1, 1, 0, 5, 1, 1, 0, 2, 1, 1, 0, 5, 1, 1, 0, 4, 1, 1, 0, 2, 1, 3, 0, 2, 1, 6, 0,
+            1, 5, 2, 0, 1, 5, 6, 0, 2, 1, 3, 0, 4, 1, 1, 0, 2, 1, 1, 0, 2, 1, 1, 0, 8, 1, 1, 0, 2,
+            1, 1, 0, 2, 1, 1, 0, 6, 1, 1, 0, 2, 1, 1, 0, 2, 1, 1, 0, 8, 1, 1, 0, 2, 1, 1, 0, 2, 1,
+            1, 0, 4, 1, 6, 0, 2, 1, 4, 0, 2, 1, 4, 0, 2, 1, 6, 0, 2, 1, 1, 0, 10, 1, 1, 0, 2, 1, 1,
+            0, 10, 1, 1, 0, 2, 1, 1, 0, 10, 1, 1, 0, 2, 1, 1, 0, 10, 1, 1, 0, 2, 1, 26, 0, 29, 1,
+            56, 0
+          ]
         },
         {
           "defUid": 2,
           "visible": true,
           "opacity": 1,
-          "data": [1008, 0]
+          "data": [
+            113, 0, 12, 1, 2, 0, 12, 1, 2, 0, 1, 1, 4, 0, 1, 1, 5, 0, 1, 1, 2, 0, 1, 1, 5, 0, 1, 1,
+            4, 0, 1, 1, 2, 0, 1, 2, 4, 0, 1, 1, 5, 0, 1, 1, 2, 0, 1, 1, 5, 0, 1, 1, 4, 0, 1, 2, 2,
+            0, 1, 1, 4, 0, 1, 1, 5, 0, 1, 1, 2, 0, 1, 1, 5, 0, 1, 1, 4, 0, 1, 1, 2, 0, 26, 1, 2, 0,
+            1, 1, 4, 0, 1, 1, 2, 0, 1, 1, 8, 0, 1, 1, 2, 0, 1, 1, 4, 0, 1, 1, 2, 0, 1, 1, 4, 0, 1,
+            1, 2, 0, 1, 1, 8, 0, 1, 1, 2, 0, 1, 1, 4, 0, 1, 1, 2, 0, 6, 1, 2, 0, 4, 1, 2, 0, 4, 1,
+            2, 0, 6, 1, 7, 0, 1, 1, 14, 0, 1, 1, 12, 0, 1, 1, 14, 0, 1, 1, 12, 0, 1, 1, 14, 0, 1, 1,
+            12, 0, 1, 1, 14, 0, 1, 1, 12, 0, 1, 1, 14, 0, 1, 1, 12, 0, 1, 1, 14, 0, 1, 1, 12, 0, 1,
+            1, 14, 0, 1, 1, 12, 0, 1, 1, 14, 0, 1, 1, 12, 0, 1, 1, 14, 0, 1, 1, 12, 0, 1, 1, 14, 0,
+            1, 1, 12, 0, 1, 1, 14, 0, 1, 1, 7, 0, 12, 1, 2, 0, 12, 1, 2, 0, 1, 1, 4, 0, 1, 1, 5, 0,
+            1, 1, 2, 0, 1, 1, 5, 0, 1, 1, 4, 0, 1, 1, 2, 0, 1, 1, 4, 0, 1, 1, 5, 0, 1, 1, 2, 0, 1,
+            1, 5, 0, 1, 1, 4, 0, 1, 1, 2, 0, 1, 2, 2, 1, 2, 0, 7, 1, 2, 0, 7, 1, 2, 0, 2, 1, 1, 2,
+            4, 0, 1, 1, 2, 0, 1, 1, 2, 0, 1, 1, 8, 0, 1, 1, 2, 0, 1, 1, 2, 0, 1, 1, 6, 0, 1, 1, 2,
+            0, 1, 1, 2, 0, 1, 1, 8, 0, 1, 1, 2, 0, 1, 1, 2, 0, 1, 1, 4, 0, 6, 1, 2, 0, 4, 1, 2, 0,
+            4, 1, 2, 0, 6, 1, 2, 0, 1, 1, 10, 0, 1, 1, 2, 0, 1, 1, 10, 0, 1, 1, 2, 0, 1, 1, 10, 0,
+            1, 1, 2, 0, 1, 1, 10, 0, 1, 1, 2, 0, 26, 1, 85, 0
+          ]
         },
         {
           "defUid": 12,
@@ -193,67 +281,61 @@
       ],
       "entities": [
         {
-          "iid": "pacman-spawn",
+          "iid": "player-spawn",
           "defUid": 6,
           "layerUid": 12,
           "x": 112,
           "y": 212,
-          "fields": {}
+          "fields": {
+            "15": "LEFT"
+          }
         },
         {
-          "iid": "ghost-blinky",
+          "iid": "enemy-blinky",
           "defUid": 7,
           "layerUid": 12,
           "x": 112,
           "y": 116,
           "fields": {
-            "8": "blinky",
-            "9": {
-              "x": 25,
-              "y": 0
-            }
+            "8": "BLINKY",
+            "9": false,
+            "11": "LEFT"
           }
         },
         {
-          "iid": "ghost-pinky",
+          "iid": "enemy-pinky",
           "defUid": 7,
           "layerUid": 12,
           "x": 112,
           "y": 140,
           "fields": {
-            "8": "pinky",
-            "9": {
-              "x": 2,
-              "y": 0
-            }
+            "8": "PINKY",
+            "9": true,
+            "11": "DOWN"
           }
         },
         {
-          "iid": "ghost-inky",
+          "iid": "enemy-inky",
           "defUid": 7,
           "layerUid": 12,
           "x": 96,
           "y": 140,
           "fields": {
-            "8": "inky",
-            "9": {
-              "x": 27,
-              "y": 35
-            }
+            "8": "INKY",
+            "9": true,
+            "11": "UP"
           }
         },
         {
-          "iid": "ghost-clyde",
+          "iid": "enemy-clyde",
           "defUid": 7,
           "layerUid": 12,
           "x": 128,
           "y": 140,
           "fields": {
-            "8": "clyde",
-            "9": {
-              "x": 0,
-              "y": 35
-            }
+            "8": "CLYDE",
+            "9": true,
+            "11": "UP"
           }
         },
         {
@@ -262,11 +344,50 @@
           "layerUid": 12,
           "x": 112,
           "y": 164,
+          "fields": {}
+        },
+        {
+          "iid": "scatter-blinky",
+          "defUid": 13,
+          "layerUid": 12,
+          "x": 204,
+          "y": 4,
           "fields": {
-            "11": 100
+            "14": "BLINKY"
+          }
+        },
+        {
+          "iid": "scatter-pinky",
+          "defUid": 13,
+          "layerUid": 12,
+          "x": 20,
+          "y": 4,
+          "fields": {
+            "14": "PINKY"
+          }
+        },
+        {
+          "iid": "scatter-inky",
+          "defUid": 13,
+          "layerUid": 12,
+          "x": 220,
+          "y": 284,
+          "fields": {
+            "14": "INKY"
+          }
+        },
+        {
+          "iid": "scatter-clyde",
+          "defUid": 13,
+          "layerUid": 12,
+          "x": 4,
+          "y": 284,
+          "fields": {
+            "14": "CLYDE"
           }
         }
-      ]
+      ],
+      "fields": {}
     }
   ]
 }

@@ -29,10 +29,10 @@ describe("game JSON import", () => {
   it("brings entities back with their fields, references inside the file remapped", () => {
     const project = createProjectFromPreset("pacman");
     const source = project.levels[0];
-    const ghost = project.defs.entities.find((d) => d.identifier === "Ghost")!;
+    const ghost = project.defs.entities.find((d) => d.identifier === "Enemy")!;
     const chases = project.addField(ghost.uid, "EntityRef", "chases")!;
-    const blinky = source.entities.find((e) => e.iid === "ghost-blinky")!;
-    blinky.fields[chases.uid] = { entityIid: "pacman-spawn", levelUid: source.uid };
+    const blinky = source.entities.find((e) => e.iid === "enemy-blinky")!;
+    blinky.fields[chases.uid] = { entityIid: "player-spawn", levelUid: source.uid };
 
     const { level, warnings } = importGameLevel(project, toGameFormat(project, source));
     expect(warnings).toEqual([]);
@@ -42,7 +42,7 @@ describe("game JSON import", () => {
     expect(copy.fields[String(chases.uid)]).toMatchObject({ levelUid: level.uid });
     const target = project.findEntity(copy.fields[String(chases.uid)] as never)!;
     expect(target.level).toBe(level);
-    expect(project.getEntityDef(target.instance.defUid)?.identifier).toBe("PacMan");
+    expect(project.getEntityDef(target.instance.defUid)?.identifier).toBe("Player");
   });
 
   it("reports what it cannot match", () => {
@@ -63,14 +63,15 @@ describe("game JSON import", () => {
     pacman.levels[0].fields[music.uid] = "theme.ogg";
     const project = fromGameFormat(toGameFormat(pacman, pacman.levels[0]));
     expect(project.defs.entities.map((d) => d.identifier).sort()).toEqual([
+      "Enemy",
       "Fruit",
-      "Ghost",
-      "PacMan",
+      "Player",
+      "ScatterTarget",
     ]);
-    const ghost = project.defs.entities.find((d) => d.identifier === "Ghost")!;
-    const original = pacman.defs.entities.find((d) => d.identifier === "Ghost")!;
-    expect(ghost.color).toBe(original.color);
-    expect(ghost.fields.find((f) => f.identifier === "scatterTarget")?.type).toBe("Point");
+    const enemy = project.defs.entities.find((d) => d.identifier === "Enemy")!;
+    const original = pacman.defs.entities.find((d) => d.identifier === "Enemy")!;
+    expect(enemy.color).toBe(original.color);
+    expect(enemy.fields.find((f) => f.identifier === "inHouse")?.type).toBe("Bool");
     expect(project.levels[0].entities).toHaveLength(pacman.levels[0].entities.length);
     expect(project.defs.levelFields.map((f) => f.identifier)).toEqual(["music"]);
     expect(Object.values(project.levels[0].fields)).toEqual(["theme.ogg"]);

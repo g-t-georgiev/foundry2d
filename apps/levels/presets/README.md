@@ -7,7 +7,7 @@ adding a preset means dropping a file in; no code changes are needed.
 The optional `preset` block only affects how the file is listed:
 
 ```json
-"preset": { "label": "Pac-Man (arcade)", "description": "…", "order": 0 }
+"preset": { "label": "Arcade maze", "description": "…", "order": 0 }
 ```
 
 To make a new preset, build the project in the editor, use **Save as**, copy

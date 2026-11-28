@@ -129,7 +129,7 @@ describe("game format", () => {
       columns: 28,
       rows: 36,
       tileSize: 8,
-      bgColor: "#18181c", // added in 8.5; games that don't know it ignore it
+      bgColor: "#000000", // added in 8.5; games that don't know it ignore it
     });
     expect(Object.keys(game.layers)).toEqual(["collision", "collectibles"]);
     expect(game.layers.collision).toHaveLength(28 * 36);
@@ -144,7 +144,7 @@ describe("game format", () => {
     const project = fromGameFormat(file);
     expect(project.gridSize).toBe(16);
     const [collision, decor] = project.defs.layers;
-    expect(collision.intGridValues.map((v) => v.identifier)).toContain("ghost_house_door");
+    expect(collision.intGridValues.map((v) => v.identifier)).toContain("tunnel");
     expect(decor.intGridValues.map((v) => v.value)).toEqual([3, 7]);
     expect(toGameFormat(project, project.levels[0]).layers).toEqual(file.layers);
   });
@@ -190,6 +190,6 @@ describe("duplicating layer definitions", () => {
     expect(level.entities).toHaveLength(before * 2);
     const copies = level.entities.filter((e) => e.layerUid === entityCopy.uid);
     expect(new Set(copies.map((e) => e.iid)).size).toBe(before);
-    expect(copies.some((e) => e.iid === "pacman-spawn")).toBe(false);
+    expect(copies.some((e) => e.iid === "player-spawn")).toBe(false);
   });
 });
