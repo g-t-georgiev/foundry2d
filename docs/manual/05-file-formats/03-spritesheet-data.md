@@ -36,7 +36,7 @@ Game Studio 2D's own contracts, for games that list them in a `gs2d.json` (see [
 {
   "version": 1,
   "kind": "animation",
-  "id": "hero-animation",
+  "id": "hero",
   "name": "hero",
   "sheet": "hero",
   "clips": {

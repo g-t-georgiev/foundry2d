@@ -30,6 +30,10 @@ import {
   readRecord,
   readString,
   tryRestore,
+  exportOnSave,
+  gameWorkFolder,
+  placePath,
+  type GameFile,
 } from "@gs2d/workspace";
 import {
   SplitButtonEvents,
@@ -87,7 +91,7 @@ import {
   isGameFormat,
   toGameFormat,
 } from "./io/gameFormat";
-import { assetPlace } from "@gs2d/contracts";
+import { assetPlace, assetPath, type GameManifest } from "@gs2d/contracts";
 import { externalizeAssets, internalizeAssets } from "./io/assets";
 import {
   contractJson,
@@ -255,6 +259,7 @@ export default class Application {
       fromStored: (json) => internalizeAssets(json, storage.assets),
       getName: () => this.project.name,
       thumbnail: () => renderProjectThumbnail(this.project),
+      saveStartIn: () => gameWorkFolder(storage),
       onChange: (state) => {
         const where = state.fileName ?? (state.libraryId ? "browser library" : "not saved yet");
         $("#statFile").textContent = `${state.dirty ? "● " : ""}${where}`;
@@ -289,6 +294,8 @@ export default class Application {
       },
       isUserFacingError: (error) => error instanceof ProjectFormatError,
       notify: (message, timeout) => this.showMessage(message, timeout),
+      exportOnSave: (handle) =>
+        exportOnSave(storage, handle, "levels", (manifest) => this.gameFiles(manifest)),
       afterDelete: () => this.pruneAssets(),
       setName: (name) => this.project.setName(name),
     });
@@ -1341,5 +1348,34 @@ export default class Application {
     el.textContent = text;
     if (this.messageTimer) clearTimeout(this.messageTimer);
     this.messageTimer = setTimeout(() => (el.textContent = ""), timeout);
+  }
+
+  /** Export on save (12.3): every level and the tilesets they use, where the game says. */
+  private gameFiles(manifest: GameManifest): GameFile[] {
+    const writes = (kind: "level" | "spritesheet") =>
+      assetPlace(manifest, kind)?.tools.includes("levels") ?? false;
+    const files: GameFile[] = [];
+    if (writes("level")) {
+      for (const level of this.project.levels) {
+        const asset = toLevelContract(this.project, level);
+        files.push({ path: assetPath(manifest, "level", asset.id)!, data: contractJson(asset) });
+      }
+    }
+    if (writes("spritesheet")) {
+      for (const tileset of levelTilesets(this.project)) {
+        const sheet = tilesetSheet(tileset);
+        files.push({
+          path: assetPath(manifest, "spritesheet", sheet.id)!,
+          data: contractJson(sheet),
+        });
+        if (tileset.image.dataUrl.startsWith("data:")) {
+          files.push({
+            path: placePath(manifest, "spritesheet", tilesetImageName(tileset))!,
+            data: dataUrlToBytes(tileset.image.dataUrl).bytes,
+          });
+        }
+      }
+    }
+    return files;
   }
 }

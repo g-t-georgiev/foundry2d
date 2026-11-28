@@ -82,7 +82,7 @@ describe("the Game Studio 2D format", () => {
     expect(animationFile).toEqual({
       version: 1,
       kind: "animation",
-      id: "hero-animation",
+      id: "hero",
       name: "hero",
       sheet: "hero",
       clips: {

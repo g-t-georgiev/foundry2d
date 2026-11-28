@@ -39,6 +39,12 @@ export interface ProjectFilesOptions<Project> {
   notify(message: string, timeout?: number): void;
   /** Confirmation prompts (default `window.confirm`). */
   confirm?(message: string): boolean;
+  /**
+   * Export on save (roadmap 12.3): after a save to `handle`, writes the
+   * game-ready files when it is in the current game's folder. Returns what
+   * it did for the status bar, or `null`.
+   */
+  exportOnSave?(handle: FileHandleLike | null): Promise<string | null>;
   /** Extra clean-up after a library project is deleted (e.g. pruning assets). */
   afterDelete?(id: string): Promise<void>;
   /** Renames the open project (used by "Save a copy in this browser"). */
@@ -283,9 +289,11 @@ export class ProjectFiles<Project> {
     try {
       await this.session.save();
       const { fileName } = this.session.state;
-      this.options.notify(
-        fileName ? `Saved to ${fileName} and the browser library` : "Saved in this browser"
-      );
+      const saved = fileName
+        ? `Saved to ${fileName} and the browser library`
+        : "Saved in this browser";
+      this.options.notify(saved);
+      await this.exportToGame(saved);
     } catch (error) {
       this.reportSaveError(error);
     }
@@ -315,10 +323,26 @@ export class ProjectFiles<Project> {
   async saveAs(): Promise<void> {
     try {
       if (await this.session.saveAsFile()) {
-        this.options.notify(`Saved ${this.session.state.fileName ?? "a copy to Downloads"}`);
+        const saved = `Saved ${this.session.state.fileName ?? "a copy to Downloads"}`;
+        this.options.notify(saved);
+        await this.exportToGame(saved);
       }
     } catch (error) {
       this.reportSaveError(error);
+    }
+  }
+
+  /** Runs export on save after a save, adding what it did to the message. */
+  private async exportToGame(saved: string): Promise<void> {
+    if (!this.options.exportOnSave) return;
+    try {
+      const note = await this.options.exportOnSave(this.session.fileHandle);
+      if (note) this.options.notify(`${saved} · ${note}`, 6000);
+    } catch (error) {
+      this.options.notify(
+        `${saved} · Export to the game failed: ${(error as Error).message}`,
+        8000
+      );
     }
   }
 

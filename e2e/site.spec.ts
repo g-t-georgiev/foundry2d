@@ -274,7 +274,7 @@ test("the hub keeps the game's gs2d.json, and the tools check their exports agai
   await page.goto("./");
   await hubReady(page);
   const section = page.locator("#gameSection");
-  await expect(section).toContainText("Open your game's gs2d.json");
+  await expect(section).toContainText("Open your game's folder");
 
   // A broken one is kept and its problems listed.
   await write(JSON.stringify({ ...manifest, version: 2, assets: { level: "../x" } }));
@@ -317,5 +317,78 @@ test("the hub keeps the game's gs2d.json, and the tools check their exports agai
   await page.goto("./");
   await hubReady(page);
   await section.getByRole("button", { name: "Forget" }).click();
-  await expect(section).toContainText("Open your game's gs2d.json");
+  await expect(section).toContainText("Open your game's folder");
+});
+
+test("a game's folder: its gs2d.json, its work files, and export on save", async ({ page }) => {
+  // The browser's private file system stands in for the game's folder and the pickers.
+  await page.addInitScript(() => {
+    const game = async () =>
+      (await navigator.storage.getDirectory()).getDirectoryHandle("game", { create: true });
+    Object.assign(window, {
+      showDirectoryPicker: game,
+      showSaveFilePicker: async ({ suggestedName }: { suggestedName: string }) => {
+        const art = await (await game()).getDirectoryHandle("art", { create: true });
+        return art.getFileHandle(suggestedName, { create: true });
+      },
+    });
+  });
+  const read = (path: string) =>
+    page.evaluate(async (path) => {
+      let dir = await (await navigator.storage.getDirectory()).getDirectoryHandle("game");
+      const parts = path.split("/");
+      for (const part of parts.slice(0, -1)) dir = await dir.getDirectoryHandle(part);
+      return (await (await dir.getFileHandle(parts.at(-1)!)).getFile()).text();
+    }, path);
+
+  await page.goto("./");
+  await hubReady(page);
+  const section = page.locator("#gameSection");
+  await section.getByRole("button", { name: "Open game folder…" }).click();
+  await expect(section).toContainText("game has no gs2d.json");
+  await section.getByRole("button", { name: "Create gs2d.json here" }).click();
+  await expect(section.locator(".game-name")).toHaveText("game");
+  expect(JSON.parse(await read("gs2d.json"))).toMatchObject({ version: 1, game: "game" });
+  await expect(section.locator(".game-work")).toContainText("No work files yet");
+
+  // A level saved into the game's work files writes the game's level file.
+  await page.goto("./levels/");
+  await toolReady(page);
+  await page.locator('[data-command="open"]').click();
+  await page
+    .locator("project-browser")
+    .getByRole("button", { name: /Arcade maze/ })
+    .click();
+  await page.keyboard.press("Control+Shift+s");
+  await expect(page.locator("#statMessage")).toContainText(
+    "Exported to game: assets/levels/level_0.level.json"
+  );
+  const level = JSON.parse(await read("assets/levels/level_0.level.json")) as {
+    kind: string;
+    grids: Record<string, { values: Record<string, number> }>;
+  };
+  expect(level.kind).toBe("level");
+  expect(level.grids.collision.values).toMatchObject({ wall: 1, no_up: 5 });
+
+  // So does a sprite from Pixel: its sheet, image and clip.
+  await page.goto("./pixel/");
+  await toolReady(page);
+  await page.keyboard.press("Control+Shift+s");
+  await expect(page.locator("#messageDisplay")).toContainText(
+    "Exported to game: assets/sprites/untitled.sheet.json, assets/sprites/untitled.animation.json"
+  );
+  expect(JSON.parse(await read("assets/sprites/untitled.sheet.json"))).toMatchObject({
+    kind: "spritesheet",
+    image: "untitled.png",
+  });
+  expect((await read("assets/sprites/untitled.png")).length).toBeGreaterThan(0);
+
+  // The hub lists the work files, and opens one in its tool.
+  await page.goto("./");
+  await hubReady(page);
+  const files = section.locator(".game-files li");
+  await expect(files).toHaveText([/art\/pacman\.gs2dlevel/, /art\/untitled\.gs2dsprite/]);
+  await files.filter({ hasText: "gs2dlevel" }).getByRole("button").click();
+  await toolReady(page);
+  await expect(page.locator("#projectName")).toHaveValue("pacman");
 });

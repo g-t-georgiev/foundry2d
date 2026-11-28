@@ -47,6 +47,7 @@ interface FileSystemAccessWindow {
   showSaveFilePicker(options: {
     suggestedName?: string;
     types?: PickerAcceptType[];
+    startIn?: unknown;
   }): Promise<FileHandleLike>;
 }
 
@@ -100,11 +101,17 @@ export async function pickFileToOpen(
  */
 export async function pickFileToSave(
   suggestedName: string,
-  types: FileTypeSpec[]
+  types: FileTypeSpec[],
+  /** A folder handle to start in, e.g. the game's work-file folder. */
+  startIn?: unknown
 ): Promise<FileHandleLike | null> {
   const fs = fsWindow();
   if (!fs) return null;
-  return fs.showSaveFilePicker({ suggestedName, types: pickerTypes(types) });
+  return fs.showSaveFilePicker({
+    suggestedName,
+    types: pickerTypes(types),
+    ...(startIn ? { startIn } : {}),
+  });
 }
 
 export async function writeFileHandle(handle: FileHandleLike, data: Blob | string): Promise<void> {

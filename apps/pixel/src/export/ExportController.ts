@@ -232,6 +232,34 @@ export class ExportController {
     );
   }
 
+  /**
+   * The sprite as Game Studio 2D files for a game (export on save, 12.3):
+   * a horizontal strip of every frame, flattened at 1×, its sheet and one
+   * clip of every frame named after the sprite.
+   */
+  async contractFiles(): Promise<{ name: string; data: Blob | string }[]> {
+    const base = safeName(this.getName());
+    const sheet = this.buildSheet({
+      layout: "horizontal",
+      columns: null,
+      padding: 0,
+      extrude: 0,
+      trim: false,
+      scale: 1,
+      source: "flattened",
+      data: "gs2d",
+      output: "files",
+    });
+    const imageName = `${base}.png`;
+    const data = sheetDataFiles(sheetFormat("gs2d"), base, sheetData(sheet), {
+      image: imageName,
+      scale: 1,
+      frameTags: [{ name: base, from: 0, to: this.sprite.frames.length - 1, direction: "forward" }],
+    });
+    const png = await this.encode(sheet.image, "png", 1, "#000000");
+    return [{ name: imageName, data: png }, ...data.map((f) => ({ name: f.name, data: f.text }))];
+  }
+
   /** Exports the spritesheet PNG plus its data file in the chosen format. Returns a summary. */
   async exportSpritesheet(options: SheetExportOptions): Promise<string> {
     const base = safeName(this.getName());

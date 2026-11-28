@@ -26,7 +26,12 @@ import {
   readRecord,
   readString,
   tryRestore,
+  exportOnSave,
+  gameWorkFolder,
+  placePath,
+  type GameFile,
 } from "@gs2d/workspace";
+import { assetPath, assetPlace, type GameManifest } from "@gs2d/contracts";
 import {
   SplitButtonEvents,
   bindProjectBrowser,
@@ -207,6 +212,7 @@ export default class Application implements ApplicationContext {
       }),
       getName: () => this.name,
       thumbnail: () => renderThumbnail(this.sprite.frames[0].doc),
+      saveStartIn: () => gameWorkFolder(storage),
       onChange: (state) =>
         this.ui.updateFileState(
           `${state.dirty ? "● " : ""}${state.fileName ?? (state.libraryId ? "browser library" : "not saved yet")}`
@@ -214,6 +220,8 @@ export default class Application implements ApplicationContext {
     });
     this.session.installUnloadGuard();
     this.files = new ProjectFiles<SpriteProject>({
+      exportOnSave: (handle) =>
+        exportOnSave(storage, handle, "pixel", (manifest) => this.gameFiles(manifest)),
       session: this.session,
       startScreen: elements.projectBrowser,
       noun: { one: "sprite", title: "Sprites" },
@@ -635,5 +643,25 @@ export default class Application implements ApplicationContext {
     });
     this.workspace.events.on("camera:changed", ({ zoom }) => this.ui.updateZoom(zoom));
     this.ui.updateZoom(this.workspace.zoom);
+  }
+
+  /** Export on save (12.3): the sprite's sheet, its image and its clip, where the game says. */
+  private async gameFiles(manifest: GameManifest): Promise<GameFile[]> {
+    const writes = (kind: "spritesheet" | "animation") =>
+      assetPlace(manifest, kind)?.tools.includes("pixel") ?? false;
+    if (!writes("spritesheet")) return [];
+    const files: GameFile[] = [];
+    for (const { name, data } of await this.exporter.contractFiles()) {
+      if (name.endsWith(".animation.json")) {
+        const { id } = JSON.parse(data as string) as { id: string };
+        if (writes("animation")) files.push({ path: assetPath(manifest, "animation", id)!, data });
+      } else if (name.endsWith(".sheet.json")) {
+        const { id } = JSON.parse(data as string) as { id: string };
+        files.push({ path: assetPath(manifest, "spritesheet", id)!, data });
+      } else {
+        files.push({ path: placePath(manifest, "spritesheet", name)!, data });
+      }
+    }
+    return files;
   }
 }

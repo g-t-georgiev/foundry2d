@@ -151,6 +151,8 @@ export async function expectOneCopyPerFile(page: Page): Promise<void> {
   await page.evaluate(stubPickers);
   await page.keyboard.press("Control+Shift+s");
   await expect.poll(async () => (await state()).fileName).toBe("work.json");
+  // The file is named before the browser's copy is written: wait for that too.
+  await expect.poll(async () => (await library()).length).toBe(1);
   const [before] = await library();
 
   await page.reload();

@@ -150,7 +150,7 @@ Status: **draft for review** with the pilot game and Sound DSP Studio; the sound
 - `workFiles`: where the tools keep their work files (`.gs2dsprite`…) in the game's repository.
 - `requires`: the animation clips the game asks for (across all animation files: the game may draw the rest itself), and for levels the grids with their value names and the entity types a level may hold.
 - In `@gs2d/contracts`: `validateManifest` lists every problem; `assetPlace` and `assetPath` give where an asset goes; `assetProblems(manifest, asset, tool)` says why a tool shouldn't write it (kind not read, another tool's job, sound features, a level's missing grids, values or unknown entity types); `missingClips` lists the clips no animation gives yet.
-- In the studio: the hub keeps the current game (the browser database's `games` store, v4) and shows it checked; Pixel, Packer and Levels add the game's note to their Game Studio 2D exports, and Levels names its files by `file`. 12.3 reads it from the game's folder and writes there.
+- In the studio: the hub keeps the current game (the browser database's `games` store, v4) and shows it checked; Pixel, Packer and Levels add the game's note to their Game Studio 2D exports, and Levels names its files by `file`. With a game folder open (12.3), work files saved inside it export on save: the tools write the game-ready files where the manifest says (see the manual's "Your game's gs2d.json").
 
 ## The pilot game's names (agreed 2026-11-28)
 

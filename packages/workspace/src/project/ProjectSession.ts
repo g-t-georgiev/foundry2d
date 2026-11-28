@@ -34,6 +34,8 @@ export interface ProjectSessionOptions {
   getName(): string;
   thumbnail?(): string | undefined;
   onChange?(state: SessionState): void;
+  /** Where "Save as file" starts, e.g. the current game's work-file folder. */
+  saveStartIn?(): Promise<unknown>;
   /** Debounce for crash-recovery writes, in ms (default 800). */
   recoveryDelay?: number;
 }
@@ -104,6 +106,11 @@ export class ProjectSession {
       dirty: this.dirty,
       storageKind: this.options.storage.kind,
     };
+  }
+
+  /** The file the project is bound to, if any. */
+  get fileHandle(): FileHandleLike | null {
+    return this.handle;
   }
 
   /** The tool's id in storage, e.g. "pixel". */
@@ -181,7 +188,8 @@ export class ProjectSession {
     const suggested = `${this.options.getName()}${this.options.fileType.extensions[0] ?? ".json"}`;
     let handle: FileHandleLike | null;
     try {
-      handle = await pickFileToSave(suggested, [this.options.fileType]);
+      const startIn = await this.options.saveStartIn?.().catch(() => null);
+      handle = await pickFileToSave(suggested, [this.options.fileType], startIn);
     } catch (error) {
       if (isAbortError(error)) return false;
       throw error;

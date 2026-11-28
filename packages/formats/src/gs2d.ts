@@ -41,7 +41,10 @@ export function contractSpriteSheet(
   };
 }
 
-/** The sheet's animations, from its frame tags; `null` without any. */
+/**
+ * The sheet's animations, from its frame tags; `null` without any. The
+ * animation has its sheet's id: ids are unique per kind.
+ */
 export function contractAnimation(
   sheet: SheetData,
   options: SheetWriteOptions
@@ -60,7 +63,7 @@ export function contractAnimation(
     clips[tag.name] = tag.direction === "pingpong" ? { playback: "pingpong", frames } : { frames };
   }
   if (!Object.keys(clips).length) return null;
-  return { version: 1, kind: "animation", id: `${id}-animation`, name: id, sheet: id, clips };
+  return { version: 1, kind: "animation", id, name: id, sheet: id, clips };
 }
 
 export const gs2dSheet = (sheet: SheetData, options: SheetWriteOptions) =>

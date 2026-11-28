@@ -13,7 +13,12 @@ import {
   ProjectFiles,
   ProjectSession,
   Workspace,
+  exportOnSave,
+  gameWorkFolder,
+  placePath,
+  type GameFile,
 } from "@gs2d/workspace";
+import { assetPath, assetPlace, type GameManifest } from "@gs2d/contracts";
 import { toCanvas } from "./canvas";
 import { contractAssets, frameName, spriteOfFrame } from "./export";
 import { externalizeSprites, internalizeSprites } from "./io/assets";
@@ -153,6 +158,7 @@ export default class Application {
       fromStored: (json) => internalizeSprites(json, storage.assets),
       getName: () => project.name,
       thumbnail: () => this.thumbnail(),
+      saveStartIn: () => gameWorkFolder(storage),
       onChange: (state) => {
         const where = state.fileName ?? (state.libraryId ? "browser library" : "not saved yet");
         $("#statFile").textContent = `${state.dirty ? "● " : ""}${where}`;
@@ -184,6 +190,8 @@ export default class Application {
       isUserFacingError: (error) => error instanceof PackFormatError,
       notify: (message, timeout) => this.notify(message, timeout),
       setName: (name) => project.setName(name),
+      exportOnSave: (handle) =>
+        exportOnSave(storage, handle, "packer", (manifest) => this.gameFiles(manifest)),
       afterDelete: async () => {
         // Unsaved work may use images too: refresh its snapshot first.
         if (this.session.state.dirty) await this.session.flushRecovery();
@@ -629,6 +637,33 @@ export default class Application {
       if (!hasFiles(ev)) return;
       ev.preventDefault();
       void filesFromDrop(ev.dataTransfer!).then((files) => this.importFiles(files));
+    });
+  }
+
+  /** Export on save (12.3): the sheets, their images and animations, where the game says. */
+  private async gameFiles(manifest: GameManifest): Promise<GameFile[]> {
+    const writes = (kind: "spritesheet" | "animation") =>
+      assetPlace(manifest, kind)?.tools.includes("packer") ?? false;
+    if (!this.atlas || !writes("spritesheet")) return [];
+    const exported = await this.packer.export({
+      name: this.project.name,
+      sheets: this.atlas.sheets,
+      settings: { ...this.project.settings, dataFormat: "gs2d" },
+      animations: this.animations,
+      output: "files",
+    });
+    const idOf = (bytes: Uint8Array) =>
+      (JSON.parse(new TextDecoder().decode(bytes)) as { id: string }).id;
+    return exported.flatMap(({ name, bytes }): GameFile[] => {
+      if (name.endsWith(".animation.json")) {
+        return writes("animation")
+          ? [{ path: assetPath(manifest, "animation", idOf(bytes))!, data: bytes }]
+          : [];
+      }
+      if (name.endsWith(".sheet.json")) {
+        return [{ path: assetPath(manifest, "spritesheet", idOf(bytes))!, data: bytes }];
+      }
+      return [{ path: placePath(manifest, "spritesheet", name)!, data: bytes }];
     });
   }
 }

@@ -613,3 +613,64 @@ test("opening a file again and saving updates its copy in the browser", async ({
 test("a first-run tour shows the app, and the Help menu brings it back", async ({ page }) => {
   await expectFirstRunTour(page);
 });
+
+test("a pack saved in the game's folder exports its sheets into the game", async ({ page }) => {
+  // The browser's private file system stands in for the game's folder and the save picker.
+  await page.evaluate(async () => {
+    const dir = await (
+      await navigator.storage.getDirectory()
+    ).getDirectoryHandle("packer-game", {
+      create: true,
+    });
+    const manifest = {
+      version: 1,
+      game: "Maze",
+      contracts: { spritesheet: 1, animation: 1 },
+      assets: { spritesheet: "sprites", animation: { dir: "anims", file: "{id}.clips.json" } },
+      workFiles: "art",
+    };
+    const file = await (await dir.getFileHandle("gs2d.json", { create: true })).createWritable();
+    await file.write(JSON.stringify(manifest));
+    await file.close();
+    const { storage } = (window.foundry as unknown as { session: { storage: unknown } }).session;
+    await (storage as { games: { put(r: unknown): Promise<void> } }).games.put({
+      id: "maze",
+      name: "Maze",
+      manifest: JSON.stringify(manifest),
+      handle: dir,
+      openedAt: Date.now(),
+    });
+    Object.assign(window, {
+      showSaveFilePicker: async ({ suggestedName }: { suggestedName: string }) =>
+        (await dir.getDirectoryHandle("art", { create: true })).getFileHandle(suggestedName, {
+          create: true,
+        }),
+    });
+  });
+  await addSprites(page, BASIC);
+  await page.keyboard.press("Control+Shift+s");
+  await expect(page.locator("#statMessage")).toContainText(
+    "Exported to Maze: sprites/untitled.sheet.json, anims/untitled.clips.json"
+  );
+  const written = await page.evaluate(async () => {
+    const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle("packer-game");
+    const text = async (folder: string, name: string) =>
+      (await (await (await dir.getDirectoryHandle(folder)).getFileHandle(name)).getFile()).text();
+    const image = await (
+      await (await dir.getDirectoryHandle("sprites")).getFileHandle("untitled.png")
+    ).getFile();
+    return {
+      sheet: JSON.parse(await text("sprites", "untitled.sheet.json")) as { frames: object },
+      clips: JSON.parse(await text("anims", "untitled.clips.json")) as { clips: object },
+      image: image.size,
+    };
+  });
+  expect(Object.keys(written.sheet.frames).sort()).toEqual([
+    "coin_a",
+    "coin_b",
+    "walk_10",
+    "walk_2",
+  ]);
+  expect(Object.keys(written.clips.clips)).toEqual(["walk"]);
+  expect(written.image).toBeGreaterThan(0);
+});

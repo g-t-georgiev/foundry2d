@@ -7,11 +7,18 @@ import {
 import type { Storage } from "@gs2d/core";
 import { el } from "@gs2d/ui";
 import {
+  createManifest,
   currentGame,
   ensurePermission,
+  folderPermission,
   forgetGame,
+  listWorkFiles,
+  openGameFolder,
   rememberGame,
+  sendFileToTool,
   starterManifest,
+  toolForFile,
+  type DirectoryHandleLike,
   type FileHandleLike,
   type GameInfo,
 } from "@gs2d/workspace";
@@ -31,6 +38,7 @@ const TOOL_NAMES = { pixel: "Pixel", packer: "Packer", levels: "Levels", sound: 
 
 type PickerWindow = typeof globalThis & {
   showOpenFilePicker?: (options: unknown) => Promise<FileHandleLike[]>;
+  showDirectoryPicker?: (options: unknown) => Promise<DirectoryHandleLike>;
 };
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
@@ -102,8 +110,16 @@ function downloadStarter(): void {
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
 
+/** A game opened as a folder: its handle is a folder's. */
+const folderOf = (game: GameInfo | null): DirectoryHandleLike | null => {
+  const handle = game?.record.handle as { kind?: string } | null | undefined;
+  return handle?.kind === "directory" ? (handle as DirectoryHandleLike) : null;
+};
+
 export class GameSection {
   private game: GameInfo | null = null;
+  /** A folder picked without a gs2d.json, waiting for "Create gs2d.json here". */
+  private bare: DirectoryHandleLike | null = null;
   private readonly fileInput = el("input", { type: "file", accept: ".json,application/json" });
 
   constructor(
@@ -140,7 +156,51 @@ export class GameSection {
     }
   }
 
+  /** Asks for the game's folder (Chrome and Edge). */
+  private async pickFolder(): Promise<void> {
+    const picker = (globalThis as PickerWindow).showDirectoryPicker;
+    if (!picker) {
+      this.say("This browser can't open folders; open the gs2d.json instead.");
+      return;
+    }
+    try {
+      await this.openFolder(await picker({ id: "gs2d-game-folder", mode: "readwrite" }));
+    } catch (error) {
+      if ((error as Error).name !== "AbortError") this.say((error as Error).message);
+    }
+  }
+
+  private async openFolder(dir: DirectoryHandleLike): Promise<void> {
+    const game = await openGameFolder(this.storage, dir);
+    if (!game) {
+      this.bare = dir;
+      this.render();
+      this.say(`${dir.name} has no gs2d.json yet.`);
+      return;
+    }
+    this.bare = null;
+    this.game = game;
+    this.render();
+    this.say(
+      game.manifest
+        ? `${game.record.name} is the current game. Work files saved in its folder export into it.`
+        : "Its gs2d.json has problems; fix them and read it again."
+    );
+  }
+
+  /** Writes a starter gs2d.json into the picked folder. */
+  private async createHere(): Promise<void> {
+    const dir = this.bare;
+    if (!dir) return;
+    const game = await createManifest(this.storage, dir, starterManifest(dir.name));
+    this.bare = null;
+    this.game = game;
+    this.render();
+    this.say(`Wrote gs2d.json into ${dir.name}; edit it for your game, then read it again.`);
+  }
+
   private async open(file: File, handle: FileHandleLike | null): Promise<void> {
+    this.bare = null;
     this.game = await rememberGame(this.storage, await file.text(), file.name, handle);
     this.render();
     this.say(
@@ -150,8 +210,14 @@ export class GameSection {
     );
   }
 
-  /** Reads the game's gs2d.json again from its file. */
+  /** Reads the game's gs2d.json again from its folder or file. */
   private async reload(): Promise<void> {
+    const dir = folderOf(this.game);
+    if (dir) {
+      if (await folderPermission(dir, "readwrite")) await this.openFolder(dir);
+      else await this.pickFolder();
+      return;
+    }
     const handle = this.game?.record.handle as FileHandleLike | null;
     if (!handle?.getFile || !(await ensurePermission(handle, "read"))) {
       await this.pick();
@@ -166,6 +232,55 @@ export class GameSection {
     await forgetGame(this.storage, id);
     await this.load();
     this.say(`Forgot ${name}.`);
+  }
+
+  /** The work files in the game's folder, each opening in its tool. */
+  private async showWorkFiles(list: HTMLElement, ask: boolean): Promise<void> {
+    const game = this.game;
+    const dir = folderOf(game);
+    if (!game || !dir) return;
+    const granted =
+      ask || !dir.queryPermission
+        ? await folderPermission(dir, "readwrite")
+        : (await dir.queryPermission({ mode: "readwrite" })) === "granted";
+    if (!granted) {
+      list.replaceChildren(
+        this.button("Show its work files", () => this.showWorkFiles(list, true), "showWorkFiles")
+      );
+      return;
+    }
+    const files = await listWorkFiles({ ...game, dir }, (name) => toolForFile(name) !== null);
+    if (!files.length) {
+      const where = game.manifest?.workFiles ?? "the game's folder";
+      list.replaceChildren(
+        el("p", {
+          className: "hint",
+          textContent: `No work files yet. Save one in ${where} (a tool's Save as starts there), and it exports into the game on every save.`,
+        })
+      );
+      return;
+    }
+    list.replaceChildren(
+      el(
+        "ul",
+        { className: "recent game-files" },
+        ...files.map(({ path, handle }) => {
+          const tool = toolForFile(handle.name)!;
+          const open = el(
+            "button",
+            { className: "recent-open" },
+            el("span", { className: `badge badge-${tool}`, textContent: TOOL_NAMES[tool] }),
+            el("span", { className: "recent-name", textContent: path })
+          );
+          open.addEventListener("click", () => {
+            void sendFileToTool(this.storage, handle, tool, new URL("./", location.href)).then(
+              (url) => location.assign(url)
+            );
+          });
+          return el("li", {}, open);
+        })
+      )
+    );
   }
 
   private say(text: string): void {
@@ -184,18 +299,43 @@ export class GameSection {
     status.setAttribute("role", "status");
     status.setAttribute("aria-live", "polite");
     const game = this.game;
+    const openButtons = [
+      this.button("Open game folder…", () => this.pickFolder(), "openGameFolder"),
+      this.button(
+        game ? "Open another gs2d.json…" : "Open gs2d.json…",
+        () => this.pick(),
+        "openGame"
+      ),
+    ];
+    if (this.bare) {
+      this.root.replaceChildren(
+        el("h2", { id: "gameTitle", textContent: "Game" }),
+        el("p", {
+          className: "hint",
+          textContent: `${this.bare.name} has no gs2d.json. Create one to say what the game reads and where each kind of asset goes.`,
+        }),
+        el(
+          "div",
+          { className: "button-row" },
+          this.button("Create gs2d.json here", () => this.createHere(), "createManifest"),
+          ...openButtons
+        ),
+        status
+      );
+      return;
+    }
     if (!game) {
       this.root.replaceChildren(
         el("h2", { id: "gameTitle", textContent: "Game" }),
         el("p", {
           className: "hint",
           textContent:
-            "Open your game's gs2d.json to say what the game reads and where each kind of asset goes. The tools then check their exports against it.",
+            "Open your game's folder (or just its gs2d.json) to say what the game reads and where each kind of asset goes. The tools check their exports against it, and work files saved in the folder export into the game.",
         }),
         el(
           "div",
           { className: "button-row" },
-          this.button("Open gs2d.json…", () => this.pick(), "openGame"),
+          ...openButtons,
           this.button("Download a starter gs2d.json", downloadStarter)
         ),
         status
@@ -203,22 +343,28 @@ export class GameSection {
       return;
     }
     const { record, manifest, errors } = game;
+    const dir = folderOf(game);
+    const workList = el("div", { className: "game-work" });
+    const workFiles: HTMLElement[] = dir
+      ? [el("h3", { className: "game-sub", textContent: "Work files" }), workList]
+      : manifest?.workFiles
+        ? [
+            el(
+              "p",
+              { className: "hint" },
+              "Work files: ",
+              el("code", { textContent: manifest.workFiles }),
+              " (open the game's folder to list them and export on save)"
+            ),
+          ]
+        : [];
     const body: HTMLElement[] = manifest
       ? [
           placesTable(manifest),
           ...requirementLines(manifest.requires).map((line) =>
             el("p", { className: "hint", textContent: line })
           ),
-          ...(manifest.workFiles
-            ? [
-                el(
-                  "p",
-                  { className: "hint" },
-                  "Work files: ",
-                  el("code", { textContent: manifest.workFiles })
-                ),
-              ]
-            : []),
+          ...workFiles,
         ]
       : [
           el("p", { className: "hint", textContent: "This gs2d.json has problems:" }),
@@ -233,7 +379,8 @@ export class GameSection {
         "div",
         { className: "section-head" },
         el("h2", { id: "gameTitle", textContent: "Game" }),
-        el("strong", { className: "game-name", textContent: record.name })
+        el("strong", { className: "game-name", textContent: record.name }),
+        ...(dir ? [el("span", { className: "card-meta", textContent: `folder ${dir.name}` })] : [])
       ),
       ...body,
       el(
@@ -244,10 +391,11 @@ export class GameSection {
           () => this.reload(),
           "reloadGame"
         ),
-        this.button("Open another…", () => this.pick(), "openGame"),
+        ...openButtons,
         this.button("Forget", () => this.forget(), "forgetGame")
       ),
       status
     );
+    if (dir && manifest) void this.showWorkFiles(workList, false);
   }
 }
