@@ -1,7 +1,15 @@
 import type { ProjectMeta, RecentFileRecord } from "@gs2d/core";
 import type { OpenedProject, ProjectSession } from "./ProjectSession";
 import type { FileHandleLike } from "./files";
-import { sendFileToTool, toolForFile } from "./tools";
+import {
+  asksForHandoff,
+  handoffUrl,
+  listenForHandoffs,
+  sendFiles,
+  takeHandoff,
+  type Handoff,
+} from "./handoff";
+import { sendFileToTool, toolForFile, type ToolId } from "./tools";
 
 /** What the start screen shows (structurally the `<project-browser>` data). */
 export interface StartScreenData {
@@ -45,6 +53,12 @@ export interface ProjectFilesOptions<Project> {
    * it did for the status bar, or `null`.
    */
   exportOnSave?(handle: FileHandleLike | null): Promise<string | null>;
+  /**
+   * Send to (roadmap 12.4): applies files another tool sent to the open
+   * project, returning what it did for the status bar. Tools that take
+   * nothing leave it out.
+   */
+  receiveFiles?(handoff: Handoff): Promise<string>;
   /** Extra clean-up after a library project is deleted (e.g. pruning assets). */
   afterDelete?(id: string): Promise<void>;
   /** Renames the open project (used by "Save a copy in this browser"). */
@@ -76,7 +90,7 @@ export function readEntry(search: string): EntryRequest | null {
 function forgetEntry(): void {
   if (typeof location === "undefined" || typeof history === "undefined") return;
   const params = new URLSearchParams(location.search);
-  for (const kind of ["project", "recent", "new"]) params.delete(kind);
+  for (const kind of ["project", "recent", "new", "handoff"]) params.delete(kind);
   const query = params.toString();
   history.replaceState(
     history.state,
@@ -379,6 +393,7 @@ export class ProjectFiles<Project> {
    * saved work is on the studio's hub and in Open (Ctrl+O).
    */
   async startup(entry: EntryRequest | null = entryFromAddress()): Promise<void> {
+    const handoff = typeof location !== "undefined" && asksForHandoff(location.search);
     try {
       await this.restoreUnsaved();
     } finally {
@@ -387,7 +402,48 @@ export class ProjectFiles<Project> {
       this.launched = null;
       if (launched) await this.openHandle(launched);
       else if (entry) await this.openEntry(entry);
-      if (entry) forgetEntry();
+      if (entry || handoff) forgetEntry();
+      if (this.options.receiveFiles) {
+        if (handoff) await this.receiveWaiting();
+        listenForHandoffs(this.session.storage, this.session.app as ToolId, (h) => this.receive(h));
+      }
+    }
+  }
+
+  // ------------------------------------------------------------------ send to
+
+  /**
+   * Sends files to another tool: an open tab of it takes them, otherwise
+   * this tab opens that tool (unsaved work here is kept for when you come
+   * back), which takes them when it starts.
+   */
+  async sendTo(to: ToolId, files: readonly File[], label: string): Promise<void> {
+    try {
+      const sent = await sendFiles(this.session.storage, this.session.app as ToolId, to, files);
+      if (sent === "delivered") {
+        this.options.notify(`Sent to ${label}, open in another tab`);
+        return;
+      }
+      await this.session.flushRecovery();
+      location.assign(handoffUrl(to, new URL("../", location.href)));
+    } catch (error) {
+      this.options.notify(`Could not send to ${label}: ${(error as Error).message}`, 5000);
+    }
+  }
+
+  /** Takes files sent before this tool started. */
+  private async receiveWaiting(): Promise<void> {
+    const handoff = await takeHandoff(this.session.storage, this.session.app as ToolId);
+    if (handoff) await this.receive(handoff);
+  }
+
+  private async receive(handoff: Handoff): Promise<void> {
+    try {
+      const message = await this.options.receiveFiles!(handoff);
+      this.session.markDirty();
+      this.options.notify(message, 5000);
+    } catch (error) {
+      this.options.notify(`Could not take what was sent: ${(error as Error).message}`, 6000);
     }
   }
 

@@ -7,7 +7,7 @@ A **tileset** is an image cut into equal tiles. A Tiles layer paints tiles from 
 Project settings → **Tilesets** → **Import…** takes:
 
 - a **PNG**, WebP or GIF sheet;
-- a **Pixel sprite** (`.gs2dsprite`): its frames are laid side by side, and square frames become one tile each. See [A sprite as a tileset](09-workflow-tileset.md).
+- a **Pixel sprite** (`.gs2dsprite`): its frames are laid side by side, and square frames become one tile each. See [A sprite as a tileset](09-workflow-tileset.md). Pixel's **Send to Levels** does the same without a file, and sending again updates the tileset (see [Send to](../01-getting-started/02-projects-and-files.md#send-to)).
 
 Select the tileset to set its **Identifier**, **Tile size**, **Spacing** (pixels between tiles) and **Padding** (pixels around the edge), so the grid matches the image.
 

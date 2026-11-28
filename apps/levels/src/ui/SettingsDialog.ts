@@ -7,6 +7,30 @@ import EntityDefsEditor from "./EntityDefsEditor";
 import { fieldDefsTable } from "./fieldDefsTable";
 import { FIELD_TYPES, type FieldType } from "../model/types";
 
+/** A tileset's identifier from its file's name ("hero walk.gs2dsprite" → "hero_walk"). */
+export const tilesetIdentifier = (fileName: string) =>
+  fileName.replace(/(\.f2d)?\.[^.]+$/, "").replace(/\W+/g, "_") || "tileset";
+
+/**
+ * Reads a PNG/WebP/GIF sheet, or a Pixel sprite (frames side by
+ * side; square frames suggest the tile size).
+ */
+export async function readTilesetFile(
+  file: File,
+  gridSize: number
+): Promise<{ image: { dataUrl: string; width: number; height: number }; tileSize: number }> {
+  if (/\.(gs2dsprite|f2dsprite|json)$/i.test(file.name)) {
+    const json: unknown = JSON.parse(await file.text());
+    if (!isPixelSpriteFile(json)) throw new Error("Not a Game Studio 2D sprite file.");
+    const sheet = spriteToSheet(json);
+    return {
+      image: { dataUrl: sheetToDataUrl(sheet), width: sheet.width, height: sheet.height },
+      tileSize: sheet.frameWidth === sheet.frameHeight ? sheet.frameWidth : gridSize,
+    };
+  }
+  return { image: await readImageFile(file), tileSize: gridSize };
+}
+
 export interface SettingsDialogHooks {
   confirm: (message: string) => boolean;
   /** Reports problems such as an unreadable image. */
@@ -191,24 +215,8 @@ export default class SettingsDialog {
     if (this.dialog.open) this.dialog.close();
   }
 
-  /**
-   * Reads a PNG/WebP/GIF sheet, or a Pixel sprite (frames side by
-   * side; square frames suggest the tile size).
-   */
-  private async readTilesetSource(
-    file: File,
-    gridSize: number
-  ): Promise<{ image: { dataUrl: string; width: number; height: number }; tileSize: number }> {
-    if (/\.(gs2dsprite|f2dsprite|json)$/i.test(file.name)) {
-      const json: unknown = JSON.parse(await file.text());
-      if (!isPixelSpriteFile(json)) throw new Error("Not a Game Studio 2D sprite file.");
-      const sheet = spriteToSheet(json);
-      return {
-        image: { dataUrl: sheetToDataUrl(sheet), width: sheet.width, height: sheet.height },
-        tileSize: sheet.frameWidth === sheet.frameHeight ? sheet.frameWidth : gridSize,
-      };
-    }
-    return { image: await readImageFile(file), tileSize: gridSize };
+  private readTilesetSource(file: File, gridSize: number) {
+    return readTilesetFile(file, gridSize);
   }
 
   /**
@@ -242,7 +250,7 @@ export default class SettingsDialog {
     try {
       const { image, tileSize } = await this.readTilesetSource(file, project.gridSize);
       const tileset = project.addTileset({
-        identifier: file.name.replace(/(\.f2d)?\.[^.]+$/, "").replace(/\W+/g, "_") || "tileset",
+        identifier: tilesetIdentifier(file.name),
         tileSize,
         spacing: 0,
         padding: 0,

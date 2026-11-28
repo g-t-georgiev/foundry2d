@@ -46,6 +46,18 @@ A moment after each change, the app keeps a snapshot of your unsaved work. If th
 - The installed studio opens work files from the desktop in their tool (see [The three apps](01-the-apps.md)). If you have unsaved work, you are asked before it is replaced.
 - Files from before Game Studio 2D (named Foundry2D then: `.f2dsprite`, `.f2dlevel`, `.f2dpack`, and the even older `.f2d.json` and `.f2dlevel.json`) still open; saving writes the new names.
 
+## Send to
+
+Work moves between the tools without saving and opening files by hand:
+
+- **Pixel → Packer:** the sprite's frames are added to the pack as sprites (`name_0`, `name_1`…, or `name` for one frame). Sending again updates them.
+- **Pixel → Levels:** the sprite becomes a tileset, its frames side by side; sending again updates the tileset of the same name, and every placed tile shows the new art.
+- **Send to game** (Pixel, Packer, Levels): writes the game-ready files into the current game's folder now, wherever the work file is (see [Your game's gs2d.json](04-game-manifest.md)).
+
+In Pixel, **Send to** is next to **Export…**; the arrow picks where, and the button repeats the last choice. In Packer and Levels, **Send to game** is under the **Export** arrow.
+
+When the other tool is open in another tab, it takes what you sent at once and this tool says so. Otherwise this tab opens that tool, which takes it when it starts; your work here is kept, and the browser's **Back** button brings it back.
+
 ## Where your data lives
 
 The library, images, recent files and recovery snapshots are in the browser's storage for this site (IndexedDB). Clearing the site's data removes them, so save important work to files. In private windows some browsers allow no storage; the start screen then warns that projects saved in the browser are lost on reload.

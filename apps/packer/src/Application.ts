@@ -17,6 +17,8 @@ import {
   gameWorkFolder,
   placePath,
   type GameFile,
+  sendToGame,
+  type Handoff,
 } from "@gs2d/workspace";
 import { assetPath, assetPlace, type GameManifest } from "@gs2d/contracts";
 import { toCanvas } from "./canvas";
@@ -192,6 +194,7 @@ export default class Application {
       setName: (name) => project.setName(name),
       exportOnSave: (handle) =>
         exportOnSave(storage, handle, "packer", (manifest) => this.gameFiles(manifest)),
+      receiveFiles: (handoff) => this.receive(handoff),
       afterDelete: async () => {
         // Unsaved work may use images too: refresh its snapshot first.
         if (this.session.state.dirty) await this.session.flushRecovery();
@@ -237,13 +240,26 @@ export default class Application {
       }
       return;
     }
-    const { images, failed } = await this.images.read(usable);
+    const { text, failed } = await this.addFiles(usable);
+    this.notify(text, failed ? 8000 : 4000);
+  }
+
+  /** Adds readable files to the pack; says what happened. */
+  private async addFiles(files: readonly ImportFile[]): Promise<{ text: string; failed: boolean }> {
+    const { images, failed } = await this.images.read(files);
     if (this.project.sprites.length === 0) this.fitNext = true;
     const result = this.project.addImages(images);
-    this.notify(
-      summary(result, failed) || "Nothing new: these sprites are already here.",
-      failed.length ? 8000 : 4000
-    );
+    return {
+      text: summary(result, failed) || "Nothing new: these sprites are already here.",
+      failed: failed.length > 0,
+    };
+  }
+
+  /** Send to (12.4): sprites another tool sent, added like dropped files. */
+  private async receive(handoff: Handoff): Promise<string> {
+    const files = handoff.files.map((file) => ({ file, path: file.name }));
+    const { text } = await this.addFiles(files.filter((f) => isImportPath(f.path)));
+    return `From ${handoff.from === "pixel" ? "Pixel" : "Levels"}: ${text}`;
   }
 
   // ------------------------------------------------------------------ live folders
@@ -489,6 +505,17 @@ export default class Application {
 
   /** Runs the export with the sheets as shown. */
   async export(output: string): Promise<void> {
+    if (output === "game") {
+      if (!this.atlas) {
+        this.notify("Nothing to send yet.");
+        return;
+      }
+      this.notify(
+        await sendToGame(this.session.storage, "packer", (manifest) => this.gameFiles(manifest)),
+        6000
+      );
+      return;
+    }
     if (!this.atlas || this.packing) {
       this.notify(this.packing ? "Still packing…" : "Nothing to export yet.");
       return;

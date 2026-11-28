@@ -34,6 +34,8 @@ import {
   gameWorkFolder,
   placePath,
   type GameFile,
+  sendToGame,
+  type Handoff,
 } from "@gs2d/workspace";
 import {
   SplitButtonEvents,
@@ -66,7 +68,7 @@ import { ShiftEntitiesCommand } from "./model/entityCommands";
 import { decodeTile, selectionToPattern, tilesetGrid } from "./model/tiles";
 import LevelLayersController from "./ui/LevelLayersController";
 import LevelsListView from "./ui/LevelsListView";
-import SettingsDialog from "./ui/SettingsDialog";
+import SettingsDialog, { readTilesetFile, tilesetIdentifier } from "./ui/SettingsDialog";
 import AutoRulesDialog from "./ui/AutoRulesDialog";
 import AddLayerMenu from "./ui/AddLayerMenu";
 import { WorldScene } from "./world/WorldScene";
@@ -296,6 +298,7 @@ export default class Application {
       notify: (message, timeout) => this.showMessage(message, timeout),
       exportOnSave: (handle) =>
         exportOnSave(storage, handle, "levels", (manifest) => this.gameFiles(manifest)),
+      receiveFiles: (handoff) => this.receiveTilesets(handoff),
       afterDelete: () => this.pruneAssets(),
       setName: (name) => this.project.setName(name),
     });
@@ -753,6 +756,7 @@ export default class Application {
   runExport(action: string): void {
     if (action === "csv") this.exportCsv();
     else if (action === "gs2d") void this.exportContract();
+    else if (action === "game") void this.sendToGame();
     else if (action === "png") void this.exportPng(false);
     else if (action === "png-layer") void this.exportPng(true);
     else if (action === "copy-array") void this.copyActiveLayer();
@@ -1377,5 +1381,42 @@ export default class Application {
       }
     }
     return files;
+  }
+  /** Send to game (12.4): every level and its tilesets, into the current game's folder. */
+  private async sendToGame(): Promise<void> {
+    const message = await sendToGame(this.session.storage, "levels", (manifest) =>
+      this.gameFiles(manifest)
+    );
+    this.showMessage(message, 6000);
+  }
+
+  /**
+   * Send to (12.4): each sprite another tool sent becomes a tileset, or
+   * updates the tileset of the same name (placed tiles keep their places).
+   */
+  private async receiveTilesets(handoff: Handoff): Promise<string> {
+    const done: string[] = [];
+    for (const file of handoff.files) {
+      const { image, tileSize } = await readTilesetFile(file, this.project.gridSize);
+      const identifier = tilesetIdentifier(file.name);
+      const existing = this.project.defs.tilesets.find((t) => t.identifier === identifier);
+      if (existing) {
+        this.project.updateTileset(existing.uid, { image: { ...image, fileName: file.name } });
+        done.push(`updated tileset "${identifier}"`);
+        continue;
+      }
+      const tileset = this.project.addTileset({
+        identifier,
+        tileSize,
+        spacing: 0,
+        padding: 0,
+        image: { ...image, fileName: file.name },
+      });
+      const unbound = this.project.defs.layers.find((d) => d.type === "Tiles" && !d.tilesetUid);
+      if (unbound) this.project.setLayerTileset(unbound.uid, tileset.uid);
+      done.push(`added tileset "${tileset.identifier}"`);
+    }
+    const from = handoff.from === "pixel" ? "Pixel" : "Packer";
+    return `From ${from}: ${done.join(", ") || "nothing to add"}`;
   }
 }

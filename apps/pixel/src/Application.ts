@@ -30,6 +30,7 @@ import {
   gameWorkFolder,
   placePath,
   type GameFile,
+  sendToGame,
 } from "@gs2d/workspace";
 import { assetPath, assetPlace, type GameManifest } from "@gs2d/contracts";
 import {
@@ -258,6 +259,9 @@ export default class Application implements ApplicationContext {
         this.clipboard.transform(button.dataset.transform as "flipX" | "flipY" | "rotateCW")
       );
     }
+    document
+      .querySelector<SplitButton>("#sendButton")
+      ?.addEventListener(SplitButtonEvents.Action, (ev) => void this.sendTo(ev.detail.value));
     document
       .querySelector<SplitButton>("#saveAsButton")
       ?.addEventListener(SplitButtonEvents.Action, (ev) => {
@@ -663,5 +667,25 @@ export default class Application implements ApplicationContext {
       }
     }
     return files;
+  }
+  /** The sprite as its work file, to hand to another tool. */
+  private spriteFile(): File {
+    const json = { ...toProjectFile(this.sprite, this.name), editor: this.captureEditorState() };
+    return new File([JSON.stringify(json)], `${this.name}${PROJECT_EXTENSION}`, {
+      type: PROJECT_MIME,
+    });
+  }
+
+  /** Send to (12.4): Packer adds the frames as sprites, Levels makes a tileset, the game gets its sheet. */
+  async sendTo(target: string): Promise<void> {
+    if (target === "game") {
+      const message = await sendToGame(this.session.storage, "pixel", (manifest) =>
+        this.gameFiles(manifest)
+      );
+      this.ui.showMessage(message, 6000);
+      return;
+    }
+    if (target !== "packer" && target !== "levels") return;
+    await this.files.sendTo(target, [this.spriteFile()], target === "packer" ? "Packer" : "Levels");
   }
 }

@@ -5,6 +5,8 @@
 - **Scale:** 1× to 32×, enlarging every pixel to a block (no blurring).
 - **Pixels:** **All visible layers** (as in preview mode) or **Active layer only**.
 
+To hand the sprite to Packer, to Levels as a tileset, or to your game without files, use **Send to** next to **Export…** (see [Send to](../01-getting-started/02-projects-and-files.md#send-to)).
+
 The line at the bottom of the dialog says what the export will produce (size and number of files) before you click **Export**. Exports are composited by the app itself, so their pixels are exact.
 
 ## Image

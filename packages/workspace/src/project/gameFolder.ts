@@ -192,6 +192,29 @@ export async function exportOnSave(
   if (!handle) return null;
   const game = await currentGameFolder(storage);
   if (!game || !(await game.dir.resolve(handle))) return null;
+  return writeToGame(storage, game, tool, build);
+}
+
+/**
+ * Send to game (roadmap 12.4): writes the open work's game-ready files into
+ * the current game's folder now, wherever the work file is.
+ */
+export async function sendToGame(
+  storage: Storage,
+  tool: ToolName,
+  build: (manifest: GameManifest) => Promise<GameFile[]> | GameFile[]
+): Promise<string> {
+  const game = await currentGameFolder(storage);
+  if (!game) return "Open your game's folder in the studio's start page first.";
+  return writeToGame(storage, game, tool, build);
+}
+
+async function writeToGame(
+  storage: Storage,
+  game: GameFolder,
+  tool: ToolName,
+  build: (manifest: GameManifest) => Promise<GameFile[]> | GameFile[]
+): Promise<string> {
   // Read again: the manifest may have changed since the hub opened it.
   const fresh = await openGameFolder(storage, game.dir).catch(() => null);
   const { manifest, errors } = fresh ?? readManifest(game.record.manifest);

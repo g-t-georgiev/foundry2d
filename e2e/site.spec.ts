@@ -392,3 +392,69 @@ test("a game's folder: its gs2d.json, its work files, and export on save", async
   await toolReady(page);
   await expect(page.locator("#projectName")).toHaveValue("pacman");
 });
+
+/** Runs one option of a tool's split button, as picking it from its menu does. */
+const runOption = (page: Page, button: string, value: string) =>
+  page.evaluate(
+    ([button, value]) => {
+      const split = document.querySelector(button) as unknown as {
+        select(value: string): void;
+        run(): void;
+      };
+      split.select(value);
+      split.run();
+    },
+    [button, value] as const
+  );
+
+test("Send to: a sprite goes from Pixel to Packer and to Levels", async ({ page }) => {
+  await page.goto("./pixel/");
+  await toolReady(page);
+  await page.locator("#spriteName").fill("hero");
+  await page.locator("#spriteName").press("Enter");
+
+  // Packer isn't open: this tab opens it, which takes the sprite.
+  await runOption(page, "#sendButton", "packer");
+  await expect(page).toHaveURL(/\/packer\/$/);
+  await toolReady(page);
+  await expect(page.locator("#statMessage")).toContainText("From Pixel: Added 1 sprite");
+  expect(
+    await page.evaluate(() =>
+      (
+        window as unknown as { foundry: { project: { sprites: { name: string }[] } } }
+      ).foundry.project.sprites.map((s) => s.name)
+    )
+  ).toEqual(["hero"]);
+
+  // Back in Pixel (its work came back), the same sprite becomes a tileset in Levels.
+  await page.goBack();
+  await toolReady(page);
+  await expect(page.locator("#spriteName")).toHaveValue("hero");
+  await runOption(page, "#sendButton", "levels");
+  await expect(page).toHaveURL(/\/levels\/$/);
+  await toolReady(page);
+  await expect(page.locator("#statMessage")).toContainText('From Pixel: added tileset "hero"');
+
+  // Without a game folder, Send to game says what to do.
+  await page.goto("./pixel/");
+  await toolReady(page);
+  await runOption(page, "#sendButton", "game");
+  await expect(page.locator("#messageDisplay")).toContainText("Open your game's folder");
+});
+
+test("Send to: a tool open in another tab takes what is sent at once", async ({
+  page,
+  context,
+}) => {
+  const packer = await context.newPage();
+  await packer.goto("./packer/");
+  await toolReady(packer);
+  await page.goto("./pixel/");
+  await toolReady(page);
+  await runOption(page, "#sendButton", "packer");
+  await expect(page.locator("#messageDisplay")).toContainText(
+    "Sent to Packer, open in another tab"
+  );
+  await expect(page).toHaveURL(/\/pixel\/$/);
+  await expect(packer.locator("#statMessage")).toContainText("From Pixel: Added 1 sprite");
+});
