@@ -754,6 +754,7 @@ Built on the existing Flutter and Rust sound project, whose DSP core moves into 
 
 - Animation sandbox and inspector (through the adapter's capabilities), like Godot's.
 - More engines' adapters as games need them; mobile once the touch pass (item 39) is wanted.
+- **Resolution variants for games, TexturePacker-style** (noted 2026-11-29; not urgent): Packer's export to a game writing every scale of the pack (`name.sheet.json`, `name@2x.sheet.json`…, each with its `scale`, as TexturePacker's scaling variants and `meta.scale`), and the game choosing the variant for the screen's pixel density and drawing every variant at the same size, as PixiJS (a texture's resolution from `@2x` and `meta.scale`) and Phaser do. The game's loader and its sprite, animation and rendering code take the variants; the studio never decides how big a game draws its sprites (a per-game art scale in `gs2d.json` was dropped). Until then, export to a game writes 1× sheets only.
 
 ---
 
