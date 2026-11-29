@@ -5,7 +5,14 @@ import { layerIdFor, type LevelProject } from "../src/model/LevelProject";
 import { createProjectFromPreset } from "../src/model/presets";
 import { deserializeProject, serializeProject } from "../src/io/projectFile";
 import { toGameFormat } from "../src/io/gameFormat";
-import { entityRect, fieldValue, snapToCell, validateFieldValue } from "../src/model/entities";
+import {
+  entityRect,
+  fieldValue,
+  isOnSnapPoint,
+  snapPoint,
+  snapToCell,
+  validateFieldValue,
+} from "../src/model/entities";
 import {
   AddEntityCommand,
   RemoveEntityCommand,
@@ -77,6 +84,24 @@ describe("entity model", () => {
     project.updateEntityDef(door.uid, { width: 16, height: 8, pivotX: 0.5, pivotY: 1 });
     expect(snapToCell(door, 2, 3, 8)).toEqual({ x: 20, y: 32 });
     expect(entityRect(door, { x: 20, y: 32 })).toEqual({ x: 12, y: 24, width: 16, height: 8 });
+  });
+
+  it("snaps to its type's snap points: cell centres, grid lines or like the pivot", () => {
+    const { project, door } = setup();
+    // Like the pivot (0.5): cell centres.
+    expect(snapPoint(door, { x: 118, y: 214 }, 8)).toEqual({ x: 116, y: 212 });
+    // An arcade actor: on the seam between two tiles, on the row's centre line.
+    project.updateEntityDef(door.uid, { snapX: "line", snapY: "centre" });
+    expect(snapPoint(door, { x: 118, y: 214 }, 8)).toEqual({ x: 120, y: 212 });
+    expect(snapPoint(door, { x: 115, y: 209 }, 8)).toEqual({ x: 112, y: 212 });
+    expect(snapToCell(door, 13, 26, 8)).toEqual({ x: 104, y: 212 });
+    expect(isOnSnapPoint(door, { x: 112, y: 212 }, 8)).toBe(true);
+    expect(isOnSnapPoint(door, { x: 108, y: 212 }, 8)).toBe(false);
+    // Kept in the project file; "like the pivot" leaves the field out.
+    project.updateEntityDef(door.uid, { snapY: undefined });
+    const copy = deserializeProject(JSON.parse(JSON.stringify(serializeProject(project))));
+    expect(copy.getEntityDef(door.uid)).toMatchObject({ snapX: "line" });
+    expect(copy.getEntityDef(door.uid)).not.toHaveProperty("snapY");
   });
 
   it("gives duplicated levels new instance ids", () => {

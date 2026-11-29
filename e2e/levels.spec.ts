@@ -93,6 +93,32 @@ test.describe("with the arcade maze preset", () => {
     await expect.poll(async () => (await entity(page, "player-spawn"))?.x).toBe(112);
   });
 
+  test("places and drags the player onto the seams between tiles", async ({ page }) => {
+    await selectLayer(page, "entities");
+    // Dropped off a seam, it lands on the nearest one: x on a grid line, y on a row's centre.
+    const from = await toScreen(page, CANVAS, { x: 112, y: 212 });
+    const to = await toScreen(page, CANVAS, { x: 112 + 21, y: 212 - 6 });
+    await drag(page, from, to);
+    await expect
+      .poll(async () => await entity(page, "player-spawn"))
+      .toMatchObject({
+        x: 136,
+        y: 204,
+      });
+
+    // Typed off the seam, the inspector says so and puts it back.
+    const x = page.locator("#entityInspector").getByLabel("X in pixels");
+    await x.fill("138");
+    await x.press("Enter");
+    await expect(page.locator("#entityInspector")).toContainText("Not on a Player snap point");
+    await page
+      .locator("#entityInspector")
+      .getByRole("button", { name: "Move to 136, 204" })
+      .click();
+    await expect.poll(async () => (await entity(page, "player-spawn"))?.x).toBe(136);
+    await expect(page.locator("#entityInspector")).not.toContainText("Not on a Player snap point");
+  });
+
   test("picks an entity reference on the canvas and undoes it", async ({ page }) => {
     // An Enemy "chases" field pointing at any entity.
     await page.evaluate(() => {

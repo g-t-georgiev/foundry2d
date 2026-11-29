@@ -675,7 +675,8 @@ export default class Application {
     const exported = await this.packer.export({
       name: this.project.name,
       sheets: this.atlas.sheets,
-      settings: { ...this.project.settings, dataFormat: "gs2d" },
+      // One set of sheets for the game, at 1×: sprites are drawn at the game's size.
+      settings: { ...this.project.settings, dataFormat: "gs2d", scales: [1] },
       animations: this.animations,
       output: "files",
     });

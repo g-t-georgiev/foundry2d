@@ -1,6 +1,6 @@
 import { el, fieldRow as row } from "@gs2d/ui";
 import type { Level, LevelProject } from "../model/LevelProject";
-import { fieldText, fieldValue } from "../model/entities";
+import { fieldText, fieldValue, isOnSnapPoint, snapPoint } from "../model/entities";
 import { fieldInput } from "../ui/fieldInputs";
 import type { EntityDef, EntityInstance, FieldDef } from "../model/types";
 import { entityColor } from "../render/entityRenderer";
@@ -115,6 +115,28 @@ export default class EntityPanel {
 
     const fields = def.fields.map((field) => this.fieldEditor(project, def, instance, field));
 
+    // Off its type's snap points (moved with Shift, or typed in): say so, with a fix.
+    const gridSize = project.getLayerDef(instance.layerUid)?.gridSize ?? project.gridSize;
+    const offSnap: HTMLElement[] = [];
+    if ((def.snapX || def.snapY) && !isOnSnapPoint(def, instance, gridSize)) {
+      const target = snapPoint(def, instance, gridSize);
+      const fix = el("button", {
+        className: "btn btn-small",
+        textContent: `Move to ${target.x}, ${target.y}`,
+      });
+      fix.addEventListener("click", () =>
+        this.controller.update(instance.iid, target, "Snap entity")
+      );
+      offSnap.push(
+        el(
+          "p",
+          { className: "hint entity-warning", role: "status" },
+          `Not on a ${def.identifier} snap point (${snapText(def)}).`
+        ),
+        el("div", { className: "button-row" }, fix)
+      );
+    }
+
     const duplicate = el("button", { className: "btn btn-small", textContent: "Duplicate" });
     duplicate.addEventListener("click", () => this.controller.duplicateSelected());
     const remove = el("button", { className: "btn btn-small btn-danger", textContent: "Delete" });
@@ -123,6 +145,7 @@ export default class EntityPanel {
     this.inspector.replaceChildren(
       header,
       row("Position (px)", x, y),
+      ...offSnap,
       ...(fields.length
         ? fields
         : [
@@ -159,4 +182,13 @@ export default class EntityPanel {
       },
     });
   }
+}
+
+/** "x on grid lines, y on cell centres" for a type's snap points. */
+function snapText(def: EntityDef): string {
+  const axis = (name: string, mode: EntityDef["snapX"]) =>
+    mode
+      ? `${name} on ${mode === "line" ? "grid lines" : "cell centres"}`
+      : `${name} like the pivot`;
+  return `${axis("x", def.snapX)}, ${axis("y", def.snapY)}`;
 }

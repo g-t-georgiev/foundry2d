@@ -128,6 +128,8 @@ const field = (
 };
 
 const player = project.addEntityDef("Player", {
+  snapX: "line",
+  snapY: "centre",
   color: "#ffff00",
   width: 16,
   height: 16,
@@ -136,6 +138,8 @@ const player = project.addEntityDef("Player", {
 });
 const playerDir = field(player.uid, "Enum", "dir", { enumUid: dirEnum.uid, defaultValue: "LEFT" });
 const enemy = project.addEntityDef("Enemy", {
+  snapX: "line",
+  snapY: "centre",
   color: "#ff0000",
   width: 16,
   height: 16,
@@ -148,6 +152,8 @@ const enemyName = field(enemy.uid, "Enum", "name", {
 const inHouse = field(enemy.uid, "Bool", "inHouse", { defaultValue: false });
 const enemyDir = field(enemy.uid, "Enum", "dir", { enumUid: dirEnum.uid, defaultValue: "LEFT" });
 const fruit = project.addEntityDef("Fruit", {
+  snapX: "line",
+  snapY: "centre",
   color: "#e5484d",
   width: 12,
   height: 12,
@@ -155,6 +161,8 @@ const fruit = project.addEntityDef("Fruit", {
   maxPerLevel: 1,
 });
 const target = project.addEntityDef("ScatterTarget", {
+  snapX: "centre",
+  snapY: "centre",
   color: "#8a8a8a",
   width: TILE,
   height: TILE,
@@ -206,6 +214,7 @@ for (const [name, [col, row]] of Object.entries(TARGETS)) {
   );
 }
 // The game shows a level with the id "classic" as an edited copy of its built-in maze.
+// Actors stand on the seam between two tiles: x on grid lines, y on row centres (snap points).
 project.renameLevel(level.uid, "classic");
 project.setDefaultLevelBg("#000000");
 // The colours the game draws the maze with, as it exports them (optional level fields).

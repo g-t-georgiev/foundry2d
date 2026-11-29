@@ -175,16 +175,45 @@ export function entityRect(def: EntityDef, instance: Pick<EntityInstance, "x" | 
   };
 }
 
+/** Where the pivot lands inside a cell on one axis, 0..1 (see `SnapMode`). */
+export function snapOffset(def: EntityDef, axis: "x" | "y"): number {
+  const mode = axis === "x" ? def.snapX : def.snapY;
+  if (mode === "line") return 0;
+  if (mode === "centre") return 0.5;
+  return axis === "x" ? def.pivotX : def.pivotY;
+}
+
 /**
- * Position for an entity dropped on `cell`: the pivot sits at the same
- * relative spot inside the cell, so a centred 8×8 entity fills the cell.
+ * Position for an entity dropped on `cell`: the pivot sits at the entity's
+ * snap point in the cell (by default where the pivot sits inside the
+ * entity, so a centred 8×8 entity fills the cell).
  */
 export function snapToCell(def: EntityDef, cellX: number, cellY: number, gridSize: number) {
   return {
-    x: Math.round(cellX * gridSize + def.pivotX * gridSize),
-    y: Math.round(cellY * gridSize + def.pivotY * gridSize),
+    x: Math.round((cellX + snapOffset(def, "x")) * gridSize),
+    y: Math.round((cellY + snapOffset(def, "y")) * gridSize),
   };
 }
+
+/** The snap point nearest to a point in pixels: placing and dragging land there. */
+export function snapPoint(def: EntityDef, point: { x: number; y: number }, gridSize: number) {
+  const axis = (value: number, offset: number) =>
+    Math.round(Math.round((value - offset * gridSize) / gridSize) * gridSize + offset * gridSize);
+  return {
+    x: axis(point.x, snapOffset(def, "x")),
+    y: axis(point.y, snapOffset(def, "y")),
+  };
+}
+
+/** Whether an instance stands on one of its type's snap points. */
+export const isOnSnapPoint = (
+  def: EntityDef,
+  instance: Pick<EntityInstance, "x" | "y">,
+  gridSize: number
+) => {
+  const snapped = snapPoint(def, instance, gridSize);
+  return snapped.x === instance.x && snapped.y === instance.y;
+};
 
 /** Deep copy of an instance, optionally with a new id. */
 export function cloneInstance(instance: EntityInstance, iid = instance.iid): EntityInstance {

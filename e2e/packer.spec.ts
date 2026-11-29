@@ -626,7 +626,10 @@ test("a pack saved in the game's folder exports its sheets into the game", async
       version: 1,
       game: "Maze",
       contracts: { spritesheet: 1, animation: 1 },
-      assets: { spritesheet: "sprites", animation: { dir: "anims", file: "{id}.clips.json" } },
+      assets: {
+        spritesheet: "sprites",
+        animation: { dir: "anims", file: "{id}.clips.json" },
+      },
       workFiles: "art",
     };
     const file = await (await dir.getFileHandle("gs2d.json", { create: true })).createWritable();
@@ -660,7 +663,10 @@ test("a pack saved in the game's folder exports its sheets into the game", async
       await (await dir.getDirectoryHandle("sprites")).getFileHandle("untitled.png")
     ).getFile();
     return {
-      sheet: JSON.parse(await text("sprites", "untitled.sheet.json")) as { frames: object },
+      sheet: JSON.parse(await text("sprites", "untitled.sheet.json")) as {
+        frames: object;
+        scale?: number;
+      },
       clips: JSON.parse(await text("anims", "untitled.clips.json")) as { clips: object },
       image: image.size,
     };
@@ -673,4 +679,6 @@ test("a pack saved in the game's folder exports its sheets into the game", async
   ]);
   expect(Object.keys(written.clips.clips)).toEqual(["walk"]);
   expect(written.image).toBeGreaterThan(0);
+  // One set of sheets at 1×, even when the pack also exports larger ones.
+  expect(written.sheet.scale).toBeUndefined();
 });

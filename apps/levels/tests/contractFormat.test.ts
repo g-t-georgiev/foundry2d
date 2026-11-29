@@ -16,6 +16,7 @@ import {
   toLevelContract,
 } from "../src/io/contractFormat";
 import { layerIdFor } from "../src/model/LevelProject";
+import { isOnSnapPoint } from "../src/model/entities";
 import { createProjectFromPreset } from "../src/model/presets";
 import { encodeTile } from "../src/model/tiles";
 
@@ -134,6 +135,11 @@ describe("the Game Studio 2D level export", () => {
       fields: { name: "INKY", inHouse: true, dir: "UP" },
     });
     expect(byId["scatter-clyde"]).toMatchObject({ type: "ScatterTarget", x: 4, y: 284 });
+    // Every actor stands on its type's snap points, as the game seats them.
+    for (const instance of project.levels[0].entities) {
+      const def = project.getEntityDef(instance.defUid)!;
+      expect(isOnSnapPoint(def, instance, project.gridSize), instance.iid).toBe(true);
+    }
     expect(asset.id).toBe("classic");
     expect(asset.fields).toEqual({
       wallColor: "#2121ff",

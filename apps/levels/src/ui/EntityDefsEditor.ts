@@ -11,6 +11,7 @@ import {
   type EntityShape,
   type EnumDef,
   type FieldType,
+  type SnapMode,
 } from "../model/types";
 
 export interface EntityDefsEditorHooks {
@@ -204,6 +205,22 @@ export default class EntityDefsEditor {
       update({ pivotX: p.x, pivotY: p.y });
     });
 
+    const snap = (axis: "snapX" | "snapY") => {
+      const select = el("select", { className: "input" });
+      select.setAttribute("aria-label", axis === "snapX" ? "Snap X to" : "Snap Y to");
+      for (const [value, label] of [
+        ["", "Like the pivot"],
+        ["centre", "Cell centres"],
+        ["line", "Grid lines"],
+      ] as const) {
+        select.append(new Option(label, value, false, (def[axis] ?? "") === value));
+      }
+      select.addEventListener("change", () =>
+        update({ [axis]: (select.value || undefined) as SnapMode | undefined })
+      );
+      return select;
+    };
+
     const parts: HTMLElement[] = [
       field("Identifier (used as the export id)", name),
       el(
@@ -228,6 +245,12 @@ export default class EntityDefsEditor {
           "Max per level (0 = any)",
           int(def.maxPerLevel, 0, (v) => update({ maxPerLevel: v }))
         )
+      ),
+      el(
+        "div",
+        { className: "tileset-fields" },
+        field("Snap X to", snap("snapX")),
+        field("Snap Y to", snap("snapY"))
       ),
     ];
 

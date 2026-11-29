@@ -6,10 +6,11 @@
 
 **+ Entity** adds a type. Its settings:
 
-- **Identifier:** the name in exports, e.g. `Ghost`.
+- **Identifier:** the name in exports, e.g. `Enemy`.
 - **Width** and **Height** in pixels, and **Colour**.
 - **Shape:** rectangle, ellipse, or a **tile** from a tileset (picked in the tileset).
 - **Pivot:** the point of the entity that sits on its position: a corner, the middle of an edge, or the centre.
+- **Snap X to** and **Snap Y to:** where the pivot lands when you place or drag the entity: **Like the pivot** (where the pivot sits inside the entity, so a centred one fills a cell), **Cell centres**, or **Grid lines** (the seam between two cells). An arcade actor standing between two tiles snaps X to grid lines and Y to cell centres.
 - **Max per level** (0 = any): at the limit, placing another one moves the most recent instead, handy for a single player start.
 - **Fields:** see below.
 
@@ -17,10 +18,10 @@
 
 Make an Entities layer active. The right sidebar shows the entity types and an **Inspector**.
 
-- Choose a type (or press **1–9**), then **click** in the level to place it, snapped to the layer's grid; hold **Shift** to place it freely.
-- **Click** an entity to select it, **drag** to move (whole cells, or pixels with **Shift**). The arrow keys nudge it by a cell, **Shift+arrows** by a pixel.
+- Choose a type (or press **1–9**), then **click** in the level to place it on the nearest snap point of its type; hold **Shift** to place it freely.
+- **Click** an entity to select it, **drag** to move (from snap point to snap point, or by pixels with **Shift**). The arrow keys nudge it by a cell, **Shift+arrows** by a pixel.
 - **Delete**, **Backspace** or a **right-click** removes it; **Ctrl+D** duplicates it; **Alt+click** an entity to choose its type for placing.
-- The **Inspector** edits the selected entity's position and field values.
+- The **Inspector** edits the selected entity's position and field values. When a type has snap points and the entity is off them (moved with Shift, or typed in), it says so and offers **Move to** the nearest one.
 
 ## Fields
 

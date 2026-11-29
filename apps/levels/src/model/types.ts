@@ -142,6 +142,14 @@ export interface FieldDef {
 }
 
 export type EntityShape = "rectangle" | "ellipse" | "tile";
+
+/**
+ * Where an entity's pivot lands on the grid when placed or dragged: on cell
+ * centres or on grid lines (the seam between two cells). Unset, it lands
+ * where the pivot sits inside the entity.
+ */
+export type SnapMode = "centre" | "line";
+export const SNAP_MODES: readonly SnapMode[] = ["centre", "line"];
 export const ENTITY_SHAPES: readonly EntityShape[] = ["rectangle", "ellipse", "tile"];
 
 /** An entity type, shared by every level (LDtk model). */
@@ -156,6 +164,9 @@ export interface EntityDef {
   /** Anchor inside the shape, 0..1 on each axis; the instance position is this point. */
   pivotX: number;
   pivotY: number;
+  /** Snap point per axis (see `SnapMode`); unset follows the pivot. */
+  snapX?: SnapMode;
+  snapY?: SnapMode;
   shape: EntityShape;
   /** Tile drawn for the "tile" shape. */
   tile?: { tilesetUid: number; tileId: number } | null;

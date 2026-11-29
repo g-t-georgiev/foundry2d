@@ -8,6 +8,12 @@
       "port": 3000
     },
     {
+      "name": "site-4300",
+      "runtimeExecutable": "vp",
+      "runtimeArgs": ["run", "dev:at", "--", "4300"],
+      "port": 4300
+    },
+    {
       "name": "pixel",
       "runtimeExecutable": "vp",
       "runtimeArgs": ["run", "dev:pixel"],

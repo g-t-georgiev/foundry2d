@@ -1105,3 +1105,7 @@ body {
   font-size: 12px;
   color: var(--theme-text-muted);
 }
+
+.entity-warning {
+  color: var(--theme-danger);
+}

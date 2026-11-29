@@ -9,7 +9,7 @@ import {
   isEntityRef,
   isPoint,
   newIid,
-  snapToCell,
+  snapPoint,
   valueList,
   withEntry,
 } from "../model/entities";
@@ -364,9 +364,13 @@ export class EntityController implements ScenePointerDelegate {
     const gridSize = this.gridOf(drag.instance.layerUid);
     const rawX = ev.world.x - drag.start.x;
     const rawY = ev.world.y - drag.start.y;
-    const dx = ev.shiftKey ? Math.round(rawX) : Math.round(rawX / gridSize) * gridSize;
-    const dy = ev.shiftKey ? Math.round(rawY) : Math.round(rawY / gridSize) * gridSize;
-    const next = this.clampToLevel(drag.origin.x + dx, drag.origin.y + dy);
+    const def = this.hooks.getProject().getEntityDef(drag.instance.defUid);
+    // Shift moves by pixels; otherwise the entity lands on its type's snap points.
+    const target =
+      ev.shiftKey || !def
+        ? { x: Math.round(drag.origin.x + rawX), y: Math.round(drag.origin.y + rawY) }
+        : snapPoint(def, { x: drag.origin.x + rawX, y: drag.origin.y + rawY }, gridSize);
+    const next = this.clampToLevel(target.x, target.y);
     if (next.x === drag.instance.x && next.y === drag.instance.y) return;
     drag.instance.x = next.x;
     drag.instance.y = next.y;
@@ -430,12 +434,7 @@ export class EntityController implements ScenePointerDelegate {
     }
     const position = ev.shiftKey
       ? { x: Math.round(ev.world.x), y: Math.round(ev.world.y) }
-      : snapToCell(
-          def,
-          Math.floor(ev.world.x / this.gridOf()),
-          Math.floor(ev.world.y / this.gridOf()),
-          this.gridOf()
-        );
+      : snapPoint(def, ev.world, this.gridOf());
 
     if (this.atLimit(def)) {
       // LDtk behaviour: at the limit, the most recent instance moves here.

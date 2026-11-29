@@ -34,7 +34,7 @@ Hide `collectibles` with its eye when you want to see the walls alone.
 ## 4. Entities
 
 1. Switch to `entities`. The player, the four enemies, the fruit and the four scatter targets are already placed.
-2. **Drag** an entity to move it; actors sit on the line between two cells, like the arcade's. **Shift** moves in pixels; the arrow keys nudge.
+2. **Drag** an entity to move it. The player, the enemies and the fruit snap to the seam between two cells, on a row's centre line, as the arcade seats them; scatter targets snap to cell centres. **Shift** moves in pixels, and the Inspector offers to put an actor back on a seam.
 3. Select an enemy to see its **name** (BLINKY, PINKY, INKY, CLYDE), whether it starts **inHouse**, and the **dir** it faces; the label and colour follow the name. A level holds at most one player and fruit and four enemies and scatter targets: placing another moves the most recent one instead.
 4. Move a **ScatterTarget** to the cell, on or past the maze's edge, that its enemy heads for when scattering.
 

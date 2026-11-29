@@ -19,6 +19,7 @@
     "dev:levels": "vp run --filter ./apps/levels dev",
     "dev:packer": "vp run --filter ./apps/packer dev",
     "dev:docs": "vp run --filter ./apps/docs dev",
+    "dev:at": "vpx scripts/dev-at.ts",
     "test": "vp run -r test",
     "tsc:check": "vp run -r tsc:check",
     "lint": "vp lint .",

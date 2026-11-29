@@ -38,6 +38,8 @@ vp run build:site
 
 ## Documentation
 
+While a game's own dev server holds port 3000, `vp run dev:at -- 4300` serves the studio from port 4300.
+
 - **[User manual](docs/manual/README.md)**: every tool, panel and dialog, step-by-step workflows, the file formats, and keyboard shortcuts. `vp run dev:docs` serves it as a site (port 3003) with search.
 - **[Architecture](docs/architecture.md)**: the packages and how documents, commands, rendering, the workspace and storage fit together.
 - **[Asset contracts](docs/contracts.md)**: the files the tools write into a game. `vp run game:check -- <game folder>` checks a game against its `gs2d.json`, reading only.

@@ -94,6 +94,8 @@
             "enumUid": 16
           }
         ],
+        "snapX": "line",
+        "snapY": "centre",
         "uid": 6
       },
       {
@@ -128,6 +130,8 @@
             "enumUid": 16
           }
         ],
+        "snapX": "line",
+        "snapY": "centre",
         "uid": 7
       },
       {
@@ -141,6 +145,8 @@
         "tile": null,
         "maxPerLevel": 1,
         "fields": [],
+        "snapX": "line",
+        "snapY": "centre",
         "uid": 10
       },
       {
@@ -162,6 +168,8 @@
             "enumUid": 5
           }
         ],
+        "snapX": "centre",
+        "snapY": "centre",
         "uid": 13
       }
     ],

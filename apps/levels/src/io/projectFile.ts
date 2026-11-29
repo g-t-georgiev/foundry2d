@@ -15,6 +15,8 @@ import {
   type LayerDef,
   type TilesetDef,
   type WorldLayout,
+  SNAP_MODES,
+  type SnapMode,
 } from "../model/types";
 import { defaultFor, isHexColor, newIid, validateFieldValue } from "../model/entities";
 import {
@@ -239,6 +241,7 @@ function parseField(raw: unknown, where: string, enums: EnumDef[]): FieldDef {
   return field;
 }
 
+const isSnapMode = (v: unknown): v is SnapMode => SNAP_MODES.includes(v as SnapMode);
 function parseEntityDef(raw: unknown, index: number, project: LevelProject): EntityDef {
   if (!isRecord(raw) || !isInt(raw.uid) || typeof raw.identifier !== "string") {
     throw new ProjectFormatError(`Entity definition #${index} is invalid.`);
@@ -267,6 +270,8 @@ function parseEntityDef(raw: unknown, index: number, project: LevelProject): Ent
     height: Math.max(1, Math.round(num(raw.height, project.gridSize))),
     pivotX: clamp01(raw.pivotX),
     pivotY: clamp01(raw.pivotY),
+    ...(isSnapMode(raw.snapX) ? { snapX: raw.snapX } : {}),
+    ...(isSnapMode(raw.snapY) ? { snapY: raw.snapY } : {}),
     shape,
     tile,
     maxPerLevel: Math.max(0, Math.round(num(raw.maxPerLevel, 0))),
