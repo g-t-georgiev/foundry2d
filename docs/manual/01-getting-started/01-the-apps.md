@@ -1,8 +1,8 @@
-# The three apps
+# The three tools
 
-Game Studio 2D is three editors for 2D games that share one engine and one look. Each opens in its own browser tab (or app window, once installed) and keeps its own work.
+Game Studio 2D is a start page and three editors for 2D games that share one engine and one look. Each tool opens in its own browser tab (or in the studio's window, once installed).
 
-| App        | Use it to…                                                                                    | Work file     |
+| Tool       | Use it to…                                                                                    | Work file     |
 | ---------- | --------------------------------------------------------------------------------------------- | ------------- |
 | **Pixel**  | draw sprites and animations pixel by pixel, and export images, GIFs and spritesheets.         | `.gs2dsprite` |
 | **Levels** | build levels on grids: collision and other values, tiles, and placed objects with properties. | `.gs2dlevel`  |
@@ -19,6 +19,8 @@ The tools are parts of one site: the studio's start page at the root, and the to
 - A sprite from **Pixel** can become a **tileset** in Levels (Project settings → Tilesets → Import…), and it can be re-imported after you change it. See [A sprite as a tileset](../03-levels/09-workflow-tileset.md).
 - **Packer** reads Pixel sprites frame by frame, so a character drawn there joins the rest of a game's art on one sheet.
 - Pixel has its own spritesheet export for a single sprite; Packer is for a whole folder of images.
+- **Send to** (in Pixel, next to **Export…**) hands the open sprite to Packer or to Levels as a tileset without saving a file (see [Send to](02-projects-and-files.md#send-to)).
+- With your game's folder open on the start page, every tool writes its files into the game (see [Your game's gs2d.json](04-game-manifest.md)).
 
 ## What you need
 

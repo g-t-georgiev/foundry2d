@@ -66,7 +66,7 @@ The docs are Markdown in `docs/`: the [manual](manual/README.md), [architecture]
 - **API reference:** comes from TSDoc comments on exports; it is not committed (`docs/api/` is ignored). TypeDoc warns about exported functions that use types the package doesn't export.
 - **Screenshots:** `docs/images/` is made by `vpx scripts/screenshots.ts` while the site runs (`vp run dev`): each tool, then the hub with the work they saved. Take them again when a layout changes.
 - **Tours:** each app's tours are data in `src/help.ts` (`TOURS`): steps with a CSS selector to point at (steps whose target isn't on screen show centred), a title, a text and an optional manual link. The intro runs on the first start. To show a new feature, add a tour with a new id (e.g. `whats-new-2027-01`): people who saw the intro get it once, new people only the intro. Seen tours are kept per browser (`localStorage`, `gs2d.tours.<app>`); end-to-end tests mark the intro as seen in `openApp`, except the tour's own test.
-- **Manual site:** `vp run dev:docs` serves it on port 3003 and reloads when an article changes. New articles only need a numbered file in a chapter folder; new chapters also need their title in `docs/manual/README.md`.
+- **Manual site:** `vp run dev:docs` serves it on port 3004 and reloads when an article changes. New articles only need a numbered file in a chapter folder; new chapters also need their title in `docs/manual/README.md`.
 - **Style:** plain words, short sentences, one idea per sentence; name buttons and fields exactly as the app labels them.
 
 ## Known toolchain quirks

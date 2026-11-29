@@ -1,6 +1,6 @@
 # Projects, saving and files
 
-All three apps save the same way. What you are working on is called a **project** here (a sprite, a level project or a pack).
+All three tools save the same way. What you are working on is called a **project** here (a sprite, a level project or a pack).
 
 ## The studio's start page
 
@@ -43,7 +43,7 @@ A moment after each change, the app keeps a snapshot of your unsaved work. If th
 ## Opening files
 
 - Use **Open file…** on the start screen, or pick one under **Recent files**.
-- The installed studio opens work files from the desktop in their tool (see [The three apps](01-the-apps.md)). If you have unsaved work, you are asked before it is replaced.
+- The installed studio opens work files from the desktop in their tool (see [The three tools](01-the-apps.md)). If you have unsaved work, you are asked before it is replaced.
 - Files from before Game Studio 2D (named Foundry2D then: `.f2dsprite`, `.f2dlevel`, `.f2dpack`, and the even older `.f2d.json` and `.f2dlevel.json`) still open; saving writes the new names.
 
 ## Send to

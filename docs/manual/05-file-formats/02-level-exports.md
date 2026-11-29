@@ -6,7 +6,7 @@
 
 ```json
 {
-  "metadata": { "name": "level_1", "columns": 28, "rows": 36, "tileSize": 8, "bgColor": "#000000" },
+  "metadata": { "name": "pacman", "columns": 28, "rows": 36, "tileSize": 8, "bgColor": "#000000" },
   "fields": { "music": "maze" },
   "layers": {
     "collision": [1, 1, 1, 0, 0, "…"],
@@ -15,24 +15,24 @@
   "entities": {
     "entities": [
       {
-        "id": "Ghost",
-        "iid": "f3b2…",
-        "x": 108,
+        "id": "Enemy",
+        "iid": "enemy-blinky",
+        "x": 112,
         "y": 116,
-        "cx": 13,
+        "cx": 14,
         "cy": 14,
-        "left": 100,
+        "left": 104,
         "top": 108,
         "width": 16,
         "height": 16,
-        "fields": { "kind": "blinky", "scatterTarget": { "x": 25, "y": 0 } }
+        "fields": { "name": "BLINKY", "inHouse": false, "dir": "LEFT" }
       }
     ]
   }
 }
 ```
 
-- **`metadata`:** the level's name, size in cells, the cell size in pixels and its background colour.
+- **`metadata`:** the project's name, the level's size in cells, the cell size in pixels and the level's background colour.
 - **`layers`:** one array per IntGrid and Tiles layer, `columns × rows` long, row by row. IntGrid layers hold their values (0 is empty).
 - **`entities`:** per Entities layer, every entity: its type (`id`), a stable instance id (`iid`), its position (the pivot) in pixels and the cell containing it, its box, and its field values by field identifier.
 - **`fields`:** the level's own field values, when the project defines level fields.

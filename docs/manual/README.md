@@ -1,9 +1,9 @@
 # Game Studio 2D manual
 
-How to use the three apps. Chapters and articles are numbered in reading order; the manual site shows them as one continuous document.
+How to use the studio and its three tools. Chapters and articles are numbered in reading order; the manual site shows them as one continuous document.
 
 1. **Getting started**
-   - [The three apps](01-getting-started/01-the-apps.md)
+   - [The three tools](01-getting-started/01-the-apps.md)
    - [Projects, saving and files](01-getting-started/02-projects-and-files.md)
    - [Canvas, zoom and the status bar](01-getting-started/03-canvas.md)
    - [Your game's gs2d.json](01-getting-started/04-game-manifest.md)

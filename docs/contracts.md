@@ -1,17 +1,17 @@
-# Asset contracts (draft, roadmap 12.1)
+# Asset contracts (roadmap 12)
 
 A game connects to Game Studio 2D through **asset contracts**: small, versioned JSON files the tools write into the game, and the game reads without the studio. They follow the pilot game's `SoundAsset`: every file has `version`, `kind`, `id` and `name`, is plain data, and comes with a validator that lists every problem (`@gs2d/contracts`).
 
-Status: **draft for review** with the pilot game and Sound DSP Studio; the sound contract and the split of sheets and animations are decided. The tools write them (see [The exporters](#the-exporters)); writing into a game's folder follows with `gs2d.json` support (12.2, 12.3).
+Status: **version 1**, written by the tools and read by the pilot game since Phase 12 (2026-11-29). Within version 1 a contract only gains optional fields; a change that breaks existing files is version 2. Games keep copies of the types and validators for now; `@gs2d/contracts` is published for them to import once the contracts settle.
 
 ## The kinds
 
-| Kind          | Written by       | What it holds                                                                 |
-| ------------- | ---------------- | ----------------------------------------------------------------------------- |
-| `spritesheet` | Pixel, Packer    | One image and its named sprites (rectangle, trim, rotation, pivot).           |
-| `animation`   | Pixel, Packer    | Named clips over one sheet's sprites, with durations in ms or in frames.      |
-| `level`       | Levels           | Value grids with names for their values, tile layers, entities, level fields. |
-| `sound`       | Sound (Phase 14) | The `SoundAsset` contract of the game's `SoundEngine`.                        |
+| Kind          | Written by       | What it holds                                                                   |
+| ------------- | ---------------- | ------------------------------------------------------------------------------- |
+| `spritesheet` | Pixel, Packer    | One image and its named sprites (rectangle, trim, rotation, pivot).             |
+| `animation`   | Pixel, Packer    | Optional: named clips over one sheet's sprites, with durations in ms or frames. |
+| `level`       | Levels           | Value grids with names for their values, tile layers, entities, level fields.   |
+| `sound`       | Sound (Phase 14) | The `SoundAsset` contract of the game's `SoundEngine`.                          |
 
 ### `spritesheet`
 
@@ -19,15 +19,15 @@ Status: **draft for review** with the pilot game and Sound DSP Studio; the sound
 {
   "version": 1,
   "kind": "spritesheet",
-  "id": "pacman-sprites",
-  "name": "Pac-Man sprites",
-  "image": "pacman-sprites.png",
+  "id": "actors",
+  "name": "Actors",
+  "image": "actors.png",
   "width": 64,
   "height": 32,
   "scale": 1,
   "frames": {
-    "pacman/open": { "x": 0, "y": 0, "w": 16, "h": 16, "pivot": { "x": 0.5, "y": 0.5 } },
-    "pacman/closed": {
+    "player.move.left/0": { "x": 0, "y": 0, "w": 16, "h": 16, "pivot": { "x": 0.5, "y": 0.5 } },
+    "player.move.left/1": {
       "x": 16,
       "y": 0,
       "w": 13,
@@ -49,25 +49,26 @@ Status: **draft for review** with the pilot game and Sound DSP Studio; the sound
 {
   "version": 1,
   "kind": "animation",
-  "id": "pacman-anims",
-  "name": "Pac-Man animations",
-  "sheet": "pacman-sprites",
+  "id": "actors",
+  "name": "Actors",
+  "sheet": "actors",
   "timing": { "fpsBasis": 60.606 },
   "clips": {
-    "chomp": {
+    "player.move.left": {
       "playback": "pingpong",
       "frames": [
-        { "sprite": "pacman/open", "frames": 4 },
-        { "sprite": "pacman/closed", "frames": 4 }
+        { "sprite": "player.move.left/0", "frames": 4 },
+        { "sprite": "player.move.left/1", "frames": 4 }
       ]
     },
-    "death": { "playback": "once", "frames": [{ "sprite": "pacman/death-1", "ms": 120 }] }
+    "player.death": { "playback": "once", "frames": [{ "sprite": "player.death/0", "ms": 120 }] }
   }
 }
 ```
 
 - Durations are `ms`, or `frames` of `timing.fpsBasis` for games stepping in fixed frames (the pilot's arcade rate), the same idea as `SoundAsset.timing`.
 - `playback`: `loop` (default), `once` or `pingpong`.
+- **Optional:** a game can build its clips from the sheet's frame names alone (see [Clips from frame names](#clips-from-frame-names-decided-2026-11-28)); an animation file adds clips or overrides those of the same names.
 
 ### `level`
 
@@ -181,7 +182,7 @@ The pilot (Pac-Man, now titled "Arcade Maze Lab": the player and the enemies) re
 **Where the game reads** (no `public/`: a Vite game can't list it; root folders are bundled with `import.meta.glob` and hot-reloaded in dev, so **Send to game** shows up in a running dev build):
 
 - `assets/sprites/`: every `*.sheet.json`, every other `*.json` that is TexturePacker JSON (matched by its `meta.image`), every `*.animation.json` as overrides, and each sheet's image beside it. No fixed list; sheets go on top of the default skin.
-- `assets/levels/*.level.json`, any id (loader in progress). A level with the id `classic` is shown as an edited copy of the built-in maze, which the golden replays keep; Levels' **Arcade maze** names its level `classic` for this.
+- `assets/levels/*.level.json`, any id (its level loader, `src/game/levels.ts`). A level with the id `classic` is shown as an edited copy of the built-in maze, which the golden replays keep; Levels' **Arcade maze** names its level `classic` for this.
 - `src/audio/sounds/*.sound.json`, bundled at build time.
 - The game's `gs2d.json` places sprites and animations in `assets/sprites`, levels in `assets/levels`, sounds in `src/audio/sounds`, work files in `art`.
 

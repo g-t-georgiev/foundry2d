@@ -1,35 +1,37 @@
 # Architecture
 
-Game Studio 2D is a Bun monorepo: three apps on seven shared packages. This page explains how they fit together. The [API reference](api/) (`vp run docs`) lists every export; the [roadmap](ROADMAP.md) records why things are the way they are.
+Game Studio 2D is a Bun monorepo: five apps (the studio's hub, Pixel, Levels, Packer and the manual) on eight shared packages. This page explains how they fit together. The [API reference](api/) (`vp run docs`) lists every export; the [roadmap](ROADMAP.md) records why things are the way they are.
 
 ## Packages and their boundaries
 
 ```
-              apps/pixel   apps/levels   apps/packer
+   apps/studio (the hub)   apps/pixel   apps/levels   apps/packer   apps/docs
                      │                    │                     │
         ┌────────────┼────────────────────┼─────────────────────┤
         ▼            ▼                    ▼                     ▼
    @gs2d/ui   @gs2d/workspace   @gs2d/store   @gs2d/atlas
-   (components)    (canvas, input, files)  (UI state)        (packing)
+   (components)    (canvas, input, files,  (UI state)        (packing)
+                    games, Send to)
                      │                                          │
                      ▼                                          ▼
-               @gs2d/render                          @gs2d/formats
-               (render passes)                            (engine data)
-                     │
+               @gs2d/render                          @gs2d/formats ──▶ @gs2d/contracts
+               (render passes)                            (engine data)    (asset contracts,
+                     │                                                       gs2d.json; no DOM)
                      ▼
                @gs2d/core
                (documents, tools, history, storage; no DOM)
 ```
 
-| Package     | Holds                                                                                                                      | Must not                                     |
-| ----------- | -------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
-| `core`      | Grid documents and layers, tools, commands and history, selection, camera maths, storage, ZIP, sprite files                | touch the DOM (it runs in tests and workers) |
-| `render`    | `Renderer` and its passes: checkerboard, layer stack, grid lines, bounds, cursor, rulers                                   | know about apps or input                     |
-| `workspace` | `Workspace` (canvas, camera, render loop, resizing), `InputController`, `Keymap`, scenes, `ProjectSession`, `ProjectFiles` | import UI components                         |
-| `ui`        | Web components (`<layers-panel>`, `<project-browser>`, `<split-button>`, the colour picker), the theme CSS, DOM helpers    | depend on the workspace                      |
-| `store`     | A small store: actions validated with Ajv, state updated with Immer                                                        | hold model data                              |
-| `atlas`     | Rectangle packing (MaxRects, shelves, grids, strips), sheet building, PNG encoding, unpacking                              | touch the DOM                                |
-| `formats`   | One writer per spritesheet data format, and readers for the common ones                                                    | know how sheets are packed                   |
+| Package     | Holds                                                                                                                                    | Must not                                     |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| `core`      | Grid documents and layers, tools, commands and history, selection, camera maths, storage, ZIP, sprite files                              | touch the DOM (it runs in tests and workers) |
+| `render`    | `Renderer` and its passes: checkerboard, layer stack, grid lines, bounds, cursor, rulers                                                 | know about apps or input                     |
+| `workspace` | `Workspace` (canvas, camera, render loop, resizing), `InputController`, `Keymap`, scenes, `ProjectSession`, `ProjectFiles`               | import UI components                         |
+| `ui`        | Web components (`<layers-panel>`, `<project-browser>`, `<split-button>`, the colour picker), the theme CSS, DOM helpers                  | depend on the workspace                      |
+| `store`     | A small store: actions validated with Ajv, state updated with Immer                                                                      | hold model data                              |
+| `atlas`     | Rectangle packing (MaxRects, shelves, grids, strips), sheet building, PNG encoding, unpacking                                            | touch the DOM                                |
+| `formats`   | One writer per spritesheet data format, and readers for the common ones                                                                  | know how sheets are packed                   |
+| `contracts` | The asset contracts a game reads (sprite sheet, animation, level, sound), `gs2d.json`, their validators and JSON schemas, the game check | touch the DOM or know about the tools        |
 
 The apps are the only place where these meet. They translate panel events into commands, and model events into panel updates (the "mediator" pattern), so components and engine never know about each other.
 
@@ -84,18 +86,28 @@ Pixel has one `GridDocumentScene`. Levels swaps between a world scene (levels as
 
 ## Files and storage
 
-Storage (`core/storage`) is one interface with four parts, backed by IndexedDB (database `Game Studio 2D`) or by memory when IndexedDB is unavailable:
+Storage (`core/storage`) is one interface with five parts, backed by IndexedDB (database `gs2d`) or by memory when IndexedDB is unavailable:
 
 - `projects`: the library ("In this browser" on the start screen), with thumbnails and, for copies of files, the file they belong to;
 - `assets`: binary files (tileset and sprite images) stored once by their SHA-256, shared by every app;
 - `recentFiles`: File System Access handles of recently used files;
-- `recovery`: one crash-recovery snapshot per app.
+- `recovery`: one crash-recovery snapshot per app (and files one tool sends another, see below);
+- `games`: the games' `gs2d.json` and, for a game opened as a folder, the folder's handle; the latest is the current game.
 
 `ProjectSession` (workspace) is where the open project lives: the library entry, the bound file, the unsaved flag. Ctrl+S writes the library copy and the file; unsaved work is snapshotted a moment after each edit and restored on reload. `ProjectFiles` builds the shared file workflow on top (new from a template, open, save as, the start screen, files the installed app is launched with). Library and recovery copies keep images in the asset store; files on disk always carry their images.
 
 ## Work files and exports
 
 Each app has a **work file** that keeps everything needed to continue (`.gs2dsprite`, `.gs2dlevel`, `.gs2dpack`): the document, plus an `editor` block with the view state (camera, tool, open level…). Exports are the product for games and contain only game data. See [File formats](manual/05-file-formats/01-work-files.md).
+
+## Games
+
+A game connects to the studio through **asset contracts** (`@gs2d/contracts`; see [Asset contracts](contracts.md)) and a **`gs2d.json`** at its root that says which contracts it reads, where each kind is written and under which name, which tools may write it, and what it requires. The rest lives in `@gs2d/workspace`:
+
+- **Current game** (`project/games.ts`): the hub opens a `gs2d.json` or a game's folder and keeps it in the `games` store; the tools read it from there to check their Game Studio 2D exports (`gameExportNote`).
+- **Game folders** (`project/gameFolder.ts`): with a folder, a work file saved inside it **exports on save**, writing the game-ready files where the manifest says (each tool's `gameFiles`); **Send to game** writes them now, wherever the work file is; **Save as** starts in the game's work-file folder.
+- **Send to** (`project/handoff.ts`): a tool hands files to another one through the shared storage; an open tab of the target takes them at once over a `BroadcastChannel`, otherwise the sender opens the target with `?handoff`, which takes them when it starts.
+- **Game check** (`checkGame`, `vp run game:check -- <folder>`): a whole game against its `gs2d.json`, reading only.
 
 ## Packing in Packer
 

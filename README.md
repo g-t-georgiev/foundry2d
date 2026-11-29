@@ -1,18 +1,20 @@
 # Game Studio 2D
 
-A studio of tools for 2D games, built on one shared engine. Three apps today, which work on their own and together:
+A studio of tools for 2D games, built on one shared engine: a start page (the hub) and three tools that work on their own and together, and with your game.
 
-| App        | What it is for                                                                                                                                                                                       |
+| Tool       | What it is for                                                                                                                                                                                       |
 | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Pixel**  | Drawing sprites pixel by pixel, with layers, frames, onion skin and an animated preview. Exports images, GIFs and spritesheets with data for game engines.                                           |
 | **Levels** | Building levels from grids of values, tiles and placed entities, laid out in a world. Tiles can be generated from rules (auto-layers). Exports game JSON, Game Studio 2D contracts, CSV and PNG.     |
 | **Packer** | Packing many images into spritesheets: trimming, rotation, identical sprites stored once, several sheets when needed, animations and pivots. Writes data for Phaser, PixiJS, Godot, LibGDX and more. |
 
-![The three apps](docs/images/apps.png)
+![The three tools](docs/images/apps.png)
 
 ![The studio's start page: templates and saved work of every tool](docs/images/studio.png)
 
 They run in any modern browser and keep your work there (with crash recovery), or in files on your disk. In Chrome and Edge the studio installs as one app that works offline and opens every tool's files from the desktop.
+
+A game connects through a `gs2d.json` at its root: open the game's folder on the start page, and the tools write their files where the game reads them (on every save of a work file kept in the game, or with **Send to game**). Tools also hand work to each other with **Send to**. See [Your game's gs2d.json](docs/manual/01-getting-started/04-game-manifest.md) and [Asset contracts](docs/contracts.md).
 
 The project was called Foundry2D until November 2026; its files (`.f2dsprite`, `.f2dlevel`, `.f2dpack`) still open, and work kept in the browser is carried over. Where it is going next (a desktop studio connected to your games) is in the [roadmap](docs/ROADMAP.md).
 
@@ -40,7 +42,7 @@ vp run build:site
 
 While a game's own dev server holds port 3000, `vp run dev:at -- 4300` serves the studio from port 4300.
 
-- **[User manual](docs/manual/README.md)**: every tool, panel and dialog, step-by-step workflows, the file formats, and keyboard shortcuts. `vp run dev:docs` serves it as a site (port 3003) with search.
+- **[User manual](docs/manual/README.md)**: every tool, panel and dialog, step-by-step workflows, the file formats, and keyboard shortcuts. `vp run dev:docs` serves it as a site (port 3004) with search.
 - **[Architecture](docs/architecture.md)**: the packages and how documents, commands, rendering, the workspace and storage fit together.
 - **[Asset contracts](docs/contracts.md)**: the files the tools write into a game. `vp run game:check -- <game folder>` checks a game against its `gs2d.json`, reading only.
 - **[Technologies](docs/technologies.md)**: what the project is built with, and why.
@@ -63,11 +65,12 @@ packages/
   workspace/        the canvas workspace, input, key map, and the file workflow
   ui/               web components, the shared theme and DOM helpers
   atlas/            rectangle packing and sheet building (no DOM)
-  formats/          spritesheet data formats for game engines
+  formats/          spritesheet data formats for game engines, and Game Studio 2D's own
+  contracts/        the asset contracts a game reads, gs2d.json, their JSON schemas, the game check
   store/            a small validated state store for UI state
 docs/               this documentation
 e2e/                end-to-end tests (Playwright)
-scripts/            docs generation
+scripts/            docs and site builds, screenshots, the Arcade maze preset, game:check, dev:at
 ```
 
 ## Checks

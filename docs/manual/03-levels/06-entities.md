@@ -1,6 +1,6 @@
 # Entities, fields and enums
 
-**Entities** are things placed in a level that aren't part of the grid: the player's start, enemies, coins, doors. Each has a type and **fields**: values the game reads, like a ghost's name or where a door leads.
+**Entities** are things placed in a level that aren't part of the grid: the player's start, enemies, coins, doors. Each has a type and **fields**: values the game reads, like an enemy's name or where a door leads.
 
 ## Entity types (Project settings → Entities)
 
@@ -43,7 +43,7 @@ If a referenced entity is deleted, the reference shows as "missing" and exports 
 
 ## Enums (Project settings → Enums)
 
-An enum is a named list of values, each with a colour: for example `ghost` with blinky, pinky, inky and clyde. Enum fields pick one of them.
+An enum is a named list of values, each with a colour: for example `EnemyName` with BLINKY, PINKY, INKY and CLYDE. Enum fields pick one of them.
 
 ## Level fields and background (Project settings → Levels)
 
