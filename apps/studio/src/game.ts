@@ -4,7 +4,7 @@ import {
   type ManifestKind,
   type Requirements,
 } from "@gs2d/contracts";
-import type { Storage } from "@gs2d/core";
+import type { GameRecord, Storage } from "@gs2d/core";
 import { el } from "@gs2d/ui";
 import {
   createManifest,
@@ -21,6 +21,8 @@ import {
   type DirectoryHandleLike,
   type FileHandleLike,
   type GameInfo,
+  activateGame,
+  closeGame,
 } from "@gs2d/workspace";
 
 /*
@@ -124,7 +126,9 @@ export class GameSection {
 
   constructor(
     private readonly storage: Storage,
-    private readonly root: HTMLElement
+    private readonly root: HTMLElement,
+    /** The active game changed here: the hub's links follow it. */
+    private readonly changed: () => void = () => undefined
   ) {
     this.fileInput.addEventListener("change", () => {
       const file = this.fileInput.files?.[0];
@@ -135,7 +139,51 @@ export class GameSection {
 
   async load(): Promise<void> {
     this.game = await currentGame(this.storage);
+    this.others = (await this.storage.games.list()).filter((g) => g.id !== this.game?.record.id);
     this.render();
+  }
+
+  /** Games opened before, to open again (the browser keeps them). */
+  private others: GameRecord[] = [];
+
+  /** "Games opened before", each with Open (the browser asks for its folder again if needed). */
+  private otherGames(): HTMLElement[] {
+    if (!this.others.length) return [];
+    return [
+      el("h3", { className: "game-sub", textContent: "Games opened before" }),
+      el(
+        "ul",
+        { className: "recent game-others" },
+        ...this.others.map((g) => {
+          const open = el(
+            "button",
+            { className: "recent-open" },
+            el("span", { className: "recent-name", textContent: g.name })
+          );
+          open.title = `Make ${g.name} the open game`;
+          open.addEventListener("click", () => void this.reopen(g.id));
+          return el("li", {}, open);
+        })
+      ),
+    ];
+  }
+
+  /** Ends the session: tools opened for the game stop writing into it. */
+  private async close(): Promise<void> {
+    if (!this.game) return;
+    const { name, id } = this.game.record;
+    await closeGame(this.storage, id);
+    await this.load();
+    this.changed();
+    this.say(`Closed ${name}. Tools opened from here now work without a game.`);
+  }
+
+  /** Makes a game opened before the active one again. */
+  private async reopen(id: string): Promise<void> {
+    const game = await activateGame(this.storage, id);
+    await this.load();
+    this.changed();
+    if (game) this.say(`${game.record.name} is the open game again.`);
   }
 
   /** Asks for a gs2d.json: the file picker where there is one, a file input otherwise. */
@@ -181,6 +229,7 @@ export class GameSection {
     this.bare = null;
     this.game = game;
     this.render();
+    this.changed();
     this.say(
       game.manifest
         ? `${game.record.name} is the current game. Work files saved in its folder export into it.`
@@ -196,6 +245,7 @@ export class GameSection {
     this.bare = null;
     this.game = game;
     this.render();
+    this.changed();
     this.say(`Wrote gs2d.json into ${dir.name}; edit it for your game, then read it again.`);
   }
 
@@ -203,6 +253,7 @@ export class GameSection {
     this.bare = null;
     this.game = await rememberGame(this.storage, await file.text(), file.name, handle);
     this.render();
+    this.changed();
     this.say(
       this.game.manifest
         ? `${this.game.record.name} is the current game. The tools check their exports against it.`
@@ -231,6 +282,7 @@ export class GameSection {
     const { name, id } = this.game.record;
     await forgetGame(this.storage, id);
     await this.load();
+    this.changed();
     this.say(`Forgot ${name}.`);
   }
 
@@ -273,9 +325,13 @@ export class GameSection {
             el("span", { className: "recent-name", textContent: path })
           );
           open.addEventListener("click", () => {
-            void sendFileToTool(this.storage, handle, tool, new URL("./", location.href)).then(
-              (url) => location.assign(url)
-            );
+            void sendFileToTool(
+              this.storage,
+              handle,
+              tool,
+              new URL("./", location.href),
+              game.record.id
+            ).then((url) => location.assign(url));
           });
           return el("li", {}, open);
         })
@@ -338,6 +394,7 @@ export class GameSection {
           ...openButtons,
           this.button("Download a starter gs2d.json", downloadStarter)
         ),
+        ...this.otherGames(),
         status
       );
       return;
@@ -391,9 +448,11 @@ export class GameSection {
           () => this.reload(),
           "reloadGame"
         ),
+        this.button("Close game", () => this.close(), "closeGame"),
         ...openButtons,
         this.button("Forget", () => this.forget(), "forgetGame")
       ),
+      ...this.otherGames(),
       status
     );
     if (dir && manifest) void this.showWorkFiles(workList, false);

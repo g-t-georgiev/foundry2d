@@ -353,3 +353,33 @@
   height: 18px;
   fill: currentColor;
 }
+
+/* The game a tool's tab works for (roadmap 13.3), set by @gs2d/workspace's mountGameBadge. */
+.game-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.game-badge[hidden] {
+  display: none;
+}
+
+.game-badge-name {
+  max-width: 16em;
+  overflow: hidden;
+  padding: 2px 8px;
+  border: 1px solid var(--theme-color-accent);
+  border-radius: 999px;
+  color: var(--theme-color-accent);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.game-badge-warning {
+  color: var(--theme-danger);
+  font-size: 12px;
+  white-space: nowrap;
+}

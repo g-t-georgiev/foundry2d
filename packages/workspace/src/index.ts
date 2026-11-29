@@ -13,3 +13,5 @@ export * from "./project/editorState";
 export * from "./project/games";
 export * from "./project/gameFolder";
 export * from "./project/handoff";
+export * from "./project/gameSession";
+export * from "./project/gameBadge";

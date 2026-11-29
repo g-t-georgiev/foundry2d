@@ -9,6 +9,7 @@ import {
   takeHandoff,
   type Handoff,
 } from "./handoff";
+import { withGame } from "./gameSession";
 import { sendFileToTool, toolForFile, type ToolId } from "./tools";
 
 /** What the start screen shows (structurally the `<project-browser>` data). */
@@ -424,8 +425,8 @@ export class ProjectFiles<Project> {
         this.options.notify(`Sent to ${label}, open in another tab`);
         return;
       }
-      await this.session.flushRecovery();
-      location.assign(handoffUrl(to, new URL("../", location.href)));
+      await this.session.prepareToLeave();
+      location.assign(withGame(handoffUrl(to, new URL("../", location.href)), this.session.game));
     } catch (error) {
       this.options.notify(`Could not send to ${label}: ${(error as Error).message}`, 5000);
     }

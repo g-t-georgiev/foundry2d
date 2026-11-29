@@ -39,10 +39,21 @@ export async function sendFileToTool(
   storage: Storage,
   handle: FileHandleLike,
   tool: ToolId,
-  site: URL
+  site: URL,
+  /** The game the tool opens it for (roadmap 13.3), or none (detached). */
+  game: string | null = null
 ): Promise<string> {
   // The same id the tool's own session uses for the file.
-  const id = `${tool}:${handle.name}`;
-  await storage.recentFiles.put({ id, app: tool, name: handle.name, openedAt: Date.now(), handle });
-  return new URL(`${tool}/?recent=${encodeURIComponent(id)}`, site).href;
+  const id = game ? `${tool}:game:${game}:${handle.name}` : `${tool}:${handle.name}`;
+  await storage.recentFiles.put({
+    id,
+    app: tool,
+    name: handle.name,
+    openedAt: Date.now(),
+    handle,
+    ...(game ? { game } : {}),
+  });
+  const url = new URL(`${tool}/?recent=${encodeURIComponent(id)}`, site);
+  if (game) url.searchParams.set("game", game);
+  return url.href;
 }

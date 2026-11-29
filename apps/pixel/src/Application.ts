@@ -31,6 +31,8 @@ import {
   placePath,
   type GameFile,
   sendToGame,
+  addressGameId,
+  mountGameBadge,
 } from "@gs2d/workspace";
 import { assetPath, assetPlace, type GameManifest } from "@gs2d/contracts";
 import {
@@ -199,6 +201,7 @@ export default class Application implements ApplicationContext {
 
     this.session = new ProjectSession({
       app: "pixel",
+      game: addressGameId(location.search),
       storage,
       titleSuffix: "Game Studio 2D · Pixel",
       fileType: {
@@ -279,6 +282,7 @@ export default class Application implements ApplicationContext {
     this.session.refresh();
     this.files.bindLaunchQueue();
     this.ready = this.files.startup();
+    this.mountGame(document.querySelector("#spriteName")!, "#sendButton");
   }
 
   /** The frame document being edited. */
@@ -687,5 +691,26 @@ export default class Application implements ApplicationContext {
     }
     if (target !== "packer" && target !== "levels") return;
     await this.files.sendTo(target, [this.spriteFile()], target === "packer" ? "Packer" : "Levels");
+  }
+  /**
+   * Game sessions (13.3): the badge in the toolbar, and the "Send to game"
+   * option, named after the tab's game and offered only while it is linked.
+   */
+  private mountGame(after: Element, button: string): void {
+    const host = document.createElement("span");
+    host.hidden = true;
+    after.after(host);
+    mountGameBadge(host, {
+      storage: this.session.storage,
+      prepareToLeave: () => this.session.prepareToLeave(),
+      onChange: (tab) => {
+        const option = document.querySelector<HTMLOptionElement>(`${button} option[value="game"]`);
+        if (!option) return;
+        const linked = tab.mode === "linked";
+        option.disabled = !linked;
+        option.textContent = linked ? `Send to ${tab.game.record.name}` : "Send to game";
+        option.dataset.hint = linked ? "where its gs2d.json says" : "open or join a game first";
+      },
+    });
   }
 }

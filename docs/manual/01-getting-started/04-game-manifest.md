@@ -4,28 +4,39 @@ A game tells the studio what it reads with a **`gs2d.json`** file at the root of
 
 ## In the studio
 
-The start page's **Game** section shows the current game:
+The start page's **Game** section shows the open game:
 
 - **Open game folder…** (Chrome and Edge) picks your game's folder and reads the `gs2d.json` at its root. A folder without one offers **Create gs2d.json here**, which writes a starter to edit.
 - **Open gs2d.json…** picks just the file, where folders can't be opened: the tools then check their exports, but nothing is written into the game.
 - **Download a starter gs2d.json** gives a file to put in your game's folder and edit.
 - With a game open, a table shows what it reads, the contract version, where each kind is written (`{id}` is the asset's id) and by which tools, followed by what the game needs. The studio keeps it in this browser for every tool, even when it has problems, which are then listed one by one.
 - **Work files** (with a folder) lists the `.gs2dsprite`, `.gs2dlevel` and `.gs2dpack` files under the game's `workFiles` folder; a click opens one in its tool.
-- **Read again** reads `gs2d.json` again after you edit it. **Forget** removes the game from the studio (nothing on disk changes).
+- **Read again** reads `gs2d.json` again after you edit it. **Close game** ends the game session (below); **Forget** removes the game from the studio (nothing on disk changes).
+- **Games opened before** lists the games this browser knows; a click makes one the open game again.
+
+## Working for a game (game sessions)
+
+One game is open at a time. A tool opened from the start page while a game is open works **for that game**: its address ends in `?game=…`, and its toolbar shows the game's name next to the project's.
+
+- **Send to game** names the game (**Send to Arcade Maze Lab**), and saving into the game's folder writes the game's files (below).
+- Its unsaved work, recent files and saved projects are kept for that game: coming back to the game brings back each tool's work for it.
+- A tool opened on its own (without `?game=`) works **without a game**, exactly as before: its own unsaved work, recent files and saves, and no **Send to game**. While a game is open, it offers **Join <game>**, which reopens the tab for the game; its own unsaved work stays for when you come back without a game.
+- When the game a tab works for is no longer the open one (you closed it or opened another), the tab says so and stops writing into it. **Switch back to <game>** makes it the open game again, or **Work for <the open game>** reopens the tab for that one; its unsaved work is kept either way.
+- Opening a game's folder needs Chrome or Edge in a normal window; the browser asks again for permission to edit the folder when it has lapsed (after a restart, for example).
 
 ## Export on save
 
-Work files belong in the game's repository, next to its code. Save one inside the game's folder (a tool's **Save as file** starts in the `workFiles` folder) and every save, **Ctrl+S** included, also writes the game-ready files where `gs2d.json` says:
+Work files belong in the game's repository, next to its code. Save one inside the game's folder from a tab that works for the game (a tool's **Save as file** starts in the `workFiles` folder) and every save, **Ctrl+S** included, also writes the game-ready files where `gs2d.json` says:
 
 - **Pixel:** the sprite as a horizontal strip of every frame at 1×, its sheet (`.sheet.json`) and one clip of every frame named after the sprite (`.animation.json`).
-- **Packer:** every sheet's image, its sheet and its animations, at the pack's scales and image format.
+- **Packer:** every sheet's image, its sheet and its animations, at 1× in the pack's image format (sprites are drawn at the game's size; the pack's other scales are for engine exports).
 - **Levels:** every level (`.level.json`), and each tileset its tile layers use as a sheet with its image.
 
 Only the kinds the game reads, and lets that tool write, are written. Images go next to their sheet. The status bar says what was written, or why nothing was (no permission to write the folder, or a `gs2d.json` with problems: it is read again on every save). Work files saved elsewhere are not part of the game and export nothing.
 
 ## Checks on export
 
-When you export in the **Game Studio 2D** format (Pixel, Packer) or with **Export (Game Studio 2D)** (Levels), the status bar adds what the current game makes of it: a kind it doesn't read, a tool it doesn't let write that kind, a level grid or value it needs that's missing, entity types it doesn't know, or how many of the animation clips it asks for the export gives (from the sprites' frame names and any animation file, see [Animations from frame names](../05-file-formats/03-spritesheet-data.md#animations-from-frame-names)). The export is still written. Levels also names its files as the game's `gs2d.json` says.
+When you export in the **Game Studio 2D** format (Pixel, Packer) or with **Export (Game Studio 2D)** (Levels) from a tab that works for a game, the status bar adds what the game makes of it: a kind it doesn't read, a tool it doesn't let write that kind, a level grid or value it needs that's missing, entity types it doesn't know, or how many of the animation clips it asks for the export gives (from the sprites' frame names and any animation file, see [Animations from frame names](../05-file-formats/03-spritesheet-data.md#animations-from-frame-names)). The export is still written. Levels also names its files as the game's `gs2d.json` says.
 
 ## The file
 

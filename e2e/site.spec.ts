@@ -294,8 +294,8 @@ test("the hub keeps the game's gs2d.json, and the tools check their exports agai
   ]);
   await expect(section).toContainText("collision (wall, warp)");
 
-  // Levels' export says what the game won't take.
-  await page.goto("./levels/");
+  // Levels, opened from the hub, works for the game and says what the game won't take.
+  await page.locator("#toolLinks").getByRole("link", { name: "Levels" }).click();
   await toolReady(page);
   await page.locator('[data-command="open"]').click();
   await page
@@ -351,8 +351,10 @@ test("a game's folder: its gs2d.json, its work files, and export on save", async
   expect(JSON.parse(await read("gs2d.json"))).toMatchObject({ version: 1, game: "game" });
   await expect(section.locator(".game-work")).toContainText("No work files yet");
 
-  // A level saved into the game's work files writes the game's level file.
-  await page.goto("./levels/");
+  // A level saved into the game's work files writes the game's level file
+  // (opened from the hub's link, the tab works for the game: ?game=).
+  await page.locator("#toolLinks").getByRole("link", { name: "Levels" }).click();
+  await expect(page).toHaveURL(/\/levels\/\?game=game$/);
   await toolReady(page);
   await page.locator('[data-command="open"]').click();
   await page
@@ -371,7 +373,7 @@ test("a game's folder: its gs2d.json, its work files, and export on save", async
   expect(level.grids.collision.values).toMatchObject({ wall: 1, no_up: 5 });
 
   // So does a sprite from Pixel: its sheet, image and clip.
-  await page.goto("./pixel/");
+  await page.goto("./pixel/?game=game");
   await toolReady(page);
   await page.keyboard.press("Control+Shift+s");
   await expect(page.locator("#messageDisplay")).toContainText(
@@ -457,4 +459,78 @@ test("Send to: a tool open in another tab takes what is sent at once", async ({
   );
   await expect(page).toHaveURL(/\/pixel\/$/);
   await expect(packer.locator("#statMessage")).toContainText("From Pixel: Added 1 sprite");
+});
+
+test("game sessions: tabs work for the game in their address, detached work stays apart", async ({
+  page,
+  context,
+}) => {
+  // The browser's private file system stands in for the game's folder.
+  await context.addInitScript(() => {
+    Object.assign(window, {
+      showDirectoryPicker: async () =>
+        (await navigator.storage.getDirectory()).getDirectoryHandle("maze-game", { create: true }),
+    });
+  });
+  const pixelName = (p: Page) => p.locator("#spriteName");
+  const rename = async (p: Page, name: string) => {
+    await pixelName(p).fill(name);
+    await pixelName(p).press("Enter");
+    // Unsaved work reaches the recovery store a moment after the edit.
+    await p.evaluate(async () => {
+      const app = window as unknown as { foundry: { session: { flushRecovery(): Promise<void> } } };
+      await app.foundry.session.flushRecovery();
+    });
+  };
+
+  // Detached work, as before sessions.
+  await page.goto("./pixel/");
+  await toolReady(page);
+  await rename(page, "solo");
+
+  // Open a game; the hub's links now carry it.
+  await page.goto("./");
+  await hubReady(page);
+  const section = page.locator("#gameSection");
+  await section.getByRole("button", { name: "Open game folder…" }).click();
+  await section.getByRole("button", { name: "Create gs2d.json here" }).click();
+  await expect(section.locator(".game-name")).toHaveText("maze-game");
+  await page.locator("#toolLinks").getByRole("link", { name: "Pixel" }).click();
+  await expect(page).toHaveURL(/\/pixel\/\?game=maze-game$/);
+  await toolReady(page);
+  await expect(page.locator(".game-badge-name")).toHaveText("maze-game");
+  await expect(page.locator('#sendButton option[value="game"]')).toHaveText("Send to maze-game");
+  // A game's tab starts from the game's own work, not the detached one.
+  await expect(pixelName(page)).not.toHaveValue("solo");
+  await rename(page, "hero");
+
+  // Each comes back on its own.
+  await page.goto("./pixel/");
+  await toolReady(page);
+  await expect(pixelName(page)).toHaveValue("solo");
+  await expect(page.locator('#sendButton option[value="game"]')).toBeDisabled();
+  // A detached tab can join the open game; its own work stays for later.
+  await page.getByRole("button", { name: "Join maze-game" }).click();
+  await expect(page).toHaveURL(/\/pixel\/\?game=maze-game$/);
+  await toolReady(page);
+  await expect(pixelName(page)).toHaveValue("hero");
+
+  // The hub's Continue names the game of each unsaved work.
+  const hub = await context.newPage();
+  await hub.goto("./");
+  await hubReady(hub);
+  const cards = hub.locator("#continueList .card");
+  await expect(cards).toHaveCount(2);
+  await expect(cards.filter({ hasText: "hero" })).toContainText("for maze-game");
+  await expect(cards.filter({ hasText: "solo" })).not.toContainText("for maze-game");
+
+  // Closing the game in the hub reaches the open tab, which stops writing into it.
+  await hub.locator("#gameSection").getByRole("button", { name: "Close game" }).click();
+  await expect(page.locator(".game-badge-warning")).toHaveText("maze-game isn't the open game");
+  await expect(page.locator('#sendButton option[value="game"]')).toBeDisabled();
+  await page.getByRole("button", { name: "Switch back to maze-game" }).click();
+  await expect(page.locator(".game-badge-name")).toHaveText("maze-game");
+  await hub.reload();
+  await hubReady(hub);
+  await expect(hub.locator("#gameSection .game-name")).toHaveText("maze-game");
 });

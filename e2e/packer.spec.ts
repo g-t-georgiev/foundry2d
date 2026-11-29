@@ -643,6 +643,12 @@ test("a pack saved in the game's folder exports its sheets into the game", async
       handle: dir,
       openedAt: Date.now(),
     });
+  });
+  // A tab works for a game when its address names it.
+  await page.goto("./?game=maze");
+  await page.waitForFunction(() => window.foundry !== undefined);
+  await page.evaluate(async () => {
+    const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle("packer-game");
     Object.assign(window, {
       showSaveFilePicker: async ({ suggestedName }: { suggestedName: string }) =>
         (await dir.getDirectoryHandle("art", { create: true })).getFileHandle(suggestedName, {

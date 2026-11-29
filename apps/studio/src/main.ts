@@ -13,6 +13,8 @@ import {
   sendFileToTool,
   toolForFile,
   type FileHandleLike,
+  currentGame,
+  onGameChange,
 } from "@gs2d/workspace";
 import { GameSection } from "./game";
 import { TOURS } from "./help";
@@ -44,17 +46,26 @@ const formatBytes = (bytes: number) => {
 const badge = (tool: Tool) =>
   el("span", { className: `badge badge-${tool.id}`, textContent: tool.name });
 
-/** Unsaved work kept for crash recovery, one per tool. */
+/** Unsaved work kept for crash recovery: one per tool detached, and one per tool and game. */
 interface Unsaved {
   tool: Tool;
   name: string;
   where: string;
+  /** The game it was for (roadmap 13.3), or `null` for detached work. */
+  game: { id: string; name: string } | null;
 }
+
+/** The active game's id: links to the tools carry it (`?game=`), so they work for it. */
+let activeGameId: string | null = null;
 
 async function unsavedWork(storage: Storage): Promise<Unsaved[]> {
   const found: Unsaved[] = [];
+  const games = new Map((await storage.games.list()).map((g) => [g.id, g.name]));
   for (const key of await storage.recovery.listRecovery()) {
-    const tool = toolOf(key.split(":")[0]);
+    const [app, kind, ...rest] = key.split(":");
+    const tool = toolOf(app);
+    const gameId = kind === "game" ? rest.join(":") : null;
+    const game = gameId ? { id: gameId, name: games.get(gameId) ?? gameId } : null;
     const bytes = tool && (await storage.recovery.loadRecovery(key));
     if (!tool || !bytes) continue;
     try {
@@ -66,7 +77,7 @@ async function unsavedWork(storage: Storage): Promise<Unsaved[]> {
       const name = typeof snapshot.data?.name === "string" ? snapshot.data.name : "untitled";
       const where =
         snapshot.fileName ?? (snapshot.libraryId ? "saved in this browser" : "never saved");
-      found.push({ tool, name, where });
+      found.push({ tool, name, where, game });
     } catch {
       // An unreadable snapshot: the tool ignores it too.
     }
@@ -76,7 +87,9 @@ async function unsavedWork(storage: Storage): Promise<Unsaved[]> {
 
 function renderToolLinks(): void {
   $("#toolLinks").replaceChildren(
-    ...TOOLS.map((tool) => el("a", { href: toolUrl(tool.id), textContent: tool.name })),
+    ...TOOLS.map((tool) =>
+      el("a", { href: toolUrl(tool.id, undefined, activeGameId), textContent: tool.name })
+    ),
     el("a", { href: "./docs/", textContent: "Manual" })
   );
 }
@@ -84,13 +97,16 @@ function renderToolLinks(): void {
 function renderContinue(items: readonly Unsaved[]): void {
   $("#continueSection").hidden = items.length === 0;
   $("#continueList").replaceChildren(
-    ...items.map(({ tool, name, where }) =>
+    ...items.map(({ tool, name, where, game }) =>
       el(
         "a",
-        { className: "card continue-card", href: toolUrl(tool.id) },
+        { className: "card continue-card", href: toolUrl(tool.id, undefined, game?.id ?? null) },
         badge(tool),
         el("strong", { className: "card-name", textContent: name }),
-        el("span", { className: "card-meta", textContent: `Unsaved changes · ${where}` })
+        el("span", {
+          className: "card-meta",
+          textContent: `Unsaved changes · ${where}${game ? ` · for ${game.name}` : ""}`,
+        })
       )
     )
   );
@@ -102,14 +118,18 @@ function renderNew(): void {
       el(
         "div",
         { className: "tool-column" },
-        el("h3", {}, el("a", { href: toolUrl(tool.id), textContent: tool.name })),
+        el(
+          "h3",
+          {},
+          el("a", { href: toolUrl(tool.id, undefined, activeGameId), textContent: tool.name })
+        ),
         el("p", { className: "hint", textContent: tool.blurb }),
         ...tool.templates.map((t) =>
           el(
             "a",
             {
               className: "template",
-              href: toolUrl(tool.id, { kind: "new", id: t.id }),
+              href: toolUrl(tool.id, { kind: "new", id: t.id }, activeGameId),
               title: t.description,
             },
             el("span", { textContent: t.label }),
@@ -183,7 +203,10 @@ class Library {
       { className: "card-wrap" },
       el(
         "a",
-        { className: "card", href: toolUrl(tool.id, { kind: "project", id: project.id }) },
+        {
+          className: "card",
+          href: toolUrl(tool.id, { kind: "project", id: project.id }, project.game ?? activeGameId),
+        },
         thumb,
         el("strong", { className: "card-name", textContent: project.name }),
         el("span", { className: "card-meta" }, badge(tool), ` ${formatDate(project.updatedAt)}`)
@@ -236,7 +259,7 @@ async function openRecent(record: RecentFileRecord, tool: Tool): Promise<void> {
   const handle = record.handle as FileHandleLike | null;
   // Asked here, where the click happened; the tool then has access without asking again.
   if (handle?.getFile && !(await ensurePermission(handle, "readwrite"))) return;
-  location.href = toolUrl(tool.id, { kind: "recent", id: record.id });
+  location.href = toolUrl(tool.id, { kind: "recent", id: record.id }, record.game ?? activeGameId);
 }
 
 async function legacyDatabaseExists(): Promise<boolean> {
@@ -310,8 +333,8 @@ function bindLaunchQueue(storage: Storage): void {
       $("#storageMessage").textContent = `${first.name} isn't a Game Studio 2D work file.`;
       return;
     }
-    void sendFileToTool(storage, first, tool, new URL("./", location.href)).then((url) =>
-      location.assign(url)
+    void sendFileToTool(storage, first, tool, new URL("./", location.href), activeGameId).then(
+      (url) => location.assign(url)
     );
   });
 }
@@ -333,12 +356,27 @@ registerAppUpdates({ enabled: import.meta.env.PROD, appName: "Game Studio 2D" })
 prepareToolsOffline();
 
 const storage = await openStorage();
+activeGameId = (await currentGame(storage))?.record.id ?? null;
 bindLaunchQueue(storage);
 renderToolLinks();
 renderNew();
 const library = new Library(storage);
 bindStorage(storage, library);
-const game = new GameSection(storage, $("#gameSection"));
+
+/** The active game changed (here or in another tab): every link follows it. */
+async function gameChanged(): Promise<void> {
+  activeGameId = (await currentGame(storage))?.record.id ?? null;
+  renderToolLinks();
+  renderNew();
+  await Promise.all([
+    unsavedWork(storage).then(renderContinue),
+    library.load(),
+    renderRecent(storage),
+  ]);
+}
+
+const game = new GameSection(storage, $("#gameSection"), () => void gameChanged());
+onGameChange(() => void game.load().then(gameChanged));
 const ready = Promise.all([
   game.load(),
   unsavedWork(storage).then(renderContinue),

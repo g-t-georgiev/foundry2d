@@ -34,6 +34,12 @@ export interface ProjectSessionOptions {
   getName(): string;
   thumbnail?(): string | undefined;
   onChange?(state: SessionState): void;
+  /**
+   * The game this tab works for (its `?game=`, roadmap 13.3): its crash
+   * recovery, recent files and library entries are kept for that game.
+   * Unset (detached), they are kept exactly as before game sessions.
+   */
+  game?: string | null;
   /** Where "Save as file" starts, e.g. the current game's work-file folder. */
   saveStartIn?(): Promise<unknown>;
   /** Debounce for crash-recovery writes, in ms (default 800). */
@@ -87,6 +93,8 @@ export class ProjectSession {
   private fileName: string | null = null;
   private recentId: string | null = null;
   private dirty = false;
+  /** Set by `prepareToLeave`: the tab is moving on with its work kept. */
+  private leaving = false;
   private recoveryTimer: ReturnType<typeof setTimeout> | null = null;
   /** Bumped per snapshot and on clearing: a slow older snapshot must not land last. */
   private recoveryRun = 0;
@@ -95,7 +103,10 @@ export class ProjectSession {
   private readonly decoder = new TextDecoder();
 
   constructor(private readonly options: ProjectSessionOptions) {
-    this.recoveryKey = `${options.app}:session`;
+    // Detached work keeps the key it always had; a game's work has its own.
+    this.recoveryKey = options.game
+      ? `${options.app}:game:${options.game}`
+      : `${options.app}:session`;
   }
 
   get state(): SessionState {
@@ -111,6 +122,11 @@ export class ProjectSession {
   /** The file the project is bound to, if any. */
   get fileHandle(): FileHandleLike | null {
     return this.handle;
+  }
+
+  /** The game this tab works for, or `null` when detached. */
+  get game(): string | null {
+    return this.options.game ?? null;
   }
 
   /** The tool's id in storage, e.g. "pixel". */
@@ -240,6 +256,9 @@ export class ProjectSession {
       thumbnail: this.options.thumbnail?.(),
       data,
     };
+    // Saved in a game's tab, the entry belongs to that game; otherwise it keeps its tag.
+    const game = this.game ?? existing?.game;
+    if (game) record.game = game;
     // Saved without its file, the entry goes its own way: the link is dropped.
     const file = this.handle;
     try {
@@ -348,8 +367,12 @@ export class ProjectSession {
     return this.options.storage.projects.list(this.options.app);
   }
 
-  listRecent(): Promise<RecentFileRecord[]> {
-    return this.options.storage.recentFiles.list(this.options.app);
+  /** Recent files of this tool: the game's in a game's tab, the untagged ones when detached. */
+  async listRecent(): Promise<RecentFileRecord[]> {
+    const game = this.game;
+    return (await this.options.storage.recentFiles.list(this.options.app)).filter((r) =>
+      game ? r.game === game : !r.game
+    );
   }
 
   async deleteFromLibrary(id: string): Promise<void> {
@@ -365,7 +388,10 @@ export class ProjectSession {
   }
 
   private async touchRecent(handle: FileHandleLike): Promise<void> {
-    const id = `${this.options.app}:${handle.name}`;
+    const game = this.game;
+    const id = game
+      ? `${this.options.app}:game:${game}:${handle.name}`
+      : `${this.options.app}:${handle.name}`;
     this.recentId = id;
     try {
       await this.options.storage.recentFiles.put({
@@ -374,6 +400,7 @@ export class ProjectSession {
         name: handle.name,
         openedAt: Date.now(),
         handle,
+        ...(game ? { game } : {}),
       });
     } catch (error) {
       // Handles can't be stored everywhere; recents are a convenience.
@@ -454,9 +481,19 @@ export class ProjectSession {
   // ------------------------------------------------------------------ window
 
   /** Warns before closing the tab with unsaved changes. Returns a disposer. */
+  /**
+   * Before the tab moves on by itself (Send to, joining a game): keeps the
+   * unsaved work in the recovery store, and lets the page go without the
+   * browser's "leave page?" prompt, since nothing is lost.
+   */
+  async prepareToLeave(): Promise<void> {
+    await this.flushRecovery();
+    this.leaving = true;
+  }
+
   installUnloadGuard(): () => void {
     const handler = (ev: BeforeUnloadEvent) => {
-      if (!this.dirty) return;
+      if (!this.dirty || this.leaving) return;
       ev.preventDefault();
       // Legacy browsers need a returnValue to show the prompt.
       ev.returnValue = "";

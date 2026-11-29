@@ -1,7 +1,7 @@
 import { assetPlace, type GameManifest, type ManifestKind, type ToolName } from "@gs2d/contracts";
 import type { Storage } from "@gs2d/core";
 import type { FileHandleLike } from "./files";
-import { currentGame, readManifest, rememberGame, type GameInfo } from "./games";
+import { currentGame, linkedGame, readManifest, rememberGame, type GameInfo } from "./games";
 
 /*
  * A game's folder (roadmap 12.3): opened in the hub (File System Access
@@ -61,6 +61,15 @@ export async function folderPermission(
 /** The current game if it is a folder, else `null`. */
 export async function currentGameFolder(storage: Storage): Promise<GameFolder | null> {
   const game = await currentGame(storage);
+  return game && isDirectory(game.record.handle) ? { ...game, dir: game.record.handle } : null;
+}
+
+/** The game folder this tab may write into (see `linkedGame`), or `null`. */
+export async function linkedGameFolder(
+  storage: Storage,
+  search?: string | null
+): Promise<GameFolder | null> {
+  const game = await linkedGame(storage, search ?? globalThis.location?.search);
   return game && isDirectory(game.record.handle) ? { ...game, dir: game.record.handle } : null;
 }
 
@@ -125,7 +134,7 @@ export async function writeGameFiles(dir: DirectoryHandleLike, files: readonly G
 
 /** The game's work-file folder (created), to start "Save as" in; `null` without a game folder. */
 export async function gameWorkFolder(storage: Storage): Promise<DirectoryHandleLike | null> {
-  const game = await currentGameFolder(storage);
+  const game = await linkedGameFolder(storage);
   if (!game?.manifest) return null;
   try {
     if (!(await folderPermission(game.dir, "readwrite"))) return null;
@@ -190,7 +199,7 @@ export async function exportOnSave(
   build: (manifest: GameManifest) => Promise<GameFile[]> | GameFile[]
 ): Promise<string | null> {
   if (!handle) return null;
-  const game = await currentGameFolder(storage);
+  const game = await linkedGameFolder(storage);
   if (!game || !(await game.dir.resolve(handle))) return null;
   return writeToGame(storage, game, tool, build);
 }
@@ -204,8 +213,13 @@ export async function sendToGame(
   tool: ToolName,
   build: (manifest: GameManifest) => Promise<GameFile[]> | GameFile[]
 ): Promise<string> {
-  const game = await currentGameFolder(storage);
-  if (!game) return "Open your game's folder in the studio's start page first.";
+  const game = await linkedGameFolder(storage);
+  if (!game) {
+    const active = await currentGame(storage);
+    return active
+      ? `This tab isn't working for ${active.record.name}: join it from the game's badge first.`
+      : "Open your game's folder in the studio's start page first.";
+  }
   return writeToGame(storage, game, tool, build);
 }
 

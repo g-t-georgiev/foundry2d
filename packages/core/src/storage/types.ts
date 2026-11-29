@@ -24,6 +24,8 @@ export interface ProjectMeta {
   thumbnail?: string;
   /** The file this is the browser's copy of (a `FileSystemFileHandle`), if any. */
   file?: unknown;
+  /** The game it was saved for (roadmap 13.3); unset for detached work. */
+  game?: string;
 }
 
 /** A library project: metadata plus the app's JSON payload. */
@@ -70,6 +72,8 @@ export interface RecentFileRecord {
   openedAt: number;
   /** A `FileSystemFileHandle`; IndexedDB can store it, memory storage keeps it as-is. */
   handle: unknown;
+  /** The game it was used for (roadmap 13.3); unset for detached work. */
+  game?: string;
 }
 
 export interface RecentFilesStore {
@@ -91,10 +95,12 @@ export interface GameRecord {
   /** Where it came from: a `FileSystemFileHandle` (a folder's handle from 12.3), or null. */
   handle: unknown;
   openedAt: number;
+  /** Closed in the hub: kept in the list, but no longer the active game (roadmap 13.3). */
+  closed?: boolean;
 }
 
 export interface GameStore {
-  /** Most recently opened first; the first is the current game. */
+  /** Most recently opened first; the first one not closed is the active game. */
   list(): Promise<GameRecord[]>;
   put(record: GameRecord): Promise<void>;
   delete(id: string): Promise<void>;

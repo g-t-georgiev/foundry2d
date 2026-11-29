@@ -36,11 +36,18 @@ export const TOOLS: readonly Tool[] = [
 
 export const toolOf = (app: string): Tool | undefined => TOOLS.find((t) => t.id === app);
 
-/** Where a tool opens, with what the hub asks it to open (`?project=` and so on). */
+/**
+ * Where a tool opens, with what the hub asks it to open (`?project=` and so
+ * on), for a game (`?game=`, roadmap 13.3) or detached.
+ */
 export function toolUrl(
   tool: Tool["id"],
-  request?: { kind: "project" | "recent" | "new"; id: string }
+  request?: { kind: "project" | "recent" | "new"; id: string },
+  game: string | null = null
 ) {
-  const query = request ? `?${request.kind}=${encodeURIComponent(request.id)}` : "";
-  return `./${tool}/${query}`;
+  const params = new URLSearchParams();
+  if (request) params.set(request.kind, request.id);
+  if (game) params.set("game", game);
+  const query = params.toString();
+  return `./${tool}/${query ? `?${query}` : ""}`;
 }

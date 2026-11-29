@@ -20,7 +20,7 @@ import {
   ProjectFiles,
   ProjectSession,
   Workspace,
-  currentGame,
+  linkedGame,
   downloadBlob,
   editorBlock,
   gameExportNote,
@@ -36,6 +36,8 @@ import {
   type GameFile,
   sendToGame,
   type Handoff,
+  addressGameId,
+  mountGameBadge,
 } from "@gs2d/workspace";
 import {
   SplitButtonEvents,
@@ -243,6 +245,7 @@ export default class Application {
     });
     this.session = new ProjectSession({
       app: "levels",
+      game: addressGameId(location.search),
       storage,
       titleSuffix: "Game Studio 2D · Levels",
       fileType: {
@@ -344,6 +347,7 @@ export default class Application {
     this.session.refresh();
     this.files.bindLaunchQueue();
     this.ready = this.files.startup();
+    this.mountGame(document.querySelector("#projectName")!, "#exportButton");
   }
 
   get view(): EditorView {
@@ -813,7 +817,7 @@ export default class Application {
     const encoder = new TextEncoder();
     const json = (value: unknown) => encoder.encode(contractJson(value));
     const base = this.exportBaseName(level);
-    const game = (await currentGame(this.session.storage))?.manifest ?? null;
+    const game = (await linkedGame(this.session.storage))?.manifest ?? null;
     // Files are named as the current game's gs2d.json says, when there is one.
     const fileName = (kind: "level" | "spritesheet", id: string, fallback: string) => {
       const place = game && assetPlace(game, kind);
@@ -1428,5 +1432,26 @@ export default class Application {
     }
     const from = handoff.from === "pixel" ? "Pixel" : "Packer";
     return `From ${from}: ${done.join(", ") || "nothing to add"}`;
+  }
+  /**
+   * Game sessions (13.3): the badge in the toolbar, and the "Send to game"
+   * option, named after the tab's game and offered only while it is linked.
+   */
+  private mountGame(after: Element, button: string): void {
+    const host = document.createElement("span");
+    host.hidden = true;
+    after.after(host);
+    mountGameBadge(host, {
+      storage: this.session.storage,
+      prepareToLeave: () => this.session.prepareToLeave(),
+      onChange: (tab) => {
+        const option = document.querySelector<HTMLOptionElement>(`${button} option[value="game"]`);
+        if (!option) return;
+        const linked = tab.mode === "linked";
+        option.disabled = !linked;
+        option.textContent = linked ? `Send to ${tab.game.record.name}` : "Send to game";
+        option.dataset.hint = linked ? "where its gs2d.json says" : "open or join a game first";
+      },
+    });
   }
 }

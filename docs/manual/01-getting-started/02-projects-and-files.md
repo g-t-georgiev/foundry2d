@@ -7,7 +7,7 @@ All three tools save the same way. What you are working on is called a **project
 The studio's start page (the hub, the site's address without a tool, e.g. http://localhost:3000/ in development) is where everything begins:
 
 - **Game:** your game's `gs2d.json`, which the tools check their exports against. See [Your game's gs2d.json](04-game-manifest.md).
-- **Continue:** unsaved work from your last session, one card per tool. A click opens the tool, which restores it.
+- **Continue:** unsaved work from your last session, one card per tool, and one per tool for each game (marked "for <game>"). A click opens the tool, which restores it.
 - **New:** each tool's templates. A click opens the tool with it.
 - **In this browser:** what you saved in any tool, with thumbnails, filters per tool and search. A click opens it in its tool; **✕** deletes it from the browser (never from your disk).
 - **Recent files:** files you opened or saved lately (Chrome and Edge). Opening one asks for access to the file once, then opens it in its tool.

@@ -36,10 +36,52 @@ export function readManifest(text: string): { manifest: GameManifest | null; err
 
 const info = (record: GameRecord): GameInfo => ({ record, ...readManifest(record.manifest) });
 
-/** The current game: the one opened last, or `null`. */
+/** The active game: the one opened last and not closed, or `null`. */
 export async function currentGame(storage: Storage): Promise<GameInfo | null> {
-  const [latest] = await storage.games.list();
+  const latest = (await storage.games.list()).find((g) => !g.closed);
   return latest ? info(latest) : null;
+}
+
+/** The address parameter that links a tab to a game (roadmap 13.3). */
+export const GAME_PARAM = "game";
+
+/** The game id an address names, or `null` for a detached tab. */
+export function addressGameId(search: string | null | undefined): string | null {
+  if (!search) return null;
+  return new URLSearchParams(search).get(GAME_PARAM)?.trim() || null;
+}
+
+/**
+ * The game this tab may write into: the active game, when the tab's address
+ * names it (`?game=<id>`). Outside a page (tests, scripts) there is no
+ * address, and the active game is used.
+ */
+export async function linkedGame(
+  storage: Storage,
+  search: string | null | undefined = globalThis.location?.search
+): Promise<GameInfo | null> {
+  const active = await currentGame(storage);
+  if (search === undefined) return active;
+  const id = addressGameId(search);
+  return id && active?.record.id === id ? active : null;
+}
+
+const GAME_CHANNEL = "gs2d-game";
+
+/** Tells every open tab that the active game changed (opened, switched, closed or forgotten). */
+export function announceGameChange(): void {
+  if (typeof BroadcastChannel === "undefined") return;
+  const bus = new BroadcastChannel(GAME_CHANNEL);
+  bus.postMessage("changed");
+  bus.close();
+}
+
+/** Calls `listener` when another tab changes the active game. Returns a function that stops. */
+export function onGameChange(listener: () => void): () => void {
+  if (typeof BroadcastChannel === "undefined") return () => undefined;
+  const bus = new BroadcastChannel(GAME_CHANNEL);
+  bus.onmessage = () => listener();
+  return () => bus.close();
 }
 
 /**
@@ -69,14 +111,17 @@ export async function rememberGame(
     manifest: text,
     handle,
     openedAt: Date.now(),
+    closed: false,
   };
   await storage.games.put(record);
+  announceGameChange();
   return info(record);
 }
 
 /** Forgets a game; the one opened before it becomes current. */
 export async function forgetGame(storage: Storage, id: string): Promise<void> {
   await storage.games.delete(id);
+  announceGameChange();
 }
 
 /** A starting `gs2d.json` for a game folder, with every kind the studio writes. */
@@ -109,7 +154,7 @@ export async function gameExportNote(
   assets: readonly ContractAsset[],
   tool: ToolName
 ): Promise<string | null> {
-  const game = await currentGame(storage);
+  const game = await linkedGame(storage);
   const manifest = game?.manifest;
   if (!manifest) return null;
   const notes = [...new Set(assets.flatMap((a) => assetProblems(manifest, a, tool)))];
