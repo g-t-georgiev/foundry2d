@@ -15,6 +15,9 @@ import {
   tilesetSheet,
   toLevelContract,
 } from "../src/io/contractFormat";
+import { HistoryManager } from "@gs2d/core";
+import { deserializeProject, serializeProject } from "../src/io/projectFile";
+import { SetLevelPropertiesCommand } from "../src/model/commands";
 import { layerIdFor } from "../src/model/LevelProject";
 import { isOnSnapPoint } from "../src/model/entities";
 import { createProjectFromPreset } from "../src/model/presets";
@@ -141,6 +144,7 @@ describe("the Game Studio 2D level export", () => {
       expect(isOnSnapPoint(def, instance, project.gridSize), instance.iid).toBe(true);
     }
     expect(asset.id).toBe("classic");
+    expect(asset.name).toBe("Classic");
     expect(asset.fields).toEqual({
       wallColor: "#2121ff",
       dotColor: "#ffb8ae",
@@ -166,5 +170,24 @@ describe("the Game Studio 2D level export", () => {
     );
     expect(report.found.level).toEqual([path]);
     expect(report.errors).toEqual([]);
+  });
+
+  it("exports a level's display name, kept in the work file and undoable", () => {
+    const project = createProjectFromPreset("blank");
+    const level = project.levels[0];
+    expect(toLevelContract(project, level).name).toBe(level.identifier);
+    const history = new HistoryManager();
+    history.execute(
+      new SetLevelPropertiesCommand(project, level, { displayName: "  First steps " }, "Name")
+    );
+    expect(toLevelContract(project, level)).toMatchObject({
+      id: level.identifier,
+      name: "First steps",
+    });
+    const copy = deserializeProject(JSON.parse(JSON.stringify(serializeProject(project))));
+    expect(copy.levels[0].displayName).toBe("First steps");
+    history.undo();
+    expect(level.displayName).toBeNull();
+    expect(serializeProject(project).levels[0]).not.toHaveProperty("displayName");
   });
 });

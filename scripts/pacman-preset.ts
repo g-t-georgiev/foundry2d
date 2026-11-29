@@ -216,6 +216,7 @@ for (const [name, [col, row]] of Object.entries(TARGETS)) {
 // The game shows a level with the id "classic" as an edited copy of its built-in maze.
 // Actors stand on the seam between two tiles: x on grid lines, y on row centres (snap points).
 project.renameLevel(level.uid, "classic");
+project.setLevelProperties(level, { displayName: "Classic" });
 project.setDefaultLevelBg("#000000");
 // The colours the game draws the maze with, as it exports them (optional level fields).
 const COLOURS = [

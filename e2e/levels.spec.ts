@@ -262,6 +262,27 @@ test.describe("with the arcade maze preset", () => {
     await expect(page.locator("#levelBgDefault")).toBeDisabled();
   });
 
+  test("names the level for the game apart from its identifier, and undoes it", async ({
+    page,
+  }) => {
+    const displayName = () =>
+      page.evaluate(
+        () =>
+          ((window.foundry as LevelApp).level as unknown as { displayName: string | null })
+            .displayName
+      );
+    const field = page.getByLabel("Display name");
+    await expect(field).toHaveValue("Classic");
+    await expect(page.getByLabel("Identifier")).toHaveValue("classic");
+    await field.fill("Arcade");
+    await field.press("Enter");
+    await expect.poll(displayName).toBe("Arcade");
+    await page.locator("body").click({ position: { x: 1, y: 1 } });
+    await page.keyboard.press("Control+z");
+    await expect.poll(displayName).toBe("Classic");
+    await expect(field).toHaveValue("Classic");
+  });
+
   test("adds and deletes layers from the layers panel", async ({ page }) => {
     const panel = page.locator("#layersPanel");
     await panel.getByRole("button", { name: "Add layer" }).click();

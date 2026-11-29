@@ -133,9 +133,10 @@ export class DefinitionEditCommand implements ICommand {
   }
 }
 
-/** A level's background colour and/or field values, as one undo step. */
+/** A level's background colour, display name and/or field values, as one undo step. */
 export interface LevelProperties {
   bgColor: string | null;
+  displayName: string | null;
   fields: Record<string, FieldValue>;
 }
 
@@ -149,9 +150,14 @@ export class SetLevelPropertiesCommand implements ICommand {
     next: Partial<LevelProperties>,
     readonly label = "Edit level"
   ) {
-    this.before = { bgColor: level.bgColor, fields: structuredClone(level.fields) };
+    this.before = {
+      bgColor: level.bgColor,
+      displayName: level.displayName,
+      fields: structuredClone(level.fields),
+    };
     this.after = {
       bgColor: next.bgColor !== undefined ? next.bgColor : level.bgColor,
+      displayName: next.displayName !== undefined ? next.displayName : level.displayName,
       fields: structuredClone(next.fields ?? level.fields),
     };
   }

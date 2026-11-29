@@ -70,6 +70,8 @@ export interface SerializedLevel {
   entities?: EntityInstance[];
   /** Background colour, when the level has its own. */
   bgColor?: string;
+  /** The name a game shows, when it differs from the identifier. */
+  displayName?: string;
   /** Level field values by field uid. */
   fields?: Record<string, FieldValue>;
 }
@@ -140,6 +142,7 @@ export function serializeProject(project: LevelProject): LevelProjectFile {
         }),
         entities: structuredClone(level.entities),
         ...(level.bgColor ? { bgColor: level.bgColor } : {}),
+        ...(level.displayName ? { displayName: level.displayName } : {}),
         fields: structuredClone(level.fields),
       };
     }),
@@ -549,6 +552,9 @@ export function deserializeProject(json: unknown): LevelProject {
     }
     level.entities = parseEntities(raw.entities, project);
     if (isHexColor(raw.bgColor)) level.bgColor = raw.bgColor.toLowerCase();
+    if (typeof raw.displayName === "string" && raw.displayName.trim()) {
+      level.displayName = raw.displayName.trim();
+    }
     const storedFields = isRecord(raw.fields) ? raw.fields : {};
     for (const field of project.defs.levelFields) {
       const value = validateFieldValue(field, storedFields[String(field.uid)], project.defs.enums);

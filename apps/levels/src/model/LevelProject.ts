@@ -92,6 +92,8 @@ export class Level {
   public readonly autoStacks = new Map<string, AutoStack>();
   /** Background colour (`#rrggbb`); `null` uses the project default. */
   public bgColor: string | null = null;
+  /** The name a game shows (e.g. "Classic"); `null` shows the identifier. */
+  public displayName: string | null = null;
   /** Values of the project's level fields, by field uid (missing = default). */
   public fields: Record<string, FieldValue> = {};
 
@@ -1250,9 +1252,14 @@ export class LevelProject {
   /** Sets a level's background and/or field values (see `SetLevelPropertiesCommand`). */
   setLevelProperties(
     level: Level,
-    props: { bgColor?: string | null; fields?: Record<string, FieldValue> }
+    props: {
+      bgColor?: string | null;
+      displayName?: string | null;
+      fields?: Record<string, FieldValue>;
+    }
   ): void {
     if (props.bgColor !== undefined) level.bgColor = props.bgColor;
+    if (props.displayName !== undefined) level.displayName = props.displayName?.trim() || null;
     if (props.fields !== undefined) level.fields = structuredClone(props.fields);
     this.events.emit("levels:changed");
   }

@@ -34,7 +34,7 @@ Double-click a name or press **F2** to rename; **Open selected level** opens it.
 
 In the level view, the **Level** section shows:
 
-- **Name** and **Size** (in cells).
+- **Identifier** (the level's id in exports, e.g. `classic`), **Display name** (the name a game shows, e.g. `Classic`; empty shows the identifier) and **Size** (in cells).
 - **Background:** the colour under the layers; **Default** switches back to the project's default (Project settings → Levels).
 - **Level fields:** values for the fields every level has, if the project defines some (see [Entities, fields and enums](06-entities.md)).
 - **Resize edges:** cells to add (positive) or remove (negative) on each side, then **Apply resize**. Growing on the left or top keeps the content where it is in the world, and entities and their points move with the content. Undo restores everything, including cropped cells.

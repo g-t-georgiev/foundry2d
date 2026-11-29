@@ -119,7 +119,7 @@ export function toLevelContract(project: LevelProject, level: Level): LevelAsset
     version: 1,
     kind: "level",
     id: level.identifier,
-    name: level.identifier,
+    name: level.displayName ?? level.identifier,
     tileSize: project.gridSize,
     columns: level.width,
     rows: level.height,

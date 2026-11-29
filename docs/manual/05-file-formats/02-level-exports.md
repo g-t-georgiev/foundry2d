@@ -71,7 +71,7 @@ if (value !== 0) {
 
 **Export (Game Studio 2D)** writes a ZIP for games that read Game Studio 2D's contracts (see [Asset contracts](https://github.com/g-t-georgiev/foundry2d/blob/dev/docs/contracts.md)):
 
-- **`name.level.json`** (`kind: "level"`): `tileSize`, `columns`, `rows`, `background`, and
+- **`name.level.json`** (`kind: "level"`): `id` (the level's identifier), `name` (its display name, or the identifier), `tileSize`, `columns`, `rows`, `background`, and
   - `grids`: each IntGrid layer with `values`, its value names (`{ "wall": 1 }`), and `cells`, row by row. A game reads cells by name, so renumbering values never breaks it; cells with a value that has no name are written as 0.
   - `tiles`: each Tiles layer with its tileset's id as `sheet`, `tileNames` (`tile_0`, `tile_1`… by tile id) and `cells` (tile id + 1, flips in bits 29 and 30, as above). Auto-layers keep the top tile of each cell.
   - `entities`: one list, each with `type`, `id`, `layer`, its pivot position `x`, `y`, `width`, `height`, `pivot` and `fields`. References are `{ "entity", "level" }`.

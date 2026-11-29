@@ -1122,6 +1122,13 @@ export default class Application {
       this.setLevelProperties({ bgColor: null }, "Use default level background")
     );
 
+    const displayName = $<HTMLInputElement>("#levelDisplayName");
+    displayName.addEventListener("change", () => {
+      const next = displayName.value.trim() || null;
+      if (next !== this.level.displayName) {
+        this.setLevelProperties({ displayName: next }, "Change level display name");
+      }
+    });
     const levelName = $<HTMLInputElement>("#levelName");
     levelName.addEventListener("change", () => {
       this.levelOps.rename(this.level.uid, levelName.value);
@@ -1283,6 +1290,9 @@ export default class Application {
   private renderLevelInfo(): void {
     const levelName = $<HTMLInputElement>("#levelName");
     if (levelName.value !== this.level.identifier) levelName.value = this.level.identifier;
+    const displayName = $<HTMLInputElement>("#levelDisplayName");
+    if (document.activeElement !== displayName) displayName.value = this.level.displayName ?? "";
+    displayName.placeholder = this.level.identifier;
     $("#levelSize").textContent = `${this.level.width} × ${this.level.height} cells`;
     $("#currentLevelName").textContent = this.level.identifier;
 
