@@ -63,10 +63,24 @@ describe("game JSON import", () => {
     pacman.levels[0].fields[music.uid] = "theme.ogg";
     const project = fromGameFormat(toGameFormat(pacman, pacman.levels[0]));
     expect(project.defs.entities.map((d) => d.identifier).sort()).toEqual([
+      "Credits",
       "Enemy",
       "Fruit",
+      "FruitRack",
+      "HighScore",
+      "HighScoreLabel",
+      "Lives",
+      "Message",
+      "OneUpLabel",
+      "OneUpScore",
+      "Paused",
+      "PausedTwoPlayers",
       "Player",
+      "PlayerLabel",
+      "Replay",
       "ScatterTarget",
+      "TwoUpLabel",
+      "TwoUpScore",
     ]);
     const enemy = project.defs.entities.find((d) => d.identifier === "Enemy")!;
     const original = pacman.defs.entities.find((d) => d.identifier === "Enemy")!;

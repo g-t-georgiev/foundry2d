@@ -101,7 +101,7 @@ describe("the Game Studio 2D level export", () => {
     const text = contractJson(asset);
     expect(JSON.parse(text)).toEqual(asset);
     expect(text).toMatch(/"cells": \[1, 4, 0, 0, /);
-    expect(text.split("\n").length).toBeLessThan(400);
+    expect(text.split("\n").length).toBeLessThan(500);
   });
 
   it("exports the arcade maze preset as the pilot game reads it", () => {

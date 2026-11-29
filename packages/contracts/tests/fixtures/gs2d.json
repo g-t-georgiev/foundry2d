@@ -23,7 +23,26 @@
         "collision": ["wall", "gate", "enemy_house", "tunnel", "no_up"],
         "collectibles": ["dot", "energizer"]
       },
-      "entities": ["Player", "Enemy", "Fruit", "ScatterTarget"]
+      "entities": [
+        "Player",
+        "Enemy",
+        "Fruit",
+        "ScatterTarget",
+        "Message",
+        "PlayerLabel",
+        "OneUpLabel",
+        "HighScoreLabel",
+        "TwoUpLabel",
+        "OneUpScore",
+        "HighScore",
+        "TwoUpScore",
+        "Paused",
+        "PausedTwoPlayers",
+        "Lives",
+        "FruitRack",
+        "Credits",
+        "Replay"
+      ]
     }
   }
 }
