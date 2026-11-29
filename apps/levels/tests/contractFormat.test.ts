@@ -108,6 +108,9 @@ describe("the Game Studio 2D level export", () => {
     const project = createProjectFromPreset("pacman");
     const asset = toLevelContract(project, project.levels[0]);
     expect(validateLevel(asset).errors).toEqual([]);
+    // Back to front: the texts and HUD over the actors.
+    expect(asset.drawOrder).toEqual(["collision", "collectibles", "entities", "hud"]);
+    expect(asset.entities!.filter((e) => e.layer === "hud")).toHaveLength(14);
     const { collision, collectibles } = asset.grids;
     const at = (grid: typeof collision, col: number, row: number) =>
       cellName(grid, col, row, asset.columns);

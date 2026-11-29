@@ -85,6 +85,8 @@ const collectibles = project.addIntGridLayer("collectibles", [
 ]);
 project.removeLayerDef(oldLayers.at(-1)!);
 const entities = project.addEntitiesLayer("entities");
+/** The texts and HUD, drawn over the actors (layers set the draw order, back to front). */
+const hud = project.addEntitiesLayer("hud");
 
 const walls = level.doc.getLayer(layerIdFor(collision.uid))!;
 const food = level.doc.getLayer(layerIdFor(collectibles.uid))!;
@@ -155,8 +157,8 @@ const fruit = project.addEntityDef("Fruit", {
   snapX: "line",
   snapY: "centre",
   color: "#e5484d",
-  width: 12,
-  height: 12,
+  width: 16,
+  height: 16,
   shape: "ellipse",
   maxPerLevel: 1,
 });
@@ -179,57 +181,17 @@ const place = (
   iid: string,
   defUid: number,
   at: { x: number; y: number },
-  fields: Record<number, unknown>
+  fields: Record<number, unknown>,
+  layerUid = entities.uid
 ) =>
   project.insertEntity(level, {
     iid,
     defUid,
-    layerUid: entities.uid,
+    layerUid,
     ...at,
     fields: Object.fromEntries(Object.entries(fields)) as never,
   });
 
-/**
- * Where the game writes its texts and HUD, as entities (one each, all optional: a game without
- * one keeps its own place). The box is the space the text takes; its pivot is the text's anchor:
- * left-aligned texts start on a grid line, right-aligned ones (scores, the fruit row) end on one,
- * centred ones sit on the line through their middle. Places as the pilot game draws them now:
- * the round's message and the player's label in the middle of the arcade's rows 20 and 14,
- * centred on the house door's seam; the
- * HUD one character per cell on row centres, the lives and fruit as 2x2-cell icons on rows 34-35.
- * Placed first, so the actors are drawn over them and picked first where they overlap.
- */
-const TEXTS = [
-  // [identifier, pivotX, width in cells, height in px, snapY, x, y, colour]
-  ["Message", 0.5, 14, TILE, "centre", 112, 164, "#ffff00"], // READY!, GAME OVER, LEVEL CLEARED!
-  ["PlayerLabel", 0.5, 10, TILE, "centre", 112, 116, "#00ffff"], // PLAYER ONE / TWO
-  ["OneUpLabel", 0, 3, TILE, "centre", 24, 4, "#ffffff"],
-  ["HighScoreLabel", 0, 10, TILE, "centre", 72, 4, "#ffffff"],
-  ["TwoUpLabel", 0, 3, TILE, "centre", 176, 4, "#ffffff"],
-  ["OneUpScore", 1, 7, TILE, "centre", 56, 12, "#ffffff"],
-  ["HighScore", 1, 7, TILE, "centre", 136, 12, "#ffffff"],
-  ["TwoUpScore", 1, 7, TILE, "centre", 208, 12, "#ffffff"],
-  ["Paused", 0, 6, TILE, "centre", 168, 4, "#00ffff"],
-  ["PausedTwoPlayers", 0, 6, TILE, "centre", 88, 284, "#00ffff"],
-  ["Lives", 0, 10, 2 * TILE, "line", 16, 280, "#ffff00"], // up to 5 icons, rightward
-  ["FruitRack", 1, 14, 2 * TILE, "line", 208, 280, "#e5484d"], // up to 7 icons, leftward
-  ["Credits", 0, 9, TILE, "centre", 16, 284, "#ffffff"], // CREDIT 0, FREE PLAY
-  ["Replay", 0.5, 8, TILE, "line", 112, 280, "#ff3b3b"], // the replay marker
-] as const;
-const textDefs = TEXTS.map(([identifier, pivotX, cells, height, snapY, x, y, color]) => {
-  const def = project.addEntityDef(identifier, {
-    snapX: "line",
-    snapY,
-    pivotX,
-    pivotY: 0.5,
-    color,
-    width: cells * TILE,
-    height,
-    maxPerLevel: 1,
-  });
-  place(`text-${identifier.toLowerCase()}`, def.uid, { x, y }, {});
-  return def;
-});
 place("player-spawn", player.uid, seam(13, 26), { [playerDir.uid]: "LEFT" });
 const SEATS = {
   BLINKY: [13, 14, false, "LEFT"],
@@ -254,6 +216,48 @@ for (const [name, [col, row]] of Object.entries(TARGETS)) {
     { [targetName.uid]: name }
   );
 }
+/**
+ * Where the game writes its texts and HUD, as entities (one each, all optional: a game without
+ * one keeps its own place). The box is the space the text takes; its pivot is the text's anchor:
+ * left-aligned texts start on a grid line, right-aligned ones (scores, the fruit row) end on one,
+ * centred ones sit on the line through their middle. Places as the pilot game draws them now:
+ * the round's message and the player's label in the middle of the arcade's rows 20 and 14,
+ * centred on the house door's seam; the HUD one character per cell on row centres, the lives and
+ * fruit as 2x2-cell icons on rows 34-35.
+ * On their own layer, `hud`, above the actors' (layers set the draw order; the order within a
+ * layer means nothing). Listed in the game's gs2d.json order, as its own export has them.
+ */
+const TEXTS = [
+  // [identifier, pivotX, width in cells, height in px, snapY, x, y, colour]
+  ["OneUpLabel", 0, 3, TILE, "centre", 24, 4, "#ffffff"],
+  ["HighScoreLabel", 0, 10, TILE, "centre", 72, 4, "#ffffff"],
+  ["TwoUpLabel", 0, 3, TILE, "centre", 176, 4, "#ffffff"],
+  ["OneUpScore", 1, 7, TILE, "centre", 56, 12, "#ffffff"],
+  ["HighScore", 1, 7, TILE, "centre", 136, 12, "#ffffff"],
+  ["TwoUpScore", 1, 7, TILE, "centre", 208, 12, "#ffffff"],
+  ["Paused", 0, 6, TILE, "centre", 168, 4, "#00ffff"],
+  ["PausedTwoPlayers", 0, 6, TILE, "centre", 88, 284, "#00ffff"],
+  ["Lives", 0, 10, 2 * TILE, "line", 16, 280, "#ffff00"], // up to 5 icons, rightward
+  ["FruitRack", 1, 14, 2 * TILE, "line", 208, 280, "#e5484d"], // up to 7 icons, leftward
+  ["Credits", 0, 9, TILE, "centre", 16, 284, "#ffffff"], // CREDIT 0, FREE PLAY
+  ["PlayerLabel", 0.5, 10, TILE, "centre", 112, 116, "#00ffff"], // PLAYER ONE / TWO
+  ["Message", 0.5, 14, TILE, "centre", 112, 164, "#ffff00"], // READY!, GAME OVER, LEVEL CLEARED!
+  ["Replay", 0.5, 8, TILE, "line", 112, 280, "#ff3b3b"], // the replay marker
+] as const;
+const textDefs = TEXTS.map(([identifier, pivotX, cells, height, snapY, x, y, color]) => {
+  const def = project.addEntityDef(identifier, {
+    snapX: "line",
+    snapY,
+    pivotX,
+    pivotY: 0.5,
+    color,
+    width: cells * TILE,
+    height,
+    maxPerLevel: 1,
+  });
+  place(`text-${identifier.toLowerCase()}`, def.uid, { x, y }, {}, hud.uid);
+  return def;
+});
 // The game shows a level with the id "classic" as an edited copy of its built-in maze.
 // Actors stand on the seam between two tiles: x on grid lines, y on row centres (snap points).
 project.renameLevel(level.uid, "classic");
@@ -289,6 +293,7 @@ const UIDS = new Map<number, number>([
   [collision.uid, 1],
   [collectibles.uid, 2],
   [entities.uid, 12],
+  [hud.uid, 34],
   [level.uid, 4],
   [enemyEnum.uid, 5],
   [player.uid, 6],
@@ -332,7 +337,7 @@ for (const l of out.levels) {
     Object.entries(l.fields ?? {}).map(([k, v]) => [String(uid(Number(k))), v])
   );
 }
-out.nextUid = 20 + textDefs.length;
+out.nextUid = 35;
 
 const { format, version, preset, ...rest } = out;
 const text = `${JSON.stringify({ format, version, preset, ...rest }, null, 2)}\n`;

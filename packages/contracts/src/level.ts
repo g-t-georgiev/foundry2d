@@ -26,6 +26,12 @@ export interface LevelAsset extends AssetBase<"level"> {
   grids: Record<string, LevelGrid>;
   /** Tile layers by name. */
   tiles?: Record<string, LevelTiles>;
+  /**
+   * The draw order: every grid, tile layer and entity layer by name, back to front (the first is
+   * drawn first, under the others; LDtk lists them the other way). Entities take their layer's
+   * place; their order within a layer means nothing. Without it, the order is up to the game.
+   */
+  drawOrder?: string[];
   entities?: LevelEntity[];
   /** The level's own fields (time limit, music…). */
   fields?: Record<string, FieldValue>;
@@ -173,6 +179,25 @@ export function validateLevel(raw: unknown): ValidationResult {
         if (e.fields !== undefined && !isRecord(e.fields))
           errors.push(`${where}.fields must be an object.`);
       });
+    }
+  }
+  if (raw.drawOrder !== undefined) {
+    const layers = raw.drawOrder;
+    if (!Array.isArray(layers) || !layers.every(isText)) {
+      errors.push("drawOrder must be a list of layer names.");
+    } else {
+      if (new Set(layers).size !== layers.length)
+        errors.push("drawOrder must name each layer once.");
+      const named = [
+        ...(isRecord(raw.grids) ? Object.keys(raw.grids) : []),
+        ...(isRecord(raw.tiles) ? Object.keys(raw.tiles) : []),
+        ...(Array.isArray(raw.entities)
+          ? raw.entities.map((e: unknown) => (isRecord(e) && isText(e.layer) ? e.layer : ""))
+          : []),
+      ].filter(Boolean);
+      const missing = [...new Set(named)].filter((n) => !layers.includes(n));
+      if (missing.length)
+        errors.push(`drawOrder must list every layer; missing: ${missing.join(", ")}.`);
     }
   }
   if (raw.fields !== undefined && !isRecord(raw.fields)) errors.push("fields must be an object.");

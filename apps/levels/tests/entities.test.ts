@@ -199,10 +199,14 @@ describe("entity files", () => {
     const project = createProjectFromPreset("pacman");
     const level = project.levels[0];
     const game = toGameFormat(project, level);
-    // The texts first, so the actors are drawn over them.
     expect(game.entities?.entities.map((e) => e.id)).toEqual([
-      "Message",
-      "PlayerLabel",
+      "Player",
+      ...Array<string>(4).fill("Enemy"),
+      "Fruit",
+      ...Array<string>(4).fill("ScatterTarget"),
+    ]);
+    // The texts and HUD on their own layer, drawn over the actors, in the game's gs2d.json order.
+    expect(game.entities?.hud.map((e) => e.id)).toEqual([
       "OneUpLabel",
       "HighScoreLabel",
       "TwoUpLabel",
@@ -214,13 +218,11 @@ describe("entity files", () => {
       "Lives",
       "FruitRack",
       "Credits",
+      "PlayerLabel",
+      "Message",
       "Replay",
-      "Player",
-      ...Array<string>(4).fill("Enemy"),
-      "Fruit",
-      ...Array<string>(4).fill("ScatterTarget"),
     ]);
-    expect(game.entities?.entities[15].fields).toEqual({
+    expect(game.entities?.entities[1].fields).toEqual({
       name: "BLINKY",
       inHouse: false,
       dir: "LEFT",
@@ -365,7 +367,12 @@ describe("CSV export", () => {
     const level = project.levels[0];
     level.doc.getLayer(layerIdFor(1))!.set(1, 0, 1);
     const files = toCsvFiles(project, level);
-    expect(files.map((f) => f.name)).toEqual(["collision.csv", "collectibles.csv", "entities.csv"]);
+    expect(files.map((f) => f.name)).toEqual([
+      "collision.csv",
+      "collectibles.csv",
+      "entities.csv",
+      "hud.csv",
+    ]);
 
     const collision = files[0].text.trim().split("\n");
     expect(collision).toHaveLength(36);
@@ -374,9 +381,9 @@ describe("CSV export", () => {
 
     const [header, ...rows] = files[2].text.trim().split("\n");
     expect(header).toBe("id,iid,x,y,cx,cy,left,top,width,height,dir,name,inHouse");
-    expect(rows).toHaveLength(24);
-    expect(rows[15]).toBe("Enemy,enemy-blinky,112,116,14,14,104,108,16,16,LEFT,BLINKY,false");
-    expect(rows[14].endsWith(",LEFT,,")).toBe(true); // the player has a direction only
-    expect(rows[19].endsWith(",,,")).toBe(true); // the fruit has no fields
+    expect(rows).toHaveLength(10);
+    expect(rows[1]).toBe("Enemy,enemy-blinky,112,116,14,14,104,108,16,16,LEFT,BLINKY,false");
+    expect(rows[0].endsWith(",LEFT,,")).toBe(true); // the player has a direction only
+    expect(rows[5].endsWith(",,,")).toBe(true); // the fruit has no fields
   });
 });

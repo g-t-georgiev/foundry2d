@@ -310,7 +310,7 @@ test("the hub keeps the game's gs2d.json, and the tools check their exports agai
     'The "collision" grid needs the values: warp.'
   );
   await expect(page.locator("#statMessage")).toContainText(
-    /doesn't know the entity types: Message, .*, Enemy, Fruit, ScatterTarget./
+    /doesn't know the entity types: Enemy, Fruit, ScatterTarget, OneUpLabel, .*, Replay\./
   );
 
   // Forgotten, the hub asks for a gs2d.json again.

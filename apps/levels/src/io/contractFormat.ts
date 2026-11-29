@@ -69,8 +69,11 @@ export function toLevelContract(project: LevelProject, level: Level): LevelAsset
   const grids: Record<string, LevelGrid> = {};
   const tiles: Record<string, LevelTiles> = {};
   const entities: LevelEntity[] = [];
+  /** Back to front, as Levels stacks them. */
+  const layers: string[] = [];
   for (const def of project.defs.layers) {
     if (def.type === "Entities") {
+      layers.push(def.identifier);
       for (const e of entitiesForLayer(project, level, def.uid)) {
         const entityDef = project.defs.entities.find((d) => d.identifier === e.id);
         entities.push({
@@ -99,6 +102,7 @@ export function toLevelContract(project: LevelProject, level: Level): LevelAsset
       // A value without a name means nothing to a game.
       const cells = Array.from(layer.data, (c) => (named.has(c) ? c : 0));
       grids[def.identifier] = { values, cells, ...grid };
+      layers.push(def.identifier);
     } else {
       const tileset = project.getTileset(def.tilesetUid);
       if (!tileset) continue;
@@ -109,6 +113,7 @@ export function toLevelContract(project: LevelProject, level: Level): LevelAsset
         cells: Array.from(layer.data),
         ...grid,
       };
+      layers.push(def.identifier);
     }
   }
   const background = hexColor(project.levelBackground(level));
@@ -126,6 +131,7 @@ export function toLevelContract(project: LevelProject, level: Level): LevelAsset
     ...(background && { background }),
     grids,
     ...(Object.keys(tiles).length && { tiles }),
+    drawOrder: layers,
     ...(entities.length && { entities }),
     ...(fields && { fields }),
   };

@@ -14,7 +14,7 @@
     "height": 288
   },
   "defaultLevelBg": "#000000",
-  "nextUid": 34,
+  "nextUid": 35,
   "defs": {
     "layers": [
       {
@@ -69,6 +69,12 @@
       {
         "uid": 12,
         "identifier": "entities",
+        "type": "Entities",
+        "intGridValues": []
+      },
+      {
+        "uid": 34,
+        "identifier": "hud",
         "type": "Entities",
         "intGridValues": []
       }
@@ -137,8 +143,8 @@
       {
         "identifier": "Fruit",
         "color": "#e5484d",
-        "width": 12,
-        "height": 12,
+        "width": 16,
+        "height": 16,
         "pivotX": 0.5,
         "pivotY": 0.5,
         "shape": "ellipse",
@@ -173,36 +179,6 @@
         "uid": 13
       },
       {
-        "identifier": "Message",
-        "color": "#ffff00",
-        "width": 112,
-        "height": 8,
-        "pivotX": 0.5,
-        "pivotY": 0.5,
-        "shape": "rectangle",
-        "tile": null,
-        "maxPerLevel": 1,
-        "fields": [],
-        "snapX": "line",
-        "snapY": "centre",
-        "uid": 20
-      },
-      {
-        "identifier": "PlayerLabel",
-        "color": "#00ffff",
-        "width": 80,
-        "height": 8,
-        "pivotX": 0.5,
-        "pivotY": 0.5,
-        "shape": "rectangle",
-        "tile": null,
-        "maxPerLevel": 1,
-        "fields": [],
-        "snapX": "line",
-        "snapY": "centre",
-        "uid": 21
-      },
-      {
         "identifier": "OneUpLabel",
         "color": "#ffffff",
         "width": 24,
@@ -215,7 +191,7 @@
         "fields": [],
         "snapX": "line",
         "snapY": "centre",
-        "uid": 22
+        "uid": 20
       },
       {
         "identifier": "HighScoreLabel",
@@ -230,7 +206,7 @@
         "fields": [],
         "snapX": "line",
         "snapY": "centre",
-        "uid": 23
+        "uid": 21
       },
       {
         "identifier": "TwoUpLabel",
@@ -245,7 +221,7 @@
         "fields": [],
         "snapX": "line",
         "snapY": "centre",
-        "uid": 24
+        "uid": 22
       },
       {
         "identifier": "OneUpScore",
@@ -260,7 +236,7 @@
         "fields": [],
         "snapX": "line",
         "snapY": "centre",
-        "uid": 25
+        "uid": 23
       },
       {
         "identifier": "HighScore",
@@ -275,7 +251,7 @@
         "fields": [],
         "snapX": "line",
         "snapY": "centre",
-        "uid": 26
+        "uid": 24
       },
       {
         "identifier": "TwoUpScore",
@@ -290,7 +266,7 @@
         "fields": [],
         "snapX": "line",
         "snapY": "centre",
-        "uid": 27
+        "uid": 25
       },
       {
         "identifier": "Paused",
@@ -305,7 +281,7 @@
         "fields": [],
         "snapX": "line",
         "snapY": "centre",
-        "uid": 28
+        "uid": 26
       },
       {
         "identifier": "PausedTwoPlayers",
@@ -320,7 +296,7 @@
         "fields": [],
         "snapX": "line",
         "snapY": "centre",
-        "uid": 29
+        "uid": 27
       },
       {
         "identifier": "Lives",
@@ -335,7 +311,7 @@
         "fields": [],
         "snapX": "line",
         "snapY": "line",
-        "uid": 30
+        "uid": 28
       },
       {
         "identifier": "FruitRack",
@@ -350,7 +326,7 @@
         "fields": [],
         "snapX": "line",
         "snapY": "line",
-        "uid": 31
+        "uid": 29
       },
       {
         "identifier": "Credits",
@@ -358,6 +334,36 @@
         "width": 72,
         "height": 8,
         "pivotX": 0,
+        "pivotY": 0.5,
+        "shape": "rectangle",
+        "tile": null,
+        "maxPerLevel": 1,
+        "fields": [],
+        "snapX": "line",
+        "snapY": "centre",
+        "uid": 30
+      },
+      {
+        "identifier": "PlayerLabel",
+        "color": "#00ffff",
+        "width": 80,
+        "height": 8,
+        "pivotX": 0.5,
+        "pivotY": 0.5,
+        "shape": "rectangle",
+        "tile": null,
+        "maxPerLevel": 1,
+        "fields": [],
+        "snapX": "line",
+        "snapY": "centre",
+        "uid": 31
+      },
+      {
+        "identifier": "Message",
+        "color": "#ffff00",
+        "width": 112,
+        "height": 8,
+        "pivotX": 0.5,
         "pivotY": 0.5,
         "shape": "rectangle",
         "tile": null,
@@ -514,121 +520,15 @@
           "visible": true,
           "opacity": 1,
           "data": [1008, 0]
+        },
+        {
+          "defUid": 34,
+          "visible": true,
+          "opacity": 1,
+          "data": [1008, 0]
         }
       ],
       "entities": [
-        {
-          "iid": "text-message",
-          "defUid": 20,
-          "layerUid": 12,
-          "x": 112,
-          "y": 164,
-          "fields": {}
-        },
-        {
-          "iid": "text-playerlabel",
-          "defUid": 21,
-          "layerUid": 12,
-          "x": 112,
-          "y": 116,
-          "fields": {}
-        },
-        {
-          "iid": "text-oneuplabel",
-          "defUid": 22,
-          "layerUid": 12,
-          "x": 24,
-          "y": 4,
-          "fields": {}
-        },
-        {
-          "iid": "text-highscorelabel",
-          "defUid": 23,
-          "layerUid": 12,
-          "x": 72,
-          "y": 4,
-          "fields": {}
-        },
-        {
-          "iid": "text-twouplabel",
-          "defUid": 24,
-          "layerUid": 12,
-          "x": 176,
-          "y": 4,
-          "fields": {}
-        },
-        {
-          "iid": "text-oneupscore",
-          "defUid": 25,
-          "layerUid": 12,
-          "x": 56,
-          "y": 12,
-          "fields": {}
-        },
-        {
-          "iid": "text-highscore",
-          "defUid": 26,
-          "layerUid": 12,
-          "x": 136,
-          "y": 12,
-          "fields": {}
-        },
-        {
-          "iid": "text-twoupscore",
-          "defUid": 27,
-          "layerUid": 12,
-          "x": 208,
-          "y": 12,
-          "fields": {}
-        },
-        {
-          "iid": "text-paused",
-          "defUid": 28,
-          "layerUid": 12,
-          "x": 168,
-          "y": 4,
-          "fields": {}
-        },
-        {
-          "iid": "text-pausedtwoplayers",
-          "defUid": 29,
-          "layerUid": 12,
-          "x": 88,
-          "y": 284,
-          "fields": {}
-        },
-        {
-          "iid": "text-lives",
-          "defUid": 30,
-          "layerUid": 12,
-          "x": 16,
-          "y": 280,
-          "fields": {}
-        },
-        {
-          "iid": "text-fruitrack",
-          "defUid": 31,
-          "layerUid": 12,
-          "x": 208,
-          "y": 280,
-          "fields": {}
-        },
-        {
-          "iid": "text-credits",
-          "defUid": 32,
-          "layerUid": 12,
-          "x": 16,
-          "y": 284,
-          "fields": {}
-        },
-        {
-          "iid": "text-replay",
-          "defUid": 33,
-          "layerUid": 12,
-          "x": 112,
-          "y": 280,
-          "fields": {}
-        },
         {
           "iid": "player-spawn",
           "defUid": 6,
@@ -734,6 +634,118 @@
           "fields": {
             "14": "CLYDE"
           }
+        },
+        {
+          "iid": "text-oneuplabel",
+          "defUid": 20,
+          "layerUid": 34,
+          "x": 24,
+          "y": 4,
+          "fields": {}
+        },
+        {
+          "iid": "text-highscorelabel",
+          "defUid": 21,
+          "layerUid": 34,
+          "x": 72,
+          "y": 4,
+          "fields": {}
+        },
+        {
+          "iid": "text-twouplabel",
+          "defUid": 22,
+          "layerUid": 34,
+          "x": 176,
+          "y": 4,
+          "fields": {}
+        },
+        {
+          "iid": "text-oneupscore",
+          "defUid": 23,
+          "layerUid": 34,
+          "x": 56,
+          "y": 12,
+          "fields": {}
+        },
+        {
+          "iid": "text-highscore",
+          "defUid": 24,
+          "layerUid": 34,
+          "x": 136,
+          "y": 12,
+          "fields": {}
+        },
+        {
+          "iid": "text-twoupscore",
+          "defUid": 25,
+          "layerUid": 34,
+          "x": 208,
+          "y": 12,
+          "fields": {}
+        },
+        {
+          "iid": "text-paused",
+          "defUid": 26,
+          "layerUid": 34,
+          "x": 168,
+          "y": 4,
+          "fields": {}
+        },
+        {
+          "iid": "text-pausedtwoplayers",
+          "defUid": 27,
+          "layerUid": 34,
+          "x": 88,
+          "y": 284,
+          "fields": {}
+        },
+        {
+          "iid": "text-lives",
+          "defUid": 28,
+          "layerUid": 34,
+          "x": 16,
+          "y": 280,
+          "fields": {}
+        },
+        {
+          "iid": "text-fruitrack",
+          "defUid": 29,
+          "layerUid": 34,
+          "x": 208,
+          "y": 280,
+          "fields": {}
+        },
+        {
+          "iid": "text-credits",
+          "defUid": 30,
+          "layerUid": 34,
+          "x": 16,
+          "y": 284,
+          "fields": {}
+        },
+        {
+          "iid": "text-playerlabel",
+          "defUid": 31,
+          "layerUid": 34,
+          "x": 112,
+          "y": 116,
+          "fields": {}
+        },
+        {
+          "iid": "text-message",
+          "defUid": 32,
+          "layerUid": 34,
+          "x": 112,
+          "y": 164,
+          "fields": {}
+        },
+        {
+          "iid": "text-replay",
+          "defUid": 33,
+          "layerUid": 34,
+          "x": 112,
+          "y": 280,
+          "fields": {}
         }
       ],
       "displayName": "Classic",

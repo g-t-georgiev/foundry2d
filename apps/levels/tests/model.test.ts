@@ -25,15 +25,16 @@ describe("presets", () => {
 });
 
 describe("LevelProject definitions", () => {
-  it("seeds the Pac-Man project with two IntGrid layers and an entities layer on a 28x36 level", () => {
+  it("seeds the Pac-Man project with two IntGrid layers and two entity layers on a 28x36 level", () => {
     const project = createPacmanProject();
     expect(project.gridSize).toBe(8);
     expect(project.defs.layers.map((d) => d.identifier)).toEqual([
       "collision",
       "collectibles",
       "entities",
+      "hud",
     ]);
-    expect(names(project)).toEqual(["collision", "collectibles", "entities"]);
+    expect(names(project)).toEqual(["collision", "collectibles", "entities", "hud"]);
     const level = project.levels[0];
     expect([level.width, level.height]).toEqual([28, 36]);
   });
@@ -48,6 +49,7 @@ describe("LevelProject definitions", () => {
         "collision",
         "collectibles",
         "entities",
+        "hud",
         "collision_2",
       ]);
     }
@@ -57,12 +59,13 @@ describe("LevelProject definitions", () => {
       expect(level.doc.layers.map((l) => l.name)).toEqual([
         "collision",
         "collectibles",
-        "hazards",
         "entities",
+        "hazards",
+        "hud",
       ]);
     }
     project.removeLayerDef(def.uid);
-    expect(project.levels[1].doc.layers).toHaveLength(3);
+    expect(project.levels[1].doc.layers).toHaveLength(4);
   });
 
   it("clears cells when a value is removed and colors per layer", () => {
@@ -175,6 +178,7 @@ describe("duplicating layer definitions", () => {
       "collision_copy",
       "collectibles",
       "entities",
+      "hud",
     ]);
     for (const l of project.levels) {
       expect(l.doc.layers.map((x) => x.name)).toEqual(project.defs.layers.map((d) => d.identifier));
@@ -185,9 +189,10 @@ describe("duplicating layer definitions", () => {
     expect(level.doc.getLayer(layerIdFor(1))!.get(2, 2)).toBe(1);
 
     const entities = project.defs.layers.find((d) => d.type === "Entities")!;
-    const before = level.entities.length;
+    const all = level.entities.length;
+    const before = level.entities.filter((e) => e.layerUid === entities.uid).length;
     const entityCopy = project.duplicateLayerDef(entities.uid)!;
-    expect(level.entities).toHaveLength(before * 2);
+    expect(level.entities).toHaveLength(all + before);
     const copies = level.entities.filter((e) => e.layerUid === entityCopy.uid);
     expect(new Set(copies.map((e) => e.iid)).size).toBe(before);
     expect(copies.some((e) => e.iid === "player-spawn")).toBe(false);

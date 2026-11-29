@@ -139,6 +139,18 @@ describe("asset contracts", () => {
       "entities[2] needs type, id, layer, x, y, width and height.",
     ]);
     expect(cellName(level.grids.collision, 2, 1, level.columns)).toBe("gate");
+  });
+
+  it("check a level's draw order names every layer once", () => {
+    const layers = [...Object.keys(level.grids), ...new Set(level.entities!.map((e) => e.layer))];
+    expect(validateLevel({ ...level, drawOrder: layers }).errors).toEqual([]);
+    expect(validateLevel({ ...level, drawOrder: [layers[0], layers[0]] }).errors).toEqual([
+      "drawOrder must name each layer once.",
+      `drawOrder must list every layer; missing: ${layers.slice(1).join(", ")}.`,
+    ]);
+    expect(validateLevel({ ...level, drawOrder: "collision" }).errors).toEqual([
+      "drawOrder must be a list of layer names.",
+    ]);
     expect(cellName(level.grids.collision, 1, 1, level.columns)).toBeNull();
   });
 

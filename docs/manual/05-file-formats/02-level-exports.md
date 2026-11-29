@@ -74,6 +74,7 @@ if (value !== 0) {
 - **`name.level.json`** (`kind: "level"`): `id` (the level's identifier), `name` (its display name, or the identifier), `tileSize`, `columns`, `rows`, `background`, and
   - `grids`: each IntGrid layer with `values`, its value names (`{ "wall": 1 }`), and `cells`, row by row. A game reads cells by name, so renumbering values never breaks it; cells with a value that has no name are written as 0.
   - `tiles`: each Tiles layer with its tileset's id as `sheet`, `tileNames` (`tile_0`, `tile_1`… by tile id) and `cells` (tile id + 1, flips in bits 29 and 30, as above). Auto-layers keep the top tile of each cell.
+  - `drawOrder`: every layer's name, back to front, as the layers panel stacks them bottom to top (the first is drawn first, under the rest). Entities are drawn with their layer; their order in a layer means nothing.
   - `entities`: one list, each with `type`, `id`, `layer`, its pivot position `x`, `y`, `width`, `height`, `pivot` and `fields`. References are `{ "entity", "level" }`.
   - `fields`: the level fields.
   - `grid` on a layer with its own cell size: `{ size, columns, rows }`.

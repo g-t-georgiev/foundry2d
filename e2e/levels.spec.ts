@@ -133,7 +133,8 @@ test.describe("with the arcade maze preset", () => {
     });
     await selectLayer(page, "entities");
     const blinky = (await entity(page, "enemy-blinky"))!;
-    await page.mouse.click(...xy(await toScreen(page, CANVAS, blinky)));
+    // Below PlayerLabel's box, which lies over Blinky's start (and is drawn over it).
+    await page.mouse.click(...xy(await toScreen(page, CANVAS, { x: blinky.x, y: blinky.y + 6 })));
     const inspector = page.locator("#entityInspector");
     await expect(inspector).toContainText("chases");
 
@@ -290,21 +291,31 @@ test.describe("with the arcade maze preset", () => {
       .locator("#addLayerMenu")
       .getByRole("menuitem", { name: /Entities/ })
       .click();
-    await expect(panel.locator(".row")).toHaveCount(4);
+    await expect(panel.locator(".row")).toHaveCount(5);
     // Added above the active layer (collision, at the bottom) and made active.
     await expect(panel.locator('.row[aria-selected="true"] .name')).toHaveText("entities_2");
 
     // Delete asks for confirmation (accepted by openApp's dialog handler).
     await panel.getByRole("button", { name: "Delete layer" }).click();
-    await expect(panel.locator(".row")).toHaveCount(3);
-    await expect(panel.locator(".row .name")).toHaveText(["entities", "collectibles", "collision"]);
+    await expect(panel.locator(".row")).toHaveCount(4);
+    await expect(panel.locator(".row .name")).toHaveText([
+      "hud",
+      "entities",
+      "collectibles",
+      "collision",
+    ]);
 
     // Layer edits are undo steps now: deleting the collision layer is undone with Ctrl+Z.
     await panel.locator(".row").filter({ hasText: "collision" }).locator(".name").click();
     await panel.getByRole("button", { name: "Delete layer" }).click();
-    await expect(panel.locator(".row")).toHaveCount(2);
+    await expect(panel.locator(".row")).toHaveCount(3);
     await page.keyboard.press("Control+z");
-    await expect(panel.locator(".row .name")).toHaveText(["entities", "collectibles", "collision"]);
+    await expect(panel.locator(".row .name")).toHaveText([
+      "hud",
+      "entities",
+      "collectibles",
+      "collision",
+    ]);
   });
 
   test("reopens with the same view, tool and zoom (work file editor state)", async ({ page }) => {
@@ -376,6 +387,7 @@ test.describe("with the arcade maze preset", () => {
     const panel = page.locator("#layersPanel");
     await panel.getByRole("button", { name: "Duplicate layer" }).click();
     await expect(panel.locator(".row .name")).toHaveText([
+      "hud",
       "entities",
       "collectibles",
       "collision_copy",

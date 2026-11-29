@@ -50,6 +50,13 @@
           },
           "description": "Tile layers by name."
         },
+        "drawOrder": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The draw order: every grid, tile layer and entity layer by name, back to front (the first is drawn first, under the others; LDtk lists them the other way). Entities take their layer's place; their order within a layer means nothing. Without it, the order is up to the game."
+        },
         "entities": {
           "type": "array",
           "items": {

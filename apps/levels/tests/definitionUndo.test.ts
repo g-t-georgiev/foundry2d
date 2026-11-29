@@ -45,7 +45,12 @@ describe("undo for definition edits", () => {
     history.undo();
     expect(project.getLayerDef(1)?.identifier).toBe("collision");
     expect(layer(1)!.get(3, 0)).toBe(1);
-    expect(level.doc.layers.map((l) => l.name)).toEqual(["collision", "collectibles", "entities"]);
+    expect(level.doc.layers.map((l) => l.name)).toEqual([
+      "collision",
+      "collectibles",
+      "entities",
+      "hud",
+    ]);
 
     history.undo(); // the cell edit made before the deletion
     expect(layer(1)!.get(3, 0)).toBe(0);
