@@ -76,8 +76,8 @@ When you export in the **Game Studio 2D** format (Pixel, Packer) or with **Expor
   "requires": {
     "animation": { "clips": ["player.move.left", "player.death"] },
     "level": {
-      "grids": { "collision": ["wall", "gate"], "collectibles": ["dot", "energizer"] },
-      "entities": ["Player", "Enemy"]
+      "grids": { "collision": ["wall", "gate"] },
+      "entities": ["Dot", "Energizer", "Player", "Enemy"]
     }
   }
 }

@@ -14,7 +14,21 @@ it("the Arcade maze as an LDtk project reads as the level this editor exports", 
     read("../../../packages/contracts/tests/fixtures/maze.ldtk")
   ).levels;
 
-  expect(maze.grids).toEqual(exported.grids);
+  // What is to eat is entities there, in the middle of the grid's cells.
+  const { collectibles, ...grids } = exported.grids;
+  expect(maze.grids).toEqual(grids);
+  const edible = { Dot: ["dot", "P10"], Energizer: ["energizer", "P50"] } as Record<
+    string,
+    [string, string]
+  >;
+  const cells = collectibles.cells.map(() => 0);
+  for (const { type, x, y, fields } of maze.entities ?? []) {
+    if (!edible[type]) continue;
+    const [value, points] = edible[type];
+    expect([x % 8, y % 8, fields!.points]).toEqual([4, 4, points]);
+    cells[Math.floor(y / 8) * maze.columns + Math.floor(x / 8)] = collectibles.values[value];
+  }
+  expect(cells).toEqual(collectibles.cells);
   expect(maze.fields).toEqual(exported.fields);
   expect(maze.background).toBe(exported.background);
   // Ids are LDtk's own, and the characters have a layer of their own there.
@@ -34,5 +48,5 @@ it("the Arcade maze as an LDtk project reads as the level this editor exports", 
         ])
       )
       .sort();
-  expect(plain(maze.entities)).toEqual(plain(exported.entities));
+  expect(plain(maze.entities?.filter((e) => !edible[e.type]))).toEqual(plain(exported.entities));
 });

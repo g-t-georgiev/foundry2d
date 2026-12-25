@@ -22,6 +22,16 @@ describe("reading LDtk projects as levels", () => {
     expect(maze.grids.collision.values).toMatchObject({ wall: 1 });
     expect(maze.grids.collision.cells).toHaveLength(28 * 36);
     expect(maze.drawOrder).toEqual(["collision", "collectibles", "entities", "actors", "hud"]);
+    expect(Object.keys(maze.grids)).toEqual(["collision"]);
+    const eaten = (type: string) => maze.entities!.filter((e) => e.type === type);
+    expect([eaten("Dot").length, eaten("Energizer").length]).toEqual([240, 4]);
+    expect(eaten("Dot")[0]).toMatchObject({
+      layer: "collectibles",
+      x: 12, // the middle of its cell
+      y: 36,
+      pivot: { x: 0.5, y: 0.5 },
+      fields: { points: "P10" }, // a name from the project's enum
+    });
     // On the seam between two cells: px is on the layer, moved by half a cell
     expect(maze.entities!.find((e) => e.type === "Player")).toMatchObject({
       layer: "actors",

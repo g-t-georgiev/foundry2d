@@ -3,7 +3,10 @@
  * with the same names, cells, entities, fields and layers:
  * `vpx scripts/preset-to-ldtk.ts <file.ldtk>`. It never overwrites a file.
  *
- * One difference: the characters and the fruit get a layer of their own,
+ * Two differences. What is to eat is entities instead of grid values: Dot
+ * and Energizer, in the middle of their cells, on a layer that keeps the
+ * grid's name, "collectibles", with the points they give from the enum
+ * Points. And the characters and the fruit get a layer of their own,
  * "actors", moved right by half a cell. The arcade stands them on the seam
  * between two cells, and LDtk places a new entity on a cell of its layer,
  * so on this layer its grid lock lands on the seam.
@@ -14,7 +17,7 @@ import process from "node:process";
 import { fileURLToPath } from "node:url";
 import { deserializeProject } from "../apps/levels/src/io/projectFile";
 import { layerIdFor } from "../apps/levels/src/model/LevelProject";
-import type { FieldDef } from "../apps/levels/src/model/types";
+import type { EntityDef, EntityInstance, EnumDef, FieldDef } from "../apps/levels/src/model/types";
 
 const out = process.argv[2];
 if (!out?.endsWith(".ldtk")) {
@@ -27,19 +30,74 @@ const preset = fileURLToPath(
 const project = deserializeProject(JSON.parse(readFileSync(preset, "utf8")));
 const level = project.levels[0];
 const TILE = project.gridSize;
-const { entities, levelFields } = project.defs;
+const { levelFields } = project.defs;
 const ACTORS = new Set(["Player", "Enemy", "Fruit"]);
 const ACTORS_UID = 900;
 const at = project.defs.layers.findIndex((l) => l.identifier === "entities");
 const layers = [
-  ...project.defs.layers.slice(0, at + 1),
+  ...project.defs.layers
+    .slice(0, at + 1)
+    .map((l) => (l.identifier === "collectibles" ? { ...l, type: "Entities" as const } : l)),
   { ...project.defs.layers[at], uid: ACTORS_UID, identifier: "actors" },
   ...project.defs.layers.slice(at + 1),
 ];
+
+/** The points a dot gives, named in the level so another value is one more line in LDtk. */
+const POINTS: EnumDef = {
+  uid: 901,
+  identifier: "Points",
+  values: [
+    { id: "P10", color: "#ffb8ae" },
+    { id: "P50", color: "#ff8a65" },
+  ],
+};
+const edible = (uid: number, identifier: string, size: number, color: string, points: string) => ({
+  uid,
+  identifier,
+  width: size,
+  height: size,
+  pivotX: 0.5,
+  pivotY: 0.5,
+  color,
+  shape: "ellipse" as const,
+  maxPerLevel: 0,
+  fields: [
+    {
+      uid: uid + 1,
+      identifier: "points",
+      type: "Enum" as const,
+      enumUid: POINTS.uid,
+      defaultValue: points,
+    },
+  ],
+});
+/** By the value's name on the preset's grid. */
+const EDIBLE: Record<string, EntityDef> = {
+  dot: edible(910, "Dot", TILE / 2, "#ffb8ae", "P10"),
+  energizer: edible(920, "Energizer", TILE, "#ff8a65", "P50"),
+};
+const entities: EntityDef[] = [...Object.values(EDIBLE), ...project.defs.entities];
+const grid = project.defs.layers.find((l) => l.identifier === "collectibles")!;
+const toEat = Array.from(level.doc.getLayer(layerIdFor(grid.uid))!.data).flatMap(
+  (cell, i): EntityInstance[] => {
+    const value = grid.intGridValues.find((v) => v.value === cell);
+    if (!value) return [];
+    return [
+      {
+        iid: "",
+        defUid: EDIBLE[value.identifier].uid,
+        layerUid: grid.uid,
+        x: ((i % level.width) + 0.5) * TILE,
+        y: (Math.floor(i / level.width) + 0.5) * TILE,
+        fields: {},
+      },
+    ];
+  }
+);
 const offsetOf = (uid: number) => (uid === ACTORS_UID ? TILE / 2 : 0);
 const layerOf = (e: { defUid: number; layerUid: number }) =>
   ACTORS.has(entities.find((d) => d.uid === e.defUid)!.identifier) ? ACTORS_UID : e.layerUid;
-const enums = project.defs.enums;
+const enums = [...project.defs.enums, POINTS];
 
 const colorInt = (hex: string) => Number.parseInt(hex.slice(1), 16);
 const enumOf = (f: FieldDef) => enums.find((e) => e.uid === f.enumUid)!;
@@ -175,7 +233,7 @@ const entityDefs = entities.map((def) => ({
   hollow: false,
   color: def.color.toUpperCase(),
   renderMode: def.shape === "ellipse" ? "Ellipse" : "Rectangle",
-  showName: true,
+  showName: !Object.values(EDIBLE).includes(def), // hundreds of names would cover the maze
   tilesetId: null,
   tileRenderMode: "FitInside",
   tileRect: null,
@@ -213,7 +271,7 @@ const layerInstances = layers.map((def) => ({
   seed: 1,
   overrideTilesetUid: null,
   gridTiles: [],
-  entityInstances: level.entities
+  entityInstances: [...toEat, ...level.entities]
     .filter((e) => layerOf(e) === def.uid)
     .map((e) => {
       const type = entities.find((d) => d.uid === e.defUid)!;

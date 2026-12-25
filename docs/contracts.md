@@ -227,7 +227,7 @@ The pilot (Pac-Man, now titled "Arcade Maze Lab": the player and the enemies) re
 - **Level fields** (optional): `wallColor`, `dotColor`, `gateColor`; `background` is honoured.
 
 - `collision` grid: `wall`, `gate`, `enemy_house`, `tunnel`, `no_up`. Intersections are derived by the game.
-- `collectibles` grid: `dot`, `energizer`.
+- What is to eat (entities since 2026-12-25; the `collectibles` grid, `dot` and `energizer`, of older levels and of Levels' preset is still read): `Dot` and `Energizer`, in the middle of free cells, all on one layer. `points` is a value of the level's enum `Points`, a `P` and the number (`P10`, `P50`); without it the arcade's 10 and 50.
 - Entities: `Player` (1, `dir`), `Enemy` (4, `name` BLINKY, PINKY, INKY or CLYDE, `inHouse`, `dir`), `Fruit` (1), `ScatterTarget` (4, `name` of its enemy, a cell on or outside the maze's edge), and the 14 text and HUD types (at most 1 each, no fields). An entity's `x`, `y` is its pivot, so a spawn between two tiles (the game's `seamPx`) is exact.
 
 **Clips the game requires** (`REQUIRED_CLIPS`, 36: the list for `requires.animation.clips` in its `gs2d.json`), drawn with pivot 0.5, 0.5 unless the sheet says otherwise:
