@@ -1,10 +1,12 @@
 import { validateAnimation, type AnimationAsset } from "./animation";
 import { isRecord } from "./common";
+import { levelsFromLdtk } from "./ldtk";
 import { validateLevel, type LevelAsset } from "./level";
 import {
   assetPlace,
   clipsOfSprites,
   levelProblems,
+  readsLdtk,
   soundProblems,
   validateManifest,
   type GameManifest,
@@ -112,7 +114,21 @@ export function checkGame(files: GameFiles): GameReport {
       report.errors.push(`${path}: no sprite sheet with the id "${String(asset.sheet)}".`);
     }
   }
+  const ldtk = readsLdtk(manifest);
   for (const { path, asset } of assets<LevelAsset>("level")) {
+    if (ldtk) {
+      const { levels, errors, skipped } = levelsFromLdtk(asset);
+      problems(path, errors);
+      for (const level of levels) {
+        problems(
+          path,
+          levelProblems(manifest, level).map((e) => `Level "${level.id}": ${e}`)
+        );
+      }
+      if (skipped.length)
+        report.warnings.push(`${path}: not read by the studio yet: ${skipped.join(", ")}.`);
+      continue;
+    }
     const { errors } = validateLevel(asset);
     problems(path, errors);
     if (!errors.length) problems(path, levelProblems(manifest, asset));

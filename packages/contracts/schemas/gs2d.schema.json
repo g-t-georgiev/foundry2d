@@ -23,7 +23,8 @@
               "$ref": "#/definitions/ContractUse"
             },
             "level": {
-              "$ref": "#/definitions/ContractUse"
+              "$ref": "#/definitions/ContractUse",
+              "description": "1: `.level.json` files (this package's `level` contract); 2: LDtk projects (`.ldtk`)."
             },
             "sound": {
               "$ref": "#/definitions/ContractUse%3CSoundFeature%3E",
@@ -177,7 +178,7 @@
           "items": {
             "$ref": "#/definitions/ToolName"
           },
-          "description": "The tools that may write it. Defaults to every tool that can."
+          "description": "The studio's tools that may write it. Defaults to every tool that can (none for `.ldtk`)."
         }
       },
       "required": [

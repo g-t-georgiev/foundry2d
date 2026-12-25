@@ -2,6 +2,11 @@
  * Writes the Arcade maze preset as an LDtk project (roadmap decision 15),
  * with the same names, cells, entities, fields and layers:
  * `vpx scripts/preset-to-ldtk.ts <file.ldtk>`. It never overwrites a file.
+ *
+ * One difference: the characters and the fruit get a layer of their own,
+ * "actors", moved right by half a cell. The arcade stands them on the seam
+ * between two cells, and LDtk places a new entity on a cell of its layer,
+ * so on this layer its grid lock lands on the seam.
  */
 import { randomUUID } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
@@ -22,7 +27,18 @@ const preset = fileURLToPath(
 const project = deserializeProject(JSON.parse(readFileSync(preset, "utf8")));
 const level = project.levels[0];
 const TILE = project.gridSize;
-const { layers, entities, levelFields } = project.defs;
+const { entities, levelFields } = project.defs;
+const ACTORS = new Set(["Player", "Enemy", "Fruit"]);
+const ACTORS_UID = 900;
+const at = project.defs.layers.findIndex((l) => l.identifier === "entities");
+const layers = [
+  ...project.defs.layers.slice(0, at + 1),
+  { ...project.defs.layers[at], uid: ACTORS_UID, identifier: "actors" },
+  ...project.defs.layers.slice(at + 1),
+];
+const offsetOf = (uid: number) => (uid === ACTORS_UID ? TILE / 2 : 0);
+const layerOf = (e: { defUid: number; layerUid: number }) =>
+  ACTORS.has(entities.find((d) => d.uid === e.defUid)!.identifier) ? ACTORS_UID : e.layerUid;
 const enums = project.defs.enums;
 
 const colorInt = (hex: string) => Number.parseInt(hex.slice(1), 16);
@@ -108,7 +124,7 @@ const layerDefs = layers.map((def) => ({
   hideFieldsWhenInactive: true,
   canSelectWhenInactive: true,
   renderInWorldView: true,
-  pxOffsetX: 0,
+  pxOffsetX: offsetOf(def.uid),
   pxOffsetY: 0,
   parallaxFactorX: 0,
   parallaxFactorY: 0,
@@ -180,7 +196,7 @@ const layerInstances = layers.map((def) => ({
   __cHei: level.height,
   __gridSize: TILE,
   __opacity: 1,
-  __pxTotalOffsetX: 0,
+  __pxTotalOffsetX: offsetOf(def.uid),
   __pxTotalOffsetY: 0,
   __tilesetDefUid: null,
   __tilesetRelPath: null,
@@ -198,12 +214,12 @@ const layerInstances = layers.map((def) => ({
   overrideTilesetUid: null,
   gridTiles: [],
   entityInstances: level.entities
-    .filter((e) => e.layerUid === def.uid)
+    .filter((e) => layerOf(e) === def.uid)
     .map((e) => {
       const type = entities.find((d) => d.uid === e.defUid)!;
       return {
         __identifier: type.identifier,
-        __grid: [Math.floor(e.x / TILE), Math.floor(e.y / TILE)],
+        __grid: [Math.floor((e.x - offsetOf(def.uid)) / TILE), Math.floor(e.y / TILE)],
         __pivot: [type.pivotX, type.pivotY],
         __tags: [],
         __tile: null,
@@ -212,7 +228,7 @@ const layerInstances = layers.map((def) => ({
         width: type.width,
         height: type.height,
         defUid: type.uid,
-        px: [e.x, e.y],
+        px: [e.x - offsetOf(def.uid), e.y],
         fieldInstances: type.fields.map((f) => fieldInstance(f, e.fields[f.uid])),
         __worldX: e.x,
         __worldY: e.y,

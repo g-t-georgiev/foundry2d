@@ -99,12 +99,12 @@ describe("gs2d.json", () => {
     const bad = {
       version: 1,
       game: "",
-      contracts: { level: 2, music: 1, sound: { version: 1, features: ["reverb"] } },
+      contracts: { level: 3, music: 1, sound: { version: 1, features: ["reverb"] } },
       assets: { level: "../outside", sound: "C:/abs", spritesheet: "art/sprites" },
     };
     expect(validateManifest(bad).errors).toEqual([
       "game must be the game's name.",
-      "contracts.level: the studio writes version 1.",
+      "contracts.level: the studio knows version 1 and 2.",
       "contracts.music isn't a kind the studio writes (spritesheet, animation, level, sound).",
       "contracts.sound.features has unknown features: reverb.",
       "assets.level must be a path inside the game's folder.",

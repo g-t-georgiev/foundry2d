@@ -15,7 +15,7 @@ if (!folder) {
   process.exit(2);
 }
 
-/** JSON files and the images next to them, without node_modules and hidden folders. */
+/** JSON files, LDtk projects and the images next to them, without node_modules and hidden folders. */
 const files = new Map<string, string>();
 const walk = (dir: string, depth: number) => {
   for (const name of readdirSync(dir)) {
@@ -26,7 +26,7 @@ const walk = (dir: string, depth: number) => {
       continue;
     }
     const key = relative(folder, path).split("\\").join("/");
-    if (name.endsWith(".json")) files.set(key, readFileSync(path, "utf8"));
+    if (/\.(json|ldtk)$/.test(name)) files.set(key, readFileSync(path, "utf8"));
     else if (/\.(png|webp|jpe?g|gif)$/i.test(name)) files.set(key, "");
   }
 };

@@ -17,6 +17,7 @@ export interface GameManifest {
   contracts: Partial<{
     spritesheet: ContractUse;
     animation: ContractUse;
+    /** 1: `.level.json` files (this package's `level` contract); 2: LDtk projects (`.ldtk`). */
     level: ContractUse;
     /** With the optional features the game's sound engine plays. */
     sound: ContractUse<SoundFeature>;
@@ -51,7 +52,7 @@ export interface AssetPlace {
   dir: string;
   /** The file name, with `{id}` for the asset's id. Defaults to "{id}.sheet.json" and so on. */
   file?: string;
-  /** The tools that may write it. Defaults to every tool that can. */
+  /** The studio's tools that may write it. Defaults to every tool that can (none for `.ldtk`). */
   tools?: ToolName[];
 }
 
@@ -83,6 +84,24 @@ export const DEFAULT_FILES: Record<ManifestKind, string> = {
   sound: "{id}.sound.json",
 };
 
+/** The `level` contract's version for LDtk projects, which LDtk writes and the game reads. */
+export const LDTK_LEVELS = 2;
+const LDTK_FILE = "{id}.ldtk";
+
+/** The versions a game may read, per kind. */
+const VERSIONS: Record<ManifestKind, readonly number[]> = {
+  spritesheet: [1],
+  animation: [1],
+  level: [1, LDTK_LEVELS],
+  sound: [1],
+};
+
+const useVersion = (use: unknown) => (isRecord(use) ? use.version : use);
+
+/** Whether the game reads its levels from LDtk projects. */
+export const readsLdtk = (manifest: GameManifest): boolean =>
+  useVersion(manifest.contracts.level) === LDTK_LEVELS;
+
 /** The tools that can write each kind (Levels writes its tilesets as sheets). */
 export const WRITERS: Record<ManifestKind, readonly ToolName[]> = {
   spritesheet: ["pixel", "packer", "levels"],
@@ -109,9 +128,9 @@ const KIND_LABELS: Record<ManifestKind, string> = {
 const isInsidePath = (v: unknown): v is string =>
   isText(v) && !/^([a-z]:|[\\/])/i.test(v) && !v.split(/[\\/]/).includes("..");
 
-/** A file name with `{id}` in it, ending in .json, without folders. */
-const isFilePattern = (v: unknown): v is string =>
-  isText(v) && v.includes("{id}") && v.endsWith(".json") && !/[\\/]/.test(v);
+/** A file name with `{id}` in it and the given ending, without folders. */
+const isFilePattern = (v: unknown, ending: string): v is string =>
+  isText(v) && v.includes("{id}") && v.endsWith(ending) && !/[\\/]/.test(v);
 
 /** An address of this computer, without a path. */
 function isLocalServer(v: unknown): v is string {
@@ -131,7 +150,7 @@ function isLocalServer(v: unknown): v is string {
 const isNameList = (v: unknown): v is string[] =>
   Array.isArray(v) && v.every(isText) && new Set(v).size === v.length;
 
-function checkPlace(kind: ManifestKind, place: unknown, errors: string[]): void {
+function checkPlace(kind: ManifestKind, place: unknown, ldtk: boolean, errors: string[]): void {
   const where = `assets.${kind}`;
   if (typeof place === "string") {
     if (!isInsidePath(place)) errors.push(`${where} must be a path inside the game's folder.`);
@@ -143,17 +162,20 @@ function checkPlace(kind: ManifestKind, place: unknown, errors: string[]): void 
   }
   if (!isInsidePath(place.dir))
     errors.push(`${where}.dir must be a path inside the game's folder.`);
-  if (place.file !== undefined && !isFilePattern(place.file)) {
-    errors.push(`${where}.file must be a file name with {id} in it, ending in .json.`);
+  const ending = ldtk ? ".ldtk" : ".json";
+  if (place.file !== undefined && !isFilePattern(place.file, ending)) {
+    errors.push(`${where}.file must be a file name with {id} in it, ending in ${ending}.`);
   }
   if (place.tools !== undefined) {
-    const allowed = WRITERS[kind];
+    const allowed = ldtk ? [] : WRITERS[kind];
     const bad = Array.isArray(place.tools)
       ? place.tools.filter((t) => !allowed.includes(t as ToolName))
       : ["(not a list)"];
     if (bad.length) {
       errors.push(
-        `${where}.tools: ${bad.join(", ")} can't write ${KIND_LABELS[kind]} (${allowed.join(", ")} can).`
+        ldtk
+          ? `${where}.tools: LDtk writes the .ldtk files, not the studio's tools (${bad.join(", ")}).`
+          : `${where}.tools: ${bad.join(", ")} can't write ${KIND_LABELS[kind]} (${allowed.join(", ")} can).`
       );
     }
   }
@@ -200,10 +222,12 @@ export function validateManifest(raw: unknown): ValidationResult {
         errors.push(`contracts.${kind} isn't a kind the studio writes (${KINDS.join(", ")}).`);
         continue;
       }
-      const version = isRecord(use) ? use.version : use;
+      const version = useVersion(use);
+      const versions = VERSIONS[kind as ManifestKind];
       if (!isInt(version, 1))
         errors.push(`contracts.${kind} must be a version, or { version, features }.`);
-      else if (version !== 1) errors.push(`contracts.${kind}: the studio writes version 1.`);
+      else if (!versions.includes(version))
+        errors.push(`contracts.${kind}: the studio knows version ${versions.join(" and ")}.`);
       if (isRecord(use) && use.features !== undefined) {
         const allowed: readonly string[] = kind === "sound" ? SOUND_FEATURES : [];
         const bad = Array.isArray(use.features)
@@ -221,7 +245,11 @@ export function validateManifest(raw: unknown): ValidationResult {
         errors.push(`assets.${kind} isn't a kind.`);
         continue;
       }
-      checkPlace(kind as ManifestKind, place, errors);
+      const ldtk =
+        kind === "level" &&
+        isRecord(raw.contracts) &&
+        useVersion(raw.contracts.level) === LDTK_LEVELS;
+      checkPlace(kind as ManifestKind, place, ldtk, errors);
       if (isRecord(raw.contracts) && !(kind in raw.contracts)) {
         errors.push(`assets.${kind} has no matching contracts.${kind}.`);
       }
@@ -242,10 +270,11 @@ export function assetPlace(manifest: GameManifest, kind: ManifestKind): Resolved
   const place = manifest.assets[kind];
   if (place === undefined || manifest.contracts[kind] === undefined) return null;
   const given = typeof place === "string" ? { dir: place } : place;
+  const ldtk = kind === "level" && readsLdtk(manifest);
   return {
     dir: given.dir.replace(/[\\/]+$/, ""),
-    file: given.file ?? DEFAULT_FILES[kind],
-    tools: given.tools ?? [...WRITERS[kind]],
+    file: given.file ?? (ldtk ? LDTK_FILE : DEFAULT_FILES[kind]),
+    tools: ldtk ? [] : (given.tools ?? [...WRITERS[kind]]),
   };
 }
 
@@ -272,6 +301,9 @@ export function assetProblems(manifest: GameManifest, asset: AnyAsset, tool?: To
   const kind = assetKind(asset);
   const place = assetPlace(manifest, kind);
   if (!place) return [`${manifest.game} doesn't read ${KIND_LABELS[kind]}.`];
+  if (kind === "level" && readsLdtk(manifest)) {
+    return [`${manifest.game} reads its levels from LDtk files (.ldtk); edit them in LDtk.`];
+  }
   const problems: string[] = [];
   if (tool && !place.tools.includes(tool)) {
     const who = place.tools.map((t) => TOOL_LABELS[t]).join(", ") || "no tool";

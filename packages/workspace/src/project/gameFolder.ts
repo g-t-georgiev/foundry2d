@@ -1,4 +1,10 @@
-import { assetPlace, type GameManifest, type ManifestKind, type ToolName } from "@gs2d/contracts";
+import {
+  assetPlace,
+  readsLdtk,
+  type GameManifest,
+  type ManifestKind,
+  type ToolName,
+} from "@gs2d/contracts";
 import type { Storage } from "@gs2d/core";
 import type { FileHandleLike } from "./files";
 import { currentGame, linkedGame, readManifest, rememberGame, type GameInfo } from "./games";
@@ -152,32 +158,37 @@ export interface WorkFile {
 
 /**
  * The work files under the game's `workFiles` folder (the whole game when
- * it names none), a few folders deep, in path order.
+ * it names none), a few folders deep, in path order. LDtk projects a game
+ * reads directly are work files too, in its levels folder.
  */
 export async function listWorkFiles(
   game: GameFolder,
   isWorkFile: (name: string) => boolean,
   depth = 3
 ): Promise<WorkFile[]> {
-  const found: WorkFile[] = [];
+  const found = new Map<string, WorkFile>();
   const walk = async (folder: DirectoryHandleLike, prefix: string, level: number) => {
     for await (const entry of folder.values()) {
       const path = prefix ? `${prefix}/${entry.name}` : entry.name;
-      if (entry.kind === "file" && isWorkFile(entry.name)) found.push({ path, handle: entry });
+      if (entry.kind === "file" && isWorkFile(entry.name)) found.set(path, { path, handle: entry });
       else if (entry.kind === "directory" && level < depth && !entry.name.startsWith(".")) {
         if (entry.name !== "node_modules") await walk(entry, path, level + 1);
       }
     }
   };
-  const base = game.manifest?.workFiles ?? "";
-  let start: DirectoryHandleLike;
-  try {
-    start = await folderAt(game.dir, base, false);
-  } catch {
-    return [];
+  const { manifest } = game;
+  const bases = [manifest?.workFiles ?? ""];
+  if (manifest && readsLdtk(manifest)) bases.push(assetPlace(manifest, "level")?.dir ?? "");
+  for (const base of bases) {
+    let start: DirectoryHandleLike;
+    try {
+      start = await folderAt(game.dir, base, false);
+    } catch {
+      continue; // not made yet
+    }
+    await walk(start, base.replace(/[\\/]+$/, ""), 0);
   }
-  await walk(start, base.replace(/[\\/]+$/, ""), 0);
-  return found.sort((a, b) => a.path.localeCompare(b.path));
+  return [...found.values()].sort((a, b) => a.path.localeCompare(b.path));
 }
 
 /** A path for a kind's asset, joined from its place in the manifest. */

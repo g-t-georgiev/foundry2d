@@ -410,7 +410,7 @@ test("the hub opens LDtk and Aseprite files through the game's dev server", asyn
     if (!running) return route.abort();
     asked = route.request().postDataJSON();
     await route.fulfill({
-      json: { opened: "art/maze.ldtk" },
+      json: { opened: "levels/maze.ldtk" },
       headers: { "Access-Control-Allow-Origin": "*" },
     });
   });
@@ -424,25 +424,33 @@ test("the hub opens LDtk and Aseprite files through the game's dev server", asyn
       await file.write(text);
       await file.close();
     };
-    const manifest = { version: 1, game: "Maze", contracts: {}, assets: {} };
+    const manifest = {
+      version: 1,
+      game: "Maze",
+      contracts: { level: 2 },
+      assets: { level: "levels" },
+    };
     await put(game, "gs2d.json", JSON.stringify({ ...manifest, workFiles: "art", devServer }));
     const art = await game.getDirectoryHandle("art", { create: true });
-    await put(art, "maze.ldtk", "{}");
     await put(art, "hero.aseprite", "");
+    // Read by the game directly, from its levels folder
+    const levels = await game.getDirectoryHandle("levels", { create: true });
+    await put(levels, "maze.ldtk", "{}");
   }, devServer);
 
   const section = page.locator("#gameSection");
   await section.getByRole("button", { name: "Open game folder…" }).click();
+  await expect(section.locator(".game-places")).toContainText("LDtk projects");
   const files = section.locator(".game-files li");
-  await expect(files).toHaveText([/Aseprite\s*art\/hero\.aseprite/, /LDtk\s*art\/maze\.ldtk/]);
+  await expect(files).toHaveText([/Aseprite\s*art\/hero\.aseprite/, /LDtk\s*levels\/maze\.ldtk/]);
 
   const maze = files.filter({ hasText: "maze.ldtk" }).getByRole("button");
   await maze.click();
   await expect(section.getByRole("status")).toContainText("dev server doesn't answer");
   running = true;
   await maze.click();
-  await expect(section.getByRole("status")).toHaveText("Opening art/maze.ldtk in LDtk.");
-  expect(asked).toEqual({ path: "art/maze.ldtk" });
+  await expect(section.getByRole("status")).toHaveText("Opening levels/maze.ldtk in LDtk.");
+  expect(asked).toEqual({ path: "levels/maze.ldtk" });
 });
 
 /** Runs one option of a tool's split button, as picking it from its menu does. */

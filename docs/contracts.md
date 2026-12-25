@@ -110,6 +110,17 @@ Status: **version 1**, written by the tools and read by the pilot game since Pha
 - Tile layers name their sprite sheet and its tile sprites (`tiles`), cells hold tile id + 1 with flip flags (bits 29 and 30), as now.
 - `drawOrder` (optional, added 2026-11-29): every grid, tile layer and entity layer by name, back to front: the first is drawn first, under the others (LDtk lists its layers the other way, top first). Entities take their layer's place; their order within a layer means nothing, as in LDtk and the engines its importers target (draw order comes from layers). Without it the order is the game's. Not called `layers`, which Levels' own JSON export uses for the cells by layer.
 
+## Levels from LDtk (version 2, 2026-12-25)
+
+A game whose `gs2d.json` says `"level": 2` reads **LDtk projects** (`.ldtk`) directly, instead of `.level.json` files: the project is work file and asset in one, and no studio tool writes it (roadmap decision 15, Phase 12b). `levelsFromLdtk(json)` in `@gs2d/contracts` turns each LDtk level into the level shape above, so a game's level code is the same for both; it returns `{ levels, errors, skipped }`.
+
+- IntGrid layers are the `grids`, by layer and value names (a value without a name goes by its number); the smallest value grid is the level's cell size.
+- Entity layers are the `entities`: the type is LDtk's identifier, the id its `iid`, `x`, `y` the pivot **with the layer's offset added**. Points become pixels (their cell's centre), references `{ entity, level }`, tile fields `null`.
+- Level fields are `fields`, the background colour `background`, and the layers bottom to top `drawOrder`. `id` and `name` are both the level's identifier.
+- Refused with a reason: files saved by LDtk before 1.5 (or by 2.x), levels saved separately (`.ldtkl`), two levels of one name, a value layer with an offset. Tiles aren't read yet; `skipped` names their layers.
+
+**Entities between cells.** The pilot stands its characters on the seam between two cells. Put such entities on a layer of their own with an offset of half a cell (**Offset** 4 px for 8 px cells): with LDtk's grid lock on, a new one lands on the seam, and dragging moves it by whole cells, so it stays there (tried in LDtk 1.5.3). LDtk's entity panel shows positions without the offset.
+
 ## Clips from frame names (decided 2026-11-28)
 
 As in the engines (PixiJS's `animations`, Phaser's `generateFrameNames` with `frameRate` and `repeat`, Godot's SpriteFrames, Unity's and Unreal's clips made from sliced sprites), **the art tools deliver frames with consistent names, and the game defines its clips**: their timing, looping and what drives them. Packer stays a generic TexturePacker-style packer and Pixel exports numbered frames, like Piskel.
@@ -179,7 +190,7 @@ As in the engines (PixiJS's `animations`, Phaser's `generateFrameNames` with `fr
 ```
 
 - `contracts`: the kinds and versions the game reads; the studio writes nothing else.
-- `assets`: per kind, a folder relative to the game's, or `{ dir, file, tools }`: `file` is the name with `{id}` (defaults `{id}.sheet.json`, `{id}.animation.json`, `{id}.level.json`, `{id}.sound.json`) and `tools` the tools that may write it (`pixel`, `packer`, `levels`, `sound`; by default every tool that can: Levels writes its tilesets as sheets).
+- `assets`: per kind, a folder relative to the game's, or `{ dir, file, tools }`: `file` is the name with `{id}` (defaults `{id}.sheet.json`, `{id}.animation.json`, `{id}.level.json` (`{id}.ldtk` for level version 2), `{id}.sound.json`) and `tools` the tools that may write it (`pixel`, `packer`, `levels`, `sound`; by default every tool that can: Levels writes its tilesets as sheets).
 - `workFiles`: where the tools keep their work files (`.gs2dsprite`…) in the game's repository.
 - `requires`: the animation clips the game asks for (from the sheets' frame names and any animation files, see [Clips from frame names](#clips-from-frame-names-decided-2026-11-28); the game may draw the rest itself), and for levels the grids with their value names and the entity types a level may hold.
 - In `@gs2d/contracts`: `validateManifest` lists every problem; `assetPlace` and `assetPath` give where an asset goes; `assetProblems(manifest, asset, tool)` says why a tool shouldn't write it (kind not read, another tool's job, sound features, a level's missing grids, values or unknown entity types); `missingClips` lists the clips no animation gives yet.
@@ -203,7 +214,7 @@ The pilot (Pac-Man, now titled "Arcade Maze Lab": the player and the enemies) re
 **Where the game reads** (no `public/`: a Vite game can't list it; root folders are bundled with `import.meta.glob` and hot-reloaded in dev, so **Send to game** shows up in a running dev build):
 
 - `assets/sprites/`: every `*.sheet.json`, every other `*.json` that is TexturePacker JSON (matched by its `meta.image`), every `*.animation.json` as overrides, and each sheet's image beside it. No fixed list; sheets go on top of the default skin.
-- `assets/levels/*.level.json`, any id (its level loader, `src/game/levels.ts`). A level with the id `classic` is shown as an edited copy of the built-in maze, which the golden replays keep; Levels' **Arcade maze** names its level `classic` for this.
+- `assets/levels/*.ldtk` (since 2026-12-25, level version 2: `maze.ldtk`, every LDtk level a maze to choose), and still `assets/levels/*.level.json`, any id (its level loader, `src/game/levels.ts`). A level with the id `classic` is shown as an edited copy of the built-in maze, which the golden replays keep; Levels' **Arcade maze** names its level `classic` for this.
 - `src/audio/sounds/*.sound.json`, bundled at build time.
 - The game's `gs2d.json` places sprites and animations in `assets/sprites`, levels in `assets/levels`, sounds in `src/audio/sounds`, work files in `art`.
 

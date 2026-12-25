@@ -1,5 +1,6 @@
 import {
   assetPlace,
+  readsLdtk,
   type GameManifest,
   type ManifestKind,
   type Requirements,
@@ -49,6 +50,7 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 function contractText(manifest: GameManifest, kind: ManifestKind): string {
   const use = manifest.contracts[kind];
+  if (kind === "level" && readsLdtk(manifest)) return "LDtk projects";
   if (typeof use !== "object") return `version ${use}`;
   const features = use.features?.length ? ` with ${use.features.join(", ")}` : "";
   return `version ${use.version}${features}`;
@@ -81,7 +83,12 @@ function placesTable(manifest: GameManifest): HTMLElement {
         el("th", { scope: "row", textContent: label }),
         el("td", { textContent: contractText(manifest, kind) }),
         el("td", {}, el("code", { textContent: path })),
-        el("td", { textContent: place.tools.map((t) => TOOL_NAMES[t]).join(", ") })
+        el("td", {
+          textContent:
+            kind === "level" && readsLdtk(manifest)
+              ? "LDtk"
+              : place.tools.map((t) => TOOL_NAMES[t]).join(", "),
+        })
       ),
     ];
   });

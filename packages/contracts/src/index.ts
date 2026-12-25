@@ -14,6 +14,7 @@ export * from "./common";
 export * from "./spritesheet";
 export * from "./animation";
 export * from "./level";
+export * from "./ldtk";
 export * from "./sound";
 export * from "./manifest";
 
