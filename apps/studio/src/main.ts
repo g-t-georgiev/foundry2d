@@ -114,8 +114,20 @@ function renderContinue(items: readonly Unsaved[]): void {
   );
 }
 
-/** New levels of a game that reads LDtk projects (roadmap 12b.6). */
-function ldtkColumn(section: GameSection): HTMLElement {
+/** New levels: LDtk projects of the open game (roadmap 12b.6), when it reads them. */
+function ldtkColumn(section: GameSection | null): HTMLElement {
+  if (!section?.readsLdtk) {
+    return el(
+      "div",
+      { className: "tool-column" },
+      el("h3", { textContent: "LDtk" }),
+      el("p", {
+        className: "hint",
+        textContent:
+          "Levels are made in LDtk. Open a game that reads them, and a level file with its layers and entities starts here.",
+      })
+    );
+  }
   const status = el("p", { className: "hint" });
   status.setAttribute("role", "status");
   const create = el(
@@ -146,8 +158,8 @@ function ldtkColumn(section: GameSection): HTMLElement {
 
 function renderNew(): void {
   $("#newList").replaceChildren(
-    ...(game?.readsLdtk ? [ldtkColumn(game)] : []),
-    ...TOOLS.map((tool) =>
+    ldtkColumn(game),
+    ...TOOLS.filter((tool) => !tool.frozen).map((tool) =>
       el(
         "div",
         { className: "tool-column" },

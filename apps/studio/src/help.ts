@@ -10,7 +10,7 @@ export const TOURS: Tour[] = [
     steps: [
       {
         title: "Welcome to Game Studio 2D",
-        text: "Tools for 2D games: Pixel for sprites, Levels for maps, Packer for spritesheets. This page is where you start and come back to.",
+        text: "Tools for 2D games: Pixel for sprites, Packer for spritesheets, and LDtk and Aseprite files opened from here. This page is where you start and come back to.",
       },
       {
         target: "#gameSection",
@@ -21,7 +21,7 @@ export const TOURS: Tour[] = [
       {
         target: "#newSection",
         title: "Start something new",
-        text: "Each tool's templates: sprite sizes, level presets like an arcade maze, packs set up for an engine. A click opens the tool with it.",
+        text: "Sprite sizes, packs set up for an engine, and for a game that reads LDtk a level file with its layers. A click opens it.",
       },
       {
         target: "#librarySection",

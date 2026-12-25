@@ -31,6 +31,7 @@ import {
   type DirectoryHandleLike,
   type FileHandleLike,
   type GameInfo,
+  type ToolId,
   activateGame,
   closeGame,
 } from "@gs2d/workspace";
@@ -430,8 +431,19 @@ export class GameSection {
         "ul",
         { className: "recent game-files" },
         ...files.map(({ path, handle }) => {
-          const tool = toolForFile(handle.name);
-          const desktop = tool ? null : desktopToolFor(handle.name);
+          const own = toolForFile(handle.name);
+          const program = desktopToolFor(handle.name);
+          // A drawing opens in Aseprite where the game's dev server can start it, else in Pixel.
+          const desktop = own && !game.manifest?.devServer ? null : program;
+          const tool = desktop ? null : own;
+          const openIn = (id: ToolId) =>
+            void sendFileToTool(
+              this.storage,
+              handle,
+              id,
+              new URL("./", location.href),
+              game.record.id
+            ).then((url) => location.assign(url));
           const open = el(
             "button",
             { className: "recent-open" },
@@ -449,15 +461,12 @@ export class GameSection {
               );
               return;
             }
-            void sendFileToTool(
-              this.storage,
-              handle,
-              tool,
-              new URL("./", location.href),
-              game.record.id
-            ).then((url) => location.assign(url));
+            openIn(tool);
           });
-          return el("li", {}, open);
+          if (!desktop || !own) return el("li", {}, open);
+          const other = this.button(`Open in ${TOOL_NAMES[own]}`, () => openIn(own));
+          other.setAttribute("aria-label", `Open ${path} in ${TOOL_NAMES[own]}`);
+          return el("li", {}, open, other);
         })
       )
     );

@@ -280,6 +280,7 @@ button.template {
 .recent li {
   display: flex;
   gap: 6px;
+  align-items: center;
 }
 
 .recent-open {

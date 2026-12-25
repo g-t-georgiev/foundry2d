@@ -30,6 +30,7 @@ export default defineConfig(({ command }) => ({
         "application/vnd.gs2d.sprite+json": [".gs2dsprite"],
         "application/vnd.gs2d.level+json": [".gs2dlevel"],
         "application/vnd.gs2d.pack+json": [".gs2dpack"],
+        "image/x-aseprite": [".aseprite", ".ase"],
         "application/vnd.foundry2d.sprite+json": [".f2dsprite"],
         "application/vnd.foundry2d.level+json": [".f2dlevel"],
         "application/vnd.foundry2d.pack+json": [".f2dpack"],

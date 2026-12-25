@@ -57,10 +57,15 @@ test("new work starts from the hub, and saved work comes back to it", async ({ p
   await page.goto("./");
   await hubReady(page);
   await expect(page.locator("#libraryEmpty")).toContainText("Nothing saved");
-  await page
-    .locator("#newList")
-    .getByRole("link", { name: /Arcade maze/ })
-    .click();
+  // Levels are made in LDtk now: its templates left New, and its own Open keeps them.
+  const news = page.locator("#newList");
+  await expect(news.locator("h3")).toHaveText(["LDtk", "Pixel", "Packer"]);
+  await news.getByRole("link", { name: /32 × 32/ }).click();
+  await toolReady(page);
+  await expect(page).toHaveURL(/\/pixel\/$/);
+  await expect(page.locator("#documentSizeSelect")).toHaveValue("32x32");
+
+  await page.goto("./levels/?new=pacman");
   await toolReady(page);
   // The tool opened the template, without its start panel, and the address is clean again.
   await expect(page.locator("#projectName")).toHaveValue("pacman");
@@ -390,13 +395,14 @@ test("a game's folder: its gs2d.json, its work files, and export on save", async
   await page.goto("./");
   await hubReady(page);
   const files = section.locator(".game-files li");
-  await expect(files).toHaveText([/art\/pacman\.gs2dlevel/, /art\/untitled\.gs2dsprite/]);
+  await expect(files).toHaveText([/art\/pacman\.gs2dlevel/, /art\/untitled\.aseprite/]);
   await files.filter({ hasText: "gs2dlevel" }).getByRole("button").click();
   await toolReady(page);
   await expect(page.locator("#projectName")).toHaveValue("pacman");
 });
 
 test("the hub opens LDtk and Aseprite files through the game's dev server", async ({ page }) => {
+  const plain = await readFile("packages/formats/tests/fixtures/aseprite/plain.aseprite");
   await page.addInitScript(() => {
     Object.assign(window, {
       showDirectoryPicker: async () =>
@@ -417,27 +423,34 @@ test("the hub opens LDtk and Aseprite files through the game's dev server", asyn
   });
   await page.goto("./");
   await hubReady(page);
-  await page.evaluate(async (devServer) => {
-    const root = await navigator.storage.getDirectory();
-    const game = await root.getDirectoryHandle("ldtk-game", { create: true });
-    const put = async (dir: FileSystemDirectoryHandle, name: string, text: string) => {
-      const file = await (await dir.getFileHandle(name, { create: true })).createWritable();
-      await file.write(text);
-      await file.close();
-    };
-    const manifest = {
-      version: 1,
-      game: "Maze",
-      contracts: { level: 2 },
-      assets: { level: "levels" },
-    };
-    await put(game, "gs2d.json", JSON.stringify({ ...manifest, workFiles: "art", devServer }));
-    const art = await game.getDirectoryHandle("art", { create: true });
-    await put(art, "hero.aseprite", "");
-    // Read by the game directly, from its levels folder
-    const levels = await game.getDirectoryHandle("levels", { create: true });
-    await put(levels, "maze.ldtk", "{}");
-  }, devServer);
+  await page.evaluate(
+    async ({ devServer, bytes }) => {
+      const root = await navigator.storage.getDirectory();
+      const game = await root.getDirectoryHandle("ldtk-game", { create: true });
+      const put = async (dir: FileSystemDirectoryHandle, name: string, text: string) => {
+        const file = await (await dir.getFileHandle(name, { create: true })).createWritable();
+        await file.write(text);
+        await file.close();
+      };
+      const manifest = {
+        version: 1,
+        game: "Maze",
+        contracts: { level: 2 },
+        assets: { level: "levels" },
+      };
+      await put(game, "gs2d.json", JSON.stringify({ ...manifest, workFiles: "art", devServer }));
+      const art = await game.getDirectoryHandle("art", { create: true });
+      const drawing = await (
+        await art.getFileHandle("hero.aseprite", { create: true })
+      ).createWritable();
+      await drawing.write(new Uint8Array(bytes));
+      await drawing.close();
+      // Read by the game directly, from its levels folder
+      const levels = await game.getDirectoryHandle("levels", { create: true });
+      await put(levels, "maze.ldtk", "{}");
+    },
+    { devServer, bytes: [...plain] }
+  );
 
   const section = page.locator("#gameSection");
   await section.getByRole("button", { name: "Open game folder…" }).click();
@@ -452,6 +465,12 @@ test("the hub opens LDtk and Aseprite files through the game's dev server", asyn
   await maze.click();
   await expect(section.getByRole("status")).toHaveText("Opening levels/maze.ldtk in LDtk.");
   expect(asked).toEqual({ path: "levels/maze.ldtk" });
+
+  // Without Aseprite, Pixel opens the drawing.
+  await files.getByRole("button", { name: "Open art/hero.aseprite in Pixel" }).click();
+  await toolReady(page);
+  await expect(page.locator("#spriteName")).toHaveValue("hero");
+  await expect(page.locator("#fileDisplay")).toHaveText("hero.aseprite");
 });
 
 test("the hub checks a game and starts LDtk levels for it", async ({ page }) => {

@@ -11,6 +11,8 @@ export interface Tool {
   /** What it is for, in a line. */
   blurb: string;
   templates: readonly ToolTemplate[];
+  /** Its work still opens, but nothing new is started in it from the hub (roadmap 12b.7). */
+  frozen?: boolean;
 }
 
 export const TOOLS: readonly Tool[] = [
@@ -25,6 +27,7 @@ export const TOOLS: readonly Tool[] = [
     name: "Levels",
     blurb: "Levels from values, tiles and entities.",
     templates: LEVELS_TEMPLATES,
+    frozen: true,
   },
   {
     id: "packer",
