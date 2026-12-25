@@ -16,7 +16,14 @@ export interface PackFile {
   name: string;
   settings: PackSettings;
   /** Each image is the original file as a data URL. */
-  sprites: { name: string; width: number; height: number; image: string; pivot?: Pivot }[];
+  sprites: {
+    name: string;
+    width: number;
+    height: number;
+    image: string;
+    pivot?: Pivot;
+    drawing?: true;
+  }[];
 }
 
 export function toPackFile(project: PackProject): PackFile {
@@ -25,12 +32,13 @@ export function toPackFile(project: PackProject): PackFile {
     version: PACK_VERSION,
     name: project.name,
     settings: { ...project.settings },
-    sprites: project.sprites.map(({ name, width, height, dataUrl, pivot }) => ({
+    sprites: project.sprites.map(({ name, width, height, dataUrl, pivot, drawing }) => ({
       name,
       width,
       height,
       image: dataUrl,
       ...(pivot ? { pivot } : {}),
+      ...(drawing ? { drawing } : {}),
     })),
   };
 }
@@ -72,6 +80,7 @@ export function fromPackFile(json: unknown): {
       width,
       height,
       ...(valid ? { pivot: { x: Number(pivot.x), y: Number(pivot.y) } } : {}),
+      ...(raw.drawing === true ? { drawing: true as const } : {}),
     };
   });
   return {

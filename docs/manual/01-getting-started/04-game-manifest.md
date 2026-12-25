@@ -46,6 +46,10 @@ To open LDtk and Aseprite files with a click, the studio asks your game's dev se
 
 Without this, open the files from the game's folder yourself. Keep **Save levels to separate files** off in LDtk's project settings. For entities that stand between two cells, use a layer of their own with an offset of half a cell, so LDtk's grid lock lands between the cells.
 
+## Drawings in Aseprite
+
+Keep `.aseprite` files in the game's `workFiles` folder and name each tag after the clip the game asks for. A pack saved beside them packs them into the game's sheets whenever you save, without Packer open: see [Packing without Packer open](../04-packer/05-exporting.md#packing-without-packer-open).
+
 ## Checks on export
 
 When you export in the **Game Studio 2D** format (Pixel, Packer) or with **Export (Game Studio 2D)** (Levels) from a tab that works for a game, the status bar adds what the game makes of it: a kind it doesn't read, a tool it doesn't let write that kind, a level grid or value it needs that's missing, entity types it doesn't know, or how many of the animation clips it asks for the export gives (from the sprites' frame names and any animation file, see [Animations from frame names](../05-file-formats/03-spritesheet-data.md#animations-from-frame-names)). The export is still written. Levels also names its files as the game's `gs2d.json` says.

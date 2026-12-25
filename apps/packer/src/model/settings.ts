@@ -33,6 +33,11 @@ export interface PackSettings {
   animations: boolean;
   /** Frames per second of the animations. */
   fps: number;
+  /**
+   * The game's dev server and `vp run game:pack` pack the Aseprite drawings
+   * beside the work file (and in folders below it) whenever they change.
+   */
+  drawings: boolean;
 }
 
 export const DEFAULT_SETTINGS: Readonly<PackSettings> = {
@@ -55,6 +60,7 @@ export const DEFAULT_SETTINGS: Readonly<PackSettings> = {
   scales: [1],
   animations: true,
   fps: 10,
+  drawings: false,
 };
 
 export const ALGORITHMS: readonly PackAlgorithm[] = [
@@ -93,7 +99,15 @@ export function parseSettings(
 ): PackSettings {
   const r = isRecord(raw) ? raw : {};
   const bool = (
-    key: "allowRotation" | "trim" | "alias" | "powerOfTwo" | "square" | "premultiply" | "animations"
+    key:
+      | "allowRotation"
+      | "trim"
+      | "alias"
+      | "powerOfTwo"
+      | "square"
+      | "premultiply"
+      | "animations"
+      | "drawings"
   ) => (typeof r[key] === "boolean" ? r[key] : base[key]);
   const scales = Array.isArray(r.scales)
     ? SCALES.filter((s) => (r.scales as unknown[]).includes(s))
@@ -130,6 +144,7 @@ export function parseSettings(
     scales: scales.length ? scales : base.scales,
     animations: bool("animations"),
     fps: int("fps"),
+    drawings: bool("drawings"),
   };
 }
 

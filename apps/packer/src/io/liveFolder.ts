@@ -1,3 +1,4 @@
+import { isDrawingPath } from "./drawings";
 import { isImagePath, isSpritePath, type ImportFile } from "./images";
 
 /** The parts of `FileSystemDirectoryHandle` used (not all of it is in lib.dom yet). */
@@ -61,6 +62,11 @@ export class LiveFolder {
     return this.handle.name;
   }
 
+  /** Reports a file as changed again at the next scan. */
+  forget(path: string): void {
+    this.stamps.delete(path);
+  }
+
   async scan(): Promise<FolderChanges> {
     const stamps = new Map<string, string>();
     const changed: ImportFile[] = [];
@@ -73,7 +79,7 @@ export class LiveFolder {
           } catch (error) {
             if (!isGone(error)) throw error; // a subfolder deleted while looking
           }
-        } else if (isImagePath(path) || isSpritePath(path)) {
+        } else if (isImagePath(path) || isSpritePath(path) || isDrawingPath(path)) {
           const file = await getFile(entry);
           if (file === "busy") {
             // Being written: as before for now, looked at again next time.

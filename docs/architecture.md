@@ -113,6 +113,8 @@ A game connects to the studio through **asset contracts** (`@gs2d/contracts`; se
 
 Packing runs in a module worker (`apps/packer/src/pack/`): the page sends each decoded image once, the worker trims, stores identical sprites once, packs, extrudes and draws the sheets, and hands them back without copying. Export (scaling, premultiplying, PNG and WebP encoding, ZIP) runs there too. Where a worker can't start, the same code runs on the page.
 
+**Without a window** (`src/headless.ts`): the same packing without DOM, for the command line (`vp run game:pack`) and a game's dev server (`node/plugin.ts`, written into the game as one file by `vp run game:plugin`). `node/packGame.ts` reads and writes the files. It reads Aseprite drawings with `readAseprite` (`@gs2d/formats`), as Packer does, and PNG images with its own decoder (`@gs2d/atlas`), since Node has none.
+
 ## One site
 
 The apps are served as one site (`packages/workspace/vite/site.ts`): the studio at `/`, the tools at `/pixel/`, `/levels/` and `/packer/`, the manual at `/docs/`. Being on one origin is what lets them share browser storage, so the studio can list every tool's work. In development the studio's server forwards each path to the app's own Vite server (hot reload included); a build (`vp run build:site`) puts every app in its folder with relative URLs, so the site works from any address. Links between the apps and to the manual are relative for the same reason.

@@ -8,6 +8,8 @@ export interface SpriteImage {
   dataUrl: string;
   width: number;
   height: number;
+  /** Set when it came from an Aseprite drawing, which packing without a window reads again. */
+  drawing?: true;
 }
 
 /** A point inside the untrimmed sprite, as fractions from the top-left (may lie outside). */
@@ -45,7 +47,7 @@ export function cleanName(name: string): string {
 
 /** Order people expect: walk_2 before walk_10. */
 const collator = new Intl.Collator("en", { numeric: true, sensitivity: "base" });
-const sorted = (sprites: PackSprite[]) =>
+export const sortSprites = <T extends { name: string }>(sprites: T[]): T[] =>
   sprites.sort((a, b) => collator.compare(a.name, b.name) || (a.name < b.name ? -1 : 1));
 
 /**
@@ -111,7 +113,7 @@ export class PackProject {
     for (const name of removed) if (byKey.delete(cleanName(name))) gone++;
     if (added || updated || gone) {
       this.commit(gone ? "Update sprites" : "Add sprites", {
-        sprites: sorted([...byKey.values()]),
+        sprites: sortSprites([...byKey.values()]),
       });
     }
     return { added, updated, removed: gone };
@@ -132,7 +134,7 @@ export class PackProject {
     if (!sprite || next === sprite.name) return true;
     if (this.state.sprites.some((s) => s.name === next)) return false;
     this.commit("Rename sprite", {
-      sprites: sorted(this.state.sprites.map((s) => (s.id === id ? { ...s, name: next } : s))),
+      sprites: sortSprites(this.state.sprites.map((s) => (s.id === id ? { ...s, name: next } : s))),
     });
     return true;
   }
@@ -170,7 +172,7 @@ export class PackProject {
       const key = cleanName(image.name);
       byKey.set(key, { ...image, name: key, id: newId() });
     }
-    this.state = { sprites: sorted([...byKey.values()]), settings };
+    this.state = { sprites: sortSprites([...byKey.values()]), settings };
     this.history.clear();
     this.events.emit("renamed");
     this.events.emit("changed");

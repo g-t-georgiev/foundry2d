@@ -15,17 +15,17 @@ import {
   Workspace,
   exportOnSave,
   gameWorkFolder,
-  placePath,
   type GameFile,
   sendToGame,
   type Handoff,
   addressGameId,
   mountGameBadge,
 } from "@gs2d/workspace";
-import { assetPath, assetPlace, type GameManifest } from "@gs2d/contracts";
+import type { GameManifest } from "@gs2d/contracts";
 import { toCanvas } from "./canvas";
 import { contractAssets, frameName, spriteOfFrame } from "./export";
 import { externalizeSprites, internalizeSprites } from "./io/assets";
+import { isDrawingPath } from "./io/drawings";
 import {
   filesFromDrop,
   filesFromInput,
@@ -47,11 +47,12 @@ import {
   supportsLiveFolders,
   type DirectoryLike,
 } from "./io/liveFolder";
-import { detectAnimations, frameTags, packOrder, type Animation } from "./model/animations";
+import { frameTags, type Animation } from "./model/animations";
 import { DEFAULT_NAME, PackProject } from "./model/PackProject";
 import { atlasOptions, DEFAULT_SETTINGS, writesPivots } from "./model/settings";
 import { bindKeys } from "./keys";
 import { TEMPLATES } from "./templates";
+import { gameRequest, packerWrites, packInputs, placeFiles } from "./pack/inputs";
 import { Packer } from "./pack/Packer";
 import { SheetScene } from "./SheetScene";
 import { AnimationPreview } from "./ui/AnimationPreview";
@@ -68,6 +69,8 @@ type PackWork = ReturnType<typeof fromPackFile>;
 interface Watched {
   folder: LiveFolder;
   names: Map<string, string[]>;
+  /** Drawings that wait for another one to give up a clip. */
+  clashes: Set<string>;
 }
 
 /** How often live folders are checked, in ms. */
@@ -238,7 +241,7 @@ export default class Application {
     if (usable.length === 0) {
       if (files.length) {
         this.notify(
-          "No images there (PNG, WebP, JPEG, GIF, BMP or a Game Studio 2D sprite).",
+          "No images there (PNG, WebP, JPEG, GIF, BMP, an Aseprite drawing or a Game Studio 2D sprite).",
           4000
         );
       }
@@ -250,12 +253,12 @@ export default class Application {
 
   /** Adds readable files to the pack; says what happened. */
   private async addFiles(files: readonly ImportFile[]): Promise<{ text: string; failed: boolean }> {
-    const { images, failed } = await this.images.read(files);
+    const { images, failed, notes } = await this.images.read(files);
     if (this.project.sprites.length === 0) this.fitNext = true;
     const result = this.project.addImages(images);
     return {
-      text: summary(result, failed) || "Nothing new: these sprites are already here.",
-      failed: failed.length > 0,
+      text: summary(result, failed, notes) || "Nothing new: these sprites are already here.",
+      failed: failed.length + notes.length > 0,
     };
   }
 
@@ -270,7 +273,7 @@ export default class Application {
 
   /** Keeps a folder's images in the pack until it is stopped or another pack opens. */
   async watch(handle: DirectoryLike): Promise<void> {
-    this.watched.push({ folder: new LiveFolder(handle), names: new Map() });
+    this.watched.push({ folder: new LiveFolder(handle), names: new Map(), clashes: new Set() });
     this.renderWatched();
     await this.scanFolders();
   }
@@ -302,7 +305,15 @@ export default class Application {
   private async scanFolder(entry: Watched): Promise<void> {
     const { changed, removed } = await entry.folder.scan();
     if (changed.length === 0 && removed.length === 0) return;
-    const { images, failed, names } = await this.images.read(changed);
+    // The drawings and the sprites they give; what a changed one gave is still its own.
+    const owners = new Map<string, string>();
+    for (const { names } of this.watched) {
+      for (const [path, given] of names) {
+        if (!isDrawingPath(path) || removed.includes(path)) continue;
+        for (const name of given) owners.set(name, path);
+      }
+    }
+    const { images, failed, names, notes, clashes } = await this.images.read(changed, owners);
     // Stopped (or another pack opened) while reading.
     if (!this.watched.includes(entry)) return;
     const gone = removed.flatMap((path) => entry.names.get(path) ?? []);
@@ -316,8 +327,18 @@ export default class Application {
     const given = new Set(this.watched.flatMap((w) => [...w.names.values()].flat()));
     const lost = gone.filter((name) => !given.has(name));
     if (this.project.sprites.length === 0) this.fitNext = true;
-    const text = summary(this.project.sync(images, lost), failed);
-    if (text) this.notify(`${entry.folder.name}: ${text}`, failed.length ? 8000 : 4000);
+    if (gone.length) {
+      // A clip that was in two drawings may be free now: those are read again.
+      for (const w of this.watched) {
+        for (const path of w.clashes) w.folder.forget(path);
+        w.clashes.clear();
+      }
+    }
+    for (const path of names.keys()) entry.clashes.delete(path);
+    for (const path of clashes) entry.clashes.add(path);
+    const text = summary(this.project.sync(images, lost), failed, notes);
+    const slow = failed.length + notes.length > 0;
+    if (text) this.notify(`${entry.folder.name}: ${text}`, slow ? 8000 : 4000);
   }
 
   private renderWatched(): void {
@@ -412,7 +433,7 @@ export default class Application {
 
   private async runPack(run: number): Promise<void> {
     const { sprites, settings } = this.project;
-    const animations = settings.animations ? detectAnimations(sprites.map((s) => s.name)) : [];
+    let animations: Animation[] = [];
     const byName = new Map(sprites.map((s) => [s.name, s]));
     const pixels = new Map<string, RgbaImage>();
     let atlas: Atlas | null = null;
@@ -426,16 +447,12 @@ export default class Application {
         }
       }
       if (run !== this.packRun) return; // overtaken by a newer edit
-      const order = packOrder(
-        sprites.map((s) => s.name),
-        animations
+      const packed = packInputs(
+        sprites.map((s) => ({ ...s, image: pixels.get(s.name)! })),
+        settings
       );
-      const inputs = order.map((name) => ({
-        name: frameName(name),
-        image: pixels.get(name)!,
-        duration: 1000 / settings.fps,
-        pivot: byName.get(name)!.pivot,
-      }));
+      const { inputs } = packed;
+      animations = packed.animations;
       if (inputs.length) atlas = await this.packer.pack(inputs, atlasOptions(settings));
       if (run !== this.packRun) return;
     } catch (error) {
@@ -673,31 +690,14 @@ export default class Application {
 
   /** Export on save (12.3): the sheets, their images and animations, where the game says. */
   private async gameFiles(manifest: GameManifest): Promise<GameFile[]> {
-    const writes = (kind: "spritesheet" | "animation") =>
-      assetPlace(manifest, kind)?.tools.includes("packer") ?? false;
-    if (!this.atlas || !writes("spritesheet")) return [];
-    const exported = await this.packer.export({
-      name: this.project.name,
-      sheets: this.atlas.sheets,
-      // One set of sheets for the game, at 1×: sprites are drawn at the game's size.
-      settings: { ...this.project.settings, dataFormat: "gs2d", scales: [1] },
-      animations: this.animations,
-      output: "files",
-    });
-    const idOf = (bytes: Uint8Array) =>
-      (JSON.parse(new TextDecoder().decode(bytes)) as { id: string }).id;
-    return exported.flatMap(({ name, bytes }): GameFile[] => {
-      if (name.endsWith(".animation.json")) {
-        return writes("animation")
-          ? [{ path: assetPath(manifest, "animation", idOf(bytes))!, data: bytes }]
-          : [];
-      }
-      if (name.endsWith(".sheet.json")) {
-        return [{ path: assetPath(manifest, "spritesheet", idOf(bytes))!, data: bytes }];
-      }
-      return [{ path: placePath(manifest, "spritesheet", name)!, data: bytes }];
-    });
+    if (!this.atlas || !packerWrites(manifest, "spritesheet")) return [];
+    const { name, settings } = this.project;
+    const exported = await this.packer.export(
+      gameRequest({ name, sheets: this.atlas.sheets, settings, animations: this.animations })
+    );
+    return placeFiles(manifest, exported);
   }
+
   /**
    * Game sessions (13.3): the badge in the toolbar, and the "Send to game"
    * option, named after the tab's game and offered only while it is linked.
@@ -724,7 +724,8 @@ export default class Application {
 /** "Added 3 sprites, updated 1, could not read x.png"; empty when nothing happened. */
 function summary(
   result: { added: number; updated: number; removed?: number },
-  failed: readonly string[]
+  failed: readonly string[],
+  notes: readonly string[] = []
 ): string {
   const { added, updated, removed = 0 } = result;
   const parts = [
@@ -732,6 +733,7 @@ function summary(
     updated ? `updated ${updated}` : "",
     removed ? `removed ${removed}` : "",
     failed.length ? `could not read ${failed.join(", ")}` : "",
+    ...notes,
   ].filter(Boolean);
   const text = parts.join(", ");
   return text.charAt(0).toUpperCase() + text.slice(1);

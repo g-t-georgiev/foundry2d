@@ -29,7 +29,9 @@
     "prepare": "vp config",
     "test:e2e": "playwright test -c e2e/playwright.config.ts",
     "docs": "vpx scripts/docs.ts",
-    "game:check": "vpx scripts/game-check.ts"
+    "game:check": "vpx scripts/game-check.ts",
+    "game:pack": "vpx scripts/game-pack.ts",
+    "game:plugin": "vpx scripts/game-plugin.ts"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.0",

@@ -2,6 +2,7 @@ import { encodePng, unpackFrame, type RgbaImage } from "@gs2d/atlas";
 import { bytesToDataUrl, dataUrlToBytes, isPixelSpriteFile, readSpriteFrames } from "@gs2d/core";
 import { readSheetData, type SheetPage } from "@gs2d/formats";
 import type { SpriteImage } from "../model/PackProject";
+import { drawingSprites, isDrawingPath, ownSprites } from "./drawings";
 
 /** Image types browsers decode and the packer accepts, by extension. */
 const TYPES: Record<string, string> = {
@@ -18,6 +19,8 @@ const DATA = /\.(json|xml|atlas)$/i;
 
 export const IMPORT_ACCEPT = [
   ...Object.keys(TYPES).map((ext) => `.${ext}`),
+  ".aseprite",
+  ".ase",
   ".gs2dsprite",
   ".f2dsprite",
   ".json",
@@ -37,6 +40,10 @@ export interface ImportResult {
   failed: string[];
   /** Sprite names each file gave. */
   names: Map<string, string[]>;
+  /** What was left out of drawings, as text for a message. */
+  notes: string[];
+  /** Drawings with a clip that another one already gives. */
+  clashes: string[];
 }
 
 const extensionOf = (path: string) => /\.([^./\\]+)$/.exec(path)?.[1].toLowerCase() ?? "";
@@ -44,7 +51,7 @@ const extensionOf = (path: string) => /\.([^./\\]+)$/.exec(path)?.[1].toLowerCas
 export const isImagePath = (path: string) => extensionOf(path) in TYPES;
 export const isSpritePath = (path: string) => SPRITE.test(path);
 export const isImportPath = (path: string) =>
-  isImagePath(path) || isSpritePath(path) || DATA.test(path);
+  isImagePath(path) || isSpritePath(path) || isDrawingPath(path) || DATA.test(path);
 
 /** Frame name for a path: without the image or sprite extension. */
 export const spriteName = (path: string) =>
@@ -147,10 +154,21 @@ export class ImageStore {
 
   /**
    * Reads files into sprites: images as they are, Pixel sprites frame
-   * by frame, and sheets with their data file unpacked into single sprites.
+   * by frame, Aseprite drawings by tag, and sheets with their data file
+   * unpacked into single sprites. `owners`: sprites that other drawings
+   * give already, by name.
    */
-  async read(files: readonly ImportFile[]): Promise<ImportResult> {
-    const result: ImportResult = { images: [], failed: [], names: new Map() };
+  async read(
+    files: readonly ImportFile[],
+    owners: Map<string, string> = new Map()
+  ): Promise<ImportResult> {
+    const result: ImportResult = {
+      images: [],
+      failed: [],
+      names: new Map(),
+      notes: [],
+      clashes: [],
+    };
     const add = (path: string, image: SpriteImage) => {
       result.images.push(image);
       result.names.set(path, [...(result.names.get(path) ?? []), image.name]);
@@ -166,6 +184,17 @@ export class ImageStore {
     for (const { file, path } of files) {
       if (isImagePath(path)) continue;
       try {
+        if (isDrawingPath(path)) {
+          const drawing = await drawingSprites(new Uint8Array(await file.arrayBuffer()), path);
+          const { sprites, notes, clash } = ownSprites(drawing, path, owners);
+          result.names.set(path, []);
+          for (const { name, image } of sprites) {
+            add(path, { ...(await this.encode(name, image)), drawing: true });
+          }
+          result.notes.push(...notes);
+          if (clash) result.clashes.push(path);
+          continue;
+        }
         const text = await file.text();
         const sprite = path.toLowerCase().endsWith(".xml") ? null : parseJson(text);
         if (isPixelSpriteFile(sprite)) {

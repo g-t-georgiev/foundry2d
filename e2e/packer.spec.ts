@@ -12,6 +12,9 @@ import {
   type FoundryApp,
 } from "./helpers";
 
+/** Drawings made with Aseprite. */
+const DRAWINGS = "packages/formats/tests/fixtures/aseprite";
+
 interface PackerApp extends FoundryApp {
   packing: boolean;
   packer: { inWorker: boolean };
@@ -494,6 +497,26 @@ test("Pixel sprites come in frame by frame", async ({ page }) => {
   expect((await pixelsOf(page, "hero_1")).data).toEqual([0, 255, 0, 255, 0, 0, 0, 0]);
 });
 
+test("Aseprite drawings come in by tag", async ({ page }) => {
+  const read = (name: string) => readFile(path.join(DRAWINGS, name));
+  await addFiles(page, [{ name: "hero.aseprite", buffer: await read("layers.aseprite") }]);
+  await expect(page.locator("#spriteCount")).toHaveText("6");
+  expect(await names(page)).toEqual([
+    "fruit.Cherry/0",
+    "player.move.left/0",
+    "player.move.left/1",
+    "player.move.left/2",
+    "turn/0",
+    "turn/1",
+  ]);
+  await expect(page.locator("#statMessage")).toContainText("outside every tag");
+  await packed(page);
+  await setting(page, "drawings").check();
+  expect(await page.evaluate(() => (window.foundry as PackerApp).project.settings)).toMatchObject({
+    drawings: true,
+  });
+});
+
 test("a live folder on disk follows what other programs do", async ({ page }, info) => {
   const dir = path.join(info.outputDir, "sprites");
   await mkdir(dir, { recursive: true });
@@ -595,6 +618,43 @@ test("a live folder adds, updates and removes sprites as files change", async ({
   await write("d.png", await png(page, 8, 8, "#fff"));
   await page.waitForTimeout(2500);
   expect(await names(page)).toEqual(["art/b", "art/c"]);
+});
+
+test("in a live folder, a clip belongs to one drawing until that one gives it up", async ({
+  page,
+}) => {
+  await page.evaluate(async () => {
+    const root = await navigator.storage.getDirectory();
+    const dir = await root.getDirectoryHandle("art", { create: true });
+    Object.assign(window, { showDirectoryPicker: () => Promise.resolve(dir) });
+  });
+  const write = async (name: string, from: string | null) => {
+    const data = from && (await readFile(path.join(DRAWINGS, from)));
+    await page.evaluate(
+      async ({ name, bytes }) => {
+        const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle("art");
+        if (bytes === null) return dir.removeEntry(name);
+        const stream = await (await dir.getFileHandle(name, { create: true })).createWritable();
+        await stream.write(new Uint8Array(bytes));
+        await stream.close();
+      },
+      { name, bytes: data ? [...data] : null }
+    );
+  };
+  const message = page.locator("#statMessage");
+  await write("a.aseprite", "layers.aseprite");
+  await page.getByRole("button", { name: "Live folder" }).click();
+  await expect.poll(async () => (await names(page)).length).toBe(6);
+  await write("b.aseprite", "layers.aseprite");
+  await expect(message).toContainText(
+    '"turn" is in art/a.aseprite and art/b.aseprite; art/a.aseprite is used'
+  );
+  // Its first owner loses the tags: the other drawing's come in without saving it again.
+  await write("a.aseprite", "gray.aseprite");
+  await expect.poll(() => names(page), { timeout: 8000 }).toHaveLength(7);
+  expect(await names(page)).toEqual(expect.arrayContaining(["art/a", "turn/0", "turn/1"]));
+  await write("b.aseprite", null);
+  await expect.poll(() => names(page)).toEqual(["art/a"]);
 });
 
 test("a pack the installed app is launched with opens without the start screen", async ({

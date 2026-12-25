@@ -70,7 +70,7 @@ packages/
   store/            a small validated state store for UI state
 docs/               this documentation
 e2e/                end-to-end tests (Playwright)
-scripts/            docs and site builds, screenshots, the Arcade maze preset, game:check, dev:at
+scripts/            docs and site builds, screenshots, the Arcade maze preset, game:check, game:pack, game:plugin, dev:at
 ```
 
 ## Checks
