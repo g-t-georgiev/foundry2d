@@ -79,3 +79,89 @@ export async function encodePng(image: RgbaImage): Promise<Uint8Array> {
   }
   return out;
 }
+
+/** Samples per pixel, by colour type. */
+const SAMPLES: Record<number, number> = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 };
+
+/**
+ * PNG decoder for where there is no browser (packing from the command line
+ * or a dev server). Every colour type and depth; interlaced images are
+ * refused.
+ */
+export async function decodePng(bytes: Uint8Array): Promise<RgbaImage> {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  if (bytes.length < 33 || view.getUint32(0) !== 0x89504e47) throw new Error("Not a PNG image.");
+  const width = view.getUint32(16);
+  const height = view.getUint32(20);
+  const depth = bytes[24];
+  const type = bytes[25];
+  const samples = SAMPLES[type];
+  if (!samples || !width || !height) throw new Error("The PNG image is damaged.");
+  if (bytes[28] !== 0) throw new Error("Interlaced PNG images can't be read here.");
+  const parts: Uint8Array<ArrayBuffer>[] = [];
+  let palette = new Uint8Array();
+  let alpha = new Uint8Array();
+  for (let at = 8; at + 12 <= bytes.length;) {
+    const length = view.getUint32(at);
+    const name = String.fromCharCode(...bytes.subarray(at + 4, at + 8));
+    const data = bytes.slice(at + 8, at + 8 + length);
+    if (name === "IDAT") parts.push(data);
+    else if (name === "PLTE") palette = data;
+    else if (name === "tRNS") alpha = data;
+    at += 12 + length;
+  }
+  const stream = new Blob(parts).stream().pipeThrough(new DecompressionStream("deflate"));
+  const rows = new Uint8Array(await new Response(stream).arrayBuffer());
+  const stride = Math.ceil((width * samples * depth) / 8);
+  if (rows.length < (stride + 1) * height) throw new Error("The PNG image is damaged.");
+  const step = Math.max(1, (samples * depth) >> 3);
+  const out = new Uint8ClampedArray(width * height * 4);
+  const key = (i: number) => (alpha[i * 2] << 8) | alpha[i * 2 + 1];
+  let above = new Uint8Array(stride);
+  for (let y = 0; y < height; y++) {
+    const filter = rows[y * (stride + 1)];
+    const row = rows.subarray(y * (stride + 1) + 1, (y + 1) * (stride + 1));
+    for (let i = 0; i < stride; i++) {
+      const a = i >= step ? row[i - step] : 0;
+      const b = above[i];
+      const c = i >= step ? above[i - step] : 0;
+      if (filter === 1) row[i] += a;
+      else if (filter === 2) row[i] += b;
+      else if (filter === 3) row[i] += (a + b) >> 1;
+      else if (filter === 4) {
+        const [pa, pb, pc] = [Math.abs(b - c), Math.abs(a - c), Math.abs(a + b - 2 * c)];
+        row[i] += pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
+      }
+    }
+    above = row;
+    /** A sample as stored. */
+    const raw = (i: number) => {
+      if (depth === 16) return (row[i * 2] << 8) | row[i * 2 + 1];
+      if (depth === 8) return row[i];
+      const bit = i * depth;
+      return (row[bit >> 3] >> (8 - depth - (bit & 7))) & ((1 << depth) - 1);
+    };
+    const byte = (i: number) => Math.round((raw(i) * 255) / (2 ** depth - 1));
+    for (let x = 0; x < width; x++) {
+      const to = (y * width + x) * 4;
+      const i = x * samples;
+      if (type === 3) {
+        const index = raw(i);
+        out.set(palette.subarray(index * 3, index * 3 + 3), to);
+        out[to + 3] = alpha[index] ?? 255;
+        continue;
+      }
+      const gray = samples < 3;
+      for (let k = 0; k < 3; k++) out[to + k] = byte(gray ? i : i + k);
+      const colours = gray ? 1 : 3;
+      if (samples > colours) out[to + 3] = byte(i + colours);
+      else {
+        const clear =
+          alpha.length > 0 &&
+          Array.from({ length: colours }, (_, k) => k).every((k) => raw(i + k) === key(k));
+        out[to + 3] = clear ? 0 : 255;
+      }
+    }
+  }
+  return { width, height, data: out };
+}
