@@ -175,3 +175,50 @@ for _, mode in ipairs { "RGB", "INDEXED" } do
   s:newCel(layer, 2, map, Point(-3, 5))
   save(s, mode == "RGB" and "tilemap" or "tilemap-indexed")
 end
+
+-- Everything Pixel can keep: opened there and saved, nothing is lost.
+do
+  local s = Sprite(16, 12)
+  s.gridBounds = Rectangle(2, 1, 8, 8)
+  local colors = Palette(4)
+  colors:setColor(0, Color { r = 0, g = 0, b = 0, a = 0 })
+  colors:setColor(1, Color { r = 200, g = 40, b = 40 })
+  colors:setColor(2, Color { r = 200, g = 40, b = 40 })
+  colors:setColor(3, Color { r = 20, g = 90, b = 220 })
+  s:setPalette(colors)
+  s.layers[1].name = "Körper"
+  s:newLayer().name = "shade"
+  s:newLayer().name = "guide"
+  for f = 2, 4 do s:newEmptyFrame() end
+  for f = 1, 4 do
+    s.frames[f].duration = f / 10
+    s:newCel(s.layers[1], f, image(s, 5, 4, under), Point(f, 2))
+    if f ~= 3 then s:newCel(s.layers[2], f, image(s, 16, 12, over)) end
+  end
+  s:newCel(s.layers[3], 1, image(s, 2, 2, over))
+  s.layers[2].opacity = 101
+  s.layers[2].isEditable = false
+  s.layers[3].isVisible = false
+  local walk = s:newTag(1, 3)
+  walk.name = "walk"
+  walk.aniDir = AniDir.PING_PONG
+  walk.repeats = 2
+  walk.color = Color { r = 254, g = 91, b = 89 }
+  s:newTag(4, 4).name = "stand"
+  save(s, "plain")
+end
+
+-- What Pixel can't keep and no other drawing here has.
+do
+  local s = Sprite(16, 16)
+  s:newCel(s.layers[1], 1, image(s, 8, 8, over), Point(12, 12))
+  s:newEmptyFrame()
+  app.activeSprite = s
+  s.layers[1].isContinuous = true
+  app.range.layers = { s.layers[1] }
+  app.range.frames = { s.frames[1], s.frames[2] }
+  app.command.LinkCels()
+  s.layers[1].data = "a note"
+  s:newSlice(Rectangle(1, 1, 4, 4)).name = "hitbox"
+  save(s, "extras")
+end

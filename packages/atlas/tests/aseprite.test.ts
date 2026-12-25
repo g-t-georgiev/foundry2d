@@ -1,6 +1,6 @@
 import { Buffer } from "node:buffer";
 import { readFileSync } from "node:fs";
-import { AsepriteError, readAseprite } from "@gs2d/formats";
+import { AsepriteError, readAseprite, readAsepriteLayers, writeAseprite } from "@gs2d/formats";
 import { describe, expect, it } from "vite-plus/test";
 import { decodePng, encodePng } from "../src";
 
@@ -21,6 +21,8 @@ describe("Aseprite drawings against Aseprite's own pictures", () => {
     "gray",
     "tilemap",
     "tilemap-indexed",
+    "plain",
+    "extras",
   ])("%s: every pixel of every frame", async (name) => {
     const drawing = await readAseprite(bytesOf(`${name}.aseprite`));
     const strip = await decodePng(bytesOf(`${name}.png`));
@@ -92,6 +94,76 @@ describe("readAseprite", () => {
       damaged[at] ^= 0xff;
       // Some bytes are only a colour or a name; the others must give this error, never another.
       await readAseprite(damaged).catch((e: unknown) => expect(e).toBeInstanceOf(AsepriteError));
+    }
+  });
+});
+
+describe("editing drawings", () => {
+  const edit = (name: string) => readAsepriteLayers(bytesOf(`${name}.aseprite`));
+
+  it("gives the layers, tags, palette and grid of a drawing", async () => {
+    const { drawing, lost } = await edit("plain");
+    expect(lost).toEqual([]);
+    expect(drawing.layers).toEqual([
+      { name: "Körper", visible: true, locked: false, opacity: 255 },
+      { name: "shade", visible: true, locked: true, opacity: 101 },
+      { name: "guide", visible: false, locked: false, opacity: 255 },
+    ]);
+    expect(drawing.frames.map((f) => f.duration)).toEqual([100, 200, 300, 400]);
+    expect(drawing.frames.map((f) => f.cels.map((c) => c !== null))).toEqual([
+      [true, true, true],
+      [true, true, false],
+      [true, false, false],
+      [true, true, false],
+    ]);
+    expect(drawing.tags).toEqual([
+      { name: "walk", from: 0, to: 2, direction: 2, repeat: 2, color: [254, 91, 89] },
+      { name: "stand", from: 3, to: 3, direction: 0, repeat: 0, color: [0, 0, 0] },
+    ]);
+    expect(drawing.palette).toEqual([
+      [0, 0, 0, 0],
+      [200, 40, 40, 255],
+      [200, 40, 40, 255],
+      [20, 90, 220, 255],
+    ]);
+    expect(drawing.grid).toEqual([2, 1, 8, 8]);
+  });
+
+  it.each([
+    ["extras", ["Slices", "Links between", "Pixels outside", "Notes, colours"]],
+    ["blends", ["Blend modes", "The opacity of single cels"]],
+    ["order", ["Layer groups", "The order of single cels"]],
+    ["background", ["The background layer", "Indexed colours"]],
+    ["gray", ["Blend modes", "Grayscale"]],
+    ["tilemap", ["Tilemap layers", "Pixels outside"]],
+  ])("%s: names what it can't give", async (name, items) => {
+    const { lost } = await edit(name);
+    expect(lost).toHaveLength(items.length);
+    items.forEach((text, i) => expect(lost[i]).toContain(text));
+  });
+
+  it.each(["plain", "extras", "indexed", "background", "tilemap", "tilemap-indexed"])(
+    "%s: looks the same when written",
+    async (name) => {
+      const { drawing } = await edit(name);
+      const written = await writeAseprite(drawing);
+      const [before, after] = [
+        await readAseprite(bytesOf(`${name}.aseprite`)),
+        await readAseprite(written),
+      ];
+      expect(after.frames).toEqual(before.frames);
+      expect(await readAsepriteLayers(written)).toEqual({ drawing, lost: [] });
+    }
+  );
+
+  it("refuses damaged files with a message", async () => {
+    const whole = bytesOf("extras.aseprite");
+    for (let at = 0; at < whole.length; at += 7) {
+      const damaged = whole.slice();
+      damaged[at] ^= 0xff;
+      await readAsepriteLayers(damaged).catch((e: unknown) =>
+        expect(e).toBeInstanceOf(AsepriteError)
+      );
     }
   });
 });
