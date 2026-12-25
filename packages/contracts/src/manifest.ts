@@ -25,6 +25,11 @@ export interface GameManifest {
   assets: Partial<Record<ManifestKind, string | AssetPlace>>;
   /** Where the tools keep their work files in the game's repository. */
   workFiles?: string;
+  /**
+   * The game's dev server on this computer, e.g. "http://localhost:3000". The hub asks it to
+   * open design files in their desktop programs (the `gs2dOpenFiles` Vite plugin).
+   */
+  devServer?: string;
   /** What the game needs, so a tool can say what's missing before writing. */
   requires?: Requirements;
 }
@@ -107,6 +112,21 @@ const isInsidePath = (v: unknown): v is string =>
 /** A file name with `{id}` in it, ending in .json, without folders. */
 const isFilePattern = (v: unknown): v is string =>
   isText(v) && v.includes("{id}") && v.endsWith(".json") && !/[\\/]/.test(v);
+
+/** An address of this computer, without a path. */
+function isLocalServer(v: unknown): v is string {
+  if (!isText(v)) return false;
+  try {
+    const url = new URL(v);
+    return (
+      /^https?:$/.test(url.protocol) &&
+      ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname) &&
+      v.replace(/\/$/, "") === url.origin
+    );
+  } catch {
+    return false;
+  }
+}
 
 const isNameList = (v: unknown): v is string[] =>
   Array.isArray(v) && v.every(isText) && new Set(v).size === v.length;
@@ -209,6 +229,9 @@ export function validateManifest(raw: unknown): ValidationResult {
   }
   if (raw.workFiles !== undefined && !isInsidePath(raw.workFiles)) {
     errors.push("workFiles must be a path inside the game's folder.");
+  }
+  if (raw.devServer !== undefined && !isLocalServer(raw.devServer)) {
+    errors.push('devServer must be an address on this computer, like "http://localhost:3000".');
   }
   checkRequirements(raw.requires, errors);
   return result(errors);

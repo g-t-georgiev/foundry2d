@@ -121,6 +121,11 @@ body {
   background: #1d4ed8;
 }
 
+/* LDtk and Aseprite, opened on the desktop. */
+.badge-desktop {
+  background: #52525b;
+}
+
 /* ------------------------------------------------------------------ new */
 
 .tool-columns {

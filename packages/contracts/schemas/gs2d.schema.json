@@ -83,6 +83,10 @@
           "type": "string",
           "description": "Where the tools keep their work files in the game's repository."
         },
+        "devServer": {
+          "type": "string",
+          "description": "The game's dev server on this computer, e.g. \"http://localhost:3000\". The hub asks it to open design files in their desktop programs (the `gs2dOpenFiles` Vite plugin)."
+        },
         "requires": {
           "$ref": "#/definitions/Requirements",
           "description": "What the game needs, so a tool can say what's missing before writing."

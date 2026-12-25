@@ -15,3 +15,4 @@ export * from "./project/gameFolder";
 export * from "./project/handoff";
 export * from "./project/gameSession";
 export * from "./project/gameBadge";
+export * from "./project/desktopFiles";

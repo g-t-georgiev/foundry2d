@@ -395,6 +395,56 @@ test("a game's folder: its gs2d.json, its work files, and export on save", async
   await expect(page.locator("#projectName")).toHaveValue("pacman");
 });
 
+test("the hub opens LDtk and Aseprite files through the game's dev server", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.assign(window, {
+      showDirectoryPicker: async () =>
+        (await navigator.storage.getDirectory()).getDirectoryHandle("ldtk-game", { create: true }),
+    });
+  });
+  // The dev server's plugin, which has its own tests.
+  const devServer = "http://localhost:4999";
+  let asked: unknown = null;
+  let running = false;
+  await page.route(`${devServer}/__gs2d/open`, async (route) => {
+    if (!running) return route.abort();
+    asked = route.request().postDataJSON();
+    await route.fulfill({
+      json: { opened: "art/maze.ldtk" },
+      headers: { "Access-Control-Allow-Origin": "*" },
+    });
+  });
+  await page.goto("./");
+  await hubReady(page);
+  await page.evaluate(async (devServer) => {
+    const root = await navigator.storage.getDirectory();
+    const game = await root.getDirectoryHandle("ldtk-game", { create: true });
+    const put = async (dir: FileSystemDirectoryHandle, name: string, text: string) => {
+      const file = await (await dir.getFileHandle(name, { create: true })).createWritable();
+      await file.write(text);
+      await file.close();
+    };
+    const manifest = { version: 1, game: "Maze", contracts: {}, assets: {} };
+    await put(game, "gs2d.json", JSON.stringify({ ...manifest, workFiles: "art", devServer }));
+    const art = await game.getDirectoryHandle("art", { create: true });
+    await put(art, "maze.ldtk", "{}");
+    await put(art, "hero.aseprite", "");
+  }, devServer);
+
+  const section = page.locator("#gameSection");
+  await section.getByRole("button", { name: "Open game folder…" }).click();
+  const files = section.locator(".game-files li");
+  await expect(files).toHaveText([/Aseprite\s*art\/hero\.aseprite/, /LDtk\s*art\/maze\.ldtk/]);
+
+  const maze = files.filter({ hasText: "maze.ldtk" }).getByRole("button");
+  await maze.click();
+  await expect(section.getByRole("status")).toContainText("dev server doesn't answer");
+  running = true;
+  await maze.click();
+  await expect(section.getByRole("status")).toHaveText("Opening art/maze.ldtk in LDtk.");
+  expect(asked).toEqual({ path: "art/maze.ldtk" });
+});
+
 /** Runs one option of a tool's split button, as picking it from its menu does. */
 const runOption = (page: Page, button: string, value: string) =>
   page.evaluate(

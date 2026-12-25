@@ -9,11 +9,13 @@ import { el } from "@gs2d/ui";
 import {
   createManifest,
   currentGame,
+  desktopToolFor,
   ensurePermission,
   folderPermission,
   forgetGame,
   listWorkFiles,
   openGameFolder,
+  openInDesktop,
   rememberGame,
   sendFileToTool,
   starterManifest,
@@ -301,7 +303,10 @@ export class GameSection {
       );
       return;
     }
-    const files = await listWorkFiles({ ...game, dir }, (name) => toolForFile(name) !== null);
+    const files = await listWorkFiles(
+      { ...game, dir },
+      (name) => toolForFile(name) !== null || desktopToolFor(name) !== null
+    );
     if (!files.length) {
       const where = game.manifest?.workFiles ?? "the game's folder";
       list.replaceChildren(
@@ -317,14 +322,25 @@ export class GameSection {
         "ul",
         { className: "recent game-files" },
         ...files.map(({ path, handle }) => {
-          const tool = toolForFile(handle.name)!;
+          const tool = toolForFile(handle.name);
+          const desktop = tool ? null : desktopToolFor(handle.name);
           const open = el(
             "button",
             { className: "recent-open" },
-            el("span", { className: `badge badge-${tool}`, textContent: TOOL_NAMES[tool] }),
+            el("span", {
+              className: `badge badge-${tool ?? "desktop"}`,
+              textContent: tool ? TOOL_NAMES[tool] : desktop!,
+            }),
             el("span", { className: "recent-name", textContent: path })
           );
           open.addEventListener("click", () => {
+            if (!tool) {
+              this.say(`Asking the game's dev server to open ${path}…`);
+              void openInDesktop(game.manifest?.devServer, path, desktop!).then(({ message }) =>
+                this.say(message)
+              );
+              return;
+            }
             void sendFileToTool(
               this.storage,
               handle,

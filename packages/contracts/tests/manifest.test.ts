@@ -53,6 +53,15 @@ describe("gs2d.json places and requirements", () => {
     expect(validateManifest(pilot).errors).toEqual([]);
   });
 
+  it("takes a dev server on this computer only", () => {
+    const errors = (devServer: unknown) => validateManifest({ ...pilot, devServer }).errors;
+    expect(errors("http://localhost:3000")).toEqual([]);
+    expect(errors("http://127.0.0.1:3000/")).toEqual([]);
+    for (const bad of ["https://studio.test", "http://localhost:3000/x", "localhost:3000", 3000]) {
+      expect(errors(bad)).toHaveLength(1);
+    }
+  });
+
   it("names every problem with places and requirements", () => {
     const bad = {
       ...pilot,
