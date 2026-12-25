@@ -1,6 +1,6 @@
 # Game Studio 2D Roadmap
 
-> **Now Game Studio 2D** (decided 2026-11-25, renamed 2026-11-26 in Phase 11.1; called foundry2d before). See [Vision: Game Studio 2D](#vision-game-studio-2d-agreed-2026-11-25) and Phases 11–15. Entries before 11.1 keep the names of their time (`@foundry2d/*`, `apps/pixel-editor`, `.f2dsprite`…). Entries before 11.6 use `pnpm` commands (now `vp run …`, with Bun), and before Phase 12 the pilot is "Pac-Man" with ghosts (now "Arcade Maze Lab" with the player and enemies).
+> **Now Game Studio 2D** (decided 2026-11-25, renamed 2026-11-26 in Phase 11.1; called foundry2d before). See [Vision: Game Studio 2D](#vision-game-studio-2d-agreed-2026-11-25) and Phases 11–15 (12b is next). Entries before 11.1 keep the names of their time (`@foundry2d/*`, `apps/pixel-editor`, `.f2dsprite`…). Entries before 11.6 use `pnpm` commands (now `vp run …`, with Bun), and before Phase 12 the pilot is "Pac-Man" with ghosts (now "Arcade Maze Lab" with the player and enemies).
 
 A studio of tools for 2D games on one engine, connected to games through asset contracts and a `gs2d.json` in the game's folder:
 
@@ -732,10 +732,51 @@ The adapter's declarative part, and most of the value without any runtime connec
   - **Texts and HUD in the level** (2026-11-29, the owner's request, agreed with the game's session): the game now lets a level put the enemy house, its door and the fruit anywhere (its rules in [docs/contracts.md](contracts.md)), so where it writes its texts follows the level too. The Arcade maze gained 14 optional entity types, one per text or HUD element (`Message`, `PlayerLabel`, the 1UP, HIGH SCORE and 2UP labels and scores, `Paused`, `PausedTwoPlayers`, `Lives`, `FruitRack`, `Credits`, `Replay`), each at most once a level, placed where the game draws them now. A type per text rather than one type with a name field, since a type carries the box's size (the room the text takes), its pivot (the alignment) and its snapping. The game reads them once it adds them (a level without one keeps the arcade's place). Then, the owner's call after looking at LDtk and its engine importers: draw order comes from layers, never from the order of entities in a layer. The texts moved to their own layer, `hud`, over the actors, and the level contract gained an optional `drawOrder`, every layer's name back to front (not `layers`, which Levels' own JSON export uses for cells); Levels writes it as its layers panel stacks them.
   - **Left for later:** the games import `@gs2d/contracts` instead of copying it, once the contracts settle (last, to avoid double work); resolution variants (see Later).
 
+### Phase 12b: Standard formats, LDtk and Aseprite ⚠️ (planned 2026-12-25, next)
+
+Decision 15 built, in steps that each leave the game playable. Levels are drawn in LDtk and sprites in Aseprite; the studio keeps the hub, Packer, the checks and the connection to the game.
+
+**The workflow it gives:**
+
+| Work    | Drawn in | The file, in the game                                    | How the game gets it                                          |
+| ------- | -------- | -------------------------------------------------------- | ------------------------------------------------------------- |
+| Levels  | LDtk     | `assets/levels/maze.ldtk` (the work file _is_ the asset) | reads it directly; saving in LDtk reloads the level           |
+| Sprites | Aseprite | `art/*.aseprite` (work files)                            | Packer packs them into `assets/sprites/<id>.sheet.json` + PNG |
+| Links   | the hub  | `gs2d.json`                                              | lists the files, opens them in one click, checks them         |
+
+**Tried so far** (2026-12-25): one click in the hub opens `.ldtk` and `.aseprite` files in LDtk 1.5.3 and Aseprite 1.3.18.7, through a plugin in the game's dev server (`packages/workspace/vite/openFiles.ts`, `gs2d.json`'s `devServer`). The Arcade maze opens in LDtk (`scripts/preset-to-ldtk.ts`). Aseprite's own sheet export, with tags as names, passes the game's sheet reader. Tried with a stand-in folder, not yet the browser's real folder picker.
+
+- **12b.1 One-click open, finished:** try it with the real game folder in Chrome or Edge; list `.ldtk` files in the game's level folder too, not only in `workFiles`; the game gets its own copy of the plugin file (as with the contracts, decision 13) in place of the trial's import from this repository; a manual page. A studio hosted online needs its address in the plugin's `origins`, to be tried then.
+- **12b.2 Read `.ldtk`:** `levelsFromLdtk(json)` in `@gs2d/contracts` turns each LDtk level into today's `LevelAsset` shape, so the game's level code (`mazeFromLevel`), `requires.level` and the checks stay as they are; that shape stops being a file and becomes what readers hand to games.
+  - IntGrid layers → `grids`, entity instances → `entities` (LDtk's `iid` as the id), level fields → `fields`, layer order reversed → `drawOrder` (LDtk lists the top layer first), layer offsets added to positions.
+  - `gs2d.json`: `contracts.level: 2` means `.ldtk` files; version 1 (`.level.json`) stays valid for games that use it.
+  - Refused with a reason, never guessed: levels saved as separate files (`.ldtkl`) and files older than the LDtk version it is written for. Tile and auto-layer tiles are read when a game needs them; the pilot doesn't.
+  - **Done when** the maze as `.ldtk` gives the same `LevelAsset` as today's preset export, entity for entity, apart from ids.
+- **12b.3 The pilot plays `.ldtk`:** its loader takes `assets/levels/*.ldtk` through the reader; its `.level.json` levels keep loading until the maze has moved. **Done when** moving a wall in LDtk and saving shows in the running game.
+  - **To settle first, by hand in LDtk:** the arcade stands its actors on the seam between two cells, and LDtk's grid lock would pull a dragged actor to a cell's centre. Plan: actors on their own layer, offset by half a cell (4 px), so the lock itself lands on the seam; scatter targets move to a layer without the offset. Otherwise: grid lock off (`L`) while placing them. The game already refuses an actor off the seam, with the reason.
+  - Also by hand: LDtk opens the generated maze as "unsaved"; save it once there and check that nothing the game reads has changed.
+- **12b.4 Packer reads `.aseprite`:** `readAseprite(bytes)` in `@gs2d/formats`, DOM-free, from Aseprite's published file spec.
+  - Frames flattened as Aseprite shows them: hidden layers and groups, opacity, blend modes, linked cels, cel order (z-index), RGBA, grayscale and indexed colours; reference layers left out. Tilemap layers are refused with a reason until they are read.
+  - **Names:** a tag's frames become `<tag>/0`, `<tag>/1`… (`player.move.left/0`), without the file's name or folder; a file without tags keeps today's names (its path, `_0`, `_1`… for several frames). A frame outside every tag is left out and reported; the same clip in two files is reported, not overwritten. Timing and looping stay the game's (decision 10).
+  - Live folders watch `.aseprite` and `.ase`.
+  - **Done when** its frames match Aseprite's own PNG export pixel for pixel, over test files covering each feature above.
+- **12b.5 Pack without a window:** Packer's packing as a command and as part of the dev server plugin, from the `.gs2dpack` file: saving a drawing in Aseprite repacks the sheet and the game reloads it, with no Packer tab open. **Done when** a stroke saved in Aseprite shows in the running game. (The first piece of Phase 15's headless tools.)
+- **12b.6 Checks and hub:** `game:check` and the hub check `.ldtk` levels against `requires.level`, and the clips in `art/*.aseprite` against the required ones, naming what is missing before anything is packed; **New** in the hub offers a starter `.ldtk` with the game's layers, values and entities already defined.
+- **12b.7 The studio's own editors:**
+  - **Levels** is frozen from the start of 12b (fixes only) and leaves the hub's **New** once the pilot plays `.ldtk`. Its code is removed only on the owner's word.
+  - **Pixel** stays as the drawing tool that needs no install: it opens and saves `.aseprite`. A file with something Pixel can't keep (groups, blend modes, tilemaps, slices) opens with a list of it and saves only as a copy, so it can't damage a drawing. `.gs2dsprite` files still open.
+  - Manual, tour and end-to-end tests follow.
+
+**Order:** 12b.1–12b.3 (levels), then 12b.4–12b.5 (drawings), then 12b.6–12b.7. The two halves don't depend on each other.
+
+**Risks:** LDtk's last release is from January 2024: its JSON is documented and MIT-licensed, and the reader pins the version it knows, so games wouldn't stop working if it stood still. Aseprite is a paid program (Pixel is the free way in). Neither can be embedded in the studio, so they stay separate windows, on the desktop too.
+
 ### Phase 13: Desktop studio (Tauri, Rust) and live preview ⚠️ (planned)
 
+**After 12b** (2026-12-25): not brought forward for opening files, since that works from the browser through the game's dev server. What the desktop app adds: opening LDtk and Aseprite without a dev server, game folders without pickers or repeated permissions, watching and packing with no tab open, and several games at once.
+
 - **13.1 Tauri shell:** the hub and the tools as windows of one native app; installers for Windows, macOS and Linux; updates.
-- **13.2 Rust core:** game folders without browser pickers, file watching (live folders everywhere), starting and stopping the game's dev server, recent projects. The web tools reach it through a small bridge, and still run in a browser without it.
+- **13.2 Rust core:** opening `.ldtk` and `.aseprite` files in their programs (in place of 12b's dev server plugin), game folders without browser pickers, file watching (live folders everywhere), starting and stopping the game's dev server, recent projects. The web tools reach it through a small bridge, and still run in a browser without it.
 - **13.3 Game sessions** (requested 2026-11-29): opening a game puts the studio in a **game session**, and every tool opened in it works for that game.
   - **Today (Phase 12):** the hub's **Open game folder…** makes that game the _current game_ for every tool (the last one opened). **Send to game** writes to it, export on save follows work files kept in its folder, and **Save as** starts in its work-file folder. But it is implicit: the tools don't show which game it is, **Send to** lists the game next to the other tools, nothing marks the start or the end (only **Forget**), and a tool opened outside the game can still write into it.
   - **The session:** an explicit **Open game…** (folder or, on the desktop, a recent game) starts it and **Close game** ends it; one session per studio window. While it lasts:
@@ -753,9 +794,9 @@ The adapter's declarative part, and most of the value without any runtime connec
     - **Detached mode stays as it is.** The mode comes from the tab's address, not from whether a game is open: a tool opened without `?game=` is detached even while a game is active, restores the detached work it always did (today's keys, untouched) and offers **Join <game>**. Projects saved detached stay untagged. End-to-end tests cover detached restore, game restore, switching games and joining, and the existing detached recovery tests must pass unchanged.
     - **Later, on the desktop:** reopening a game's tools and files as they were (from `.gs2d/session.json`).
   - **Browser part done** (2026-11-29): `@gs2d/workspace`'s `gameSession.ts` (the active game, `?game=` modes: linked, detached, inactive, unknown; `activateGame`, `closeGame`, `withGame`) and `gameBadge.ts` (the toolbar badge with **Join**, **Switch back**, **Work for**). `ProjectSession`'s `game` scopes recovery (`<tool>:game:<id>`), recent files and library tags; detached keys untouched. Tools write into a game (export on save, **Send to game**, export notes, Save as's folder) only from a linked tab; **Send to game** is named after the game and offered only there; Send to between tools keeps `?game=`; a tab leaving on purpose keeps its work without the "leave page?" prompt. The hub's links, Continue, library and recent files carry the game; **Close game** and **Games opened before**. Unit tests for modes and per-game state; an end-to-end test for detached and game work kept apart, **Join**, closing from the hub reaching an open tab, and **Switch back**; the earlier game tests now open their tools for the game. Left for the desktop: a window per game and `.gs2d/`.
-- **13.4 Runtime adapter protocol v1:** a handshake with the game's capabilities, "asset changed, reload it", "load this level", and optionally listing and selecting entities. Messages over `postMessage` (preview frame) or a local WebSocket. Every capability optional, so a minimal adapter is a few lines.
+- **13.4 Runtime adapter protocol v1:** a handshake with the game's capabilities, "asset changed, reload it", "load this level" (an LDtk project's file and level name), and optionally listing and selecting entities. Messages over `postMessage` (preview frame) or a local WebSocket. Every capability optional, so a minimal adapter is a few lines.
 - **13.5 Reference adapters:** plain canvas (the pilot), PixiJS and Phaser, each a small package with an example game.
-- **13.6 Preview pane:** the game running inside the studio, reloading assets and levels as they are saved.
+- **13.6 Preview pane:** the game running inside the studio, reloading assets and levels as they are saved. Reloading itself comes from the game's dev server (12b.3, 12b.5); the pane adds seeing it next to the hub, picking a level, and working with the game's state kept.
 
 ### Phase 14: Sound tools ⚠️ (planned)
 
@@ -768,8 +809,8 @@ Built on the existing Flutter and Rust sound project, whose DSP core moves into 
 
 ### Phase 15: MCP servers ⚠️ (planned)
 
-- **Headless first:** the tools' operations (create and edit sprites, pack a folder, build and export levels, process sounds) as MCP tools, running on the DOM-free packages without any window.
-- **Live:** an MCP server in the desktop studio that drives the open tools and reads the game preview, so an agent can work alongside the user.
+- **Headless first:** operations on the game's files as MCP tools, running on the DOM-free packages without any window: read and edit levels in `.ldtk` (cells, entities, fields; rewriting only what changed, so LDtk's own data survives), read `.aseprite` and create new ones, pack (12b.5), `game:check`, process sounds. Editing an existing `.aseprite` goes through Aseprite's own command line and scripts where it is installed.
+- **Live:** an MCP server in the desktop studio that drives the studio's tools (Packer, Pixel, sound) and reads the game preview; LDtk and Aseprite are reached through their files, so an agent can work alongside the user.
 
 ### Later
 
@@ -796,3 +837,4 @@ Built on the existing Flutter and Rust sound project, whose DSP core moves into 
 12. **No art scale** (2026-11-29): the studio never decides how big a game draws its sprites; sprites are drawn at the game's size, and export to a game writes 1× sheets. TexturePacker-style resolution variants may come later (see Later).
 13. **Contracts package last** (2026-11-29): games copy the contracts until they settle, then import `@gs2d/contracts`.
 14. **Game sessions** (2026-11-29, 13.3): opening a game puts the studio in a session whose tools all work for that game. Browser and PWA: one active game, tabs linked by `?game=<id>` (only the id; the rest in browser storage). Desktop: a window per game, its session in a git-ignored `.gs2d/` folder. Session state (recovery, recent files) is per game; detached mode, decided by a tab's address, keeps its state and keys unchanged.
+15. **Standard formats for levels and drawings** (2026-12-25, the owner's call): LDtk's `.ldtk` is the format of level data and Aseprite's `.aseprite` the format of drawings, in place of the studio's own (`.gs2dlevel` and the `level` contract; `.gs2dsprite`). Games read `.ldtk` directly; drawings reach a game as packed sheets (`.aseprite` → Packer → sheet), with Aseprite's tags as the clip names. `gs2d.json`, the sheet and sound contracts, the hub and game sessions stay. Planned as Phase 12b, before the rest of Phase 13; until it is built, the current formats keep working. Tauri isn't brought forward for it: opening the files in one click works through the game's dev server.
