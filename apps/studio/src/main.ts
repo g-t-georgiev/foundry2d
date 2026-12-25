@@ -57,6 +57,8 @@ interface Unsaved {
 
 /** The active game's id: links to the tools carry it (`?game=`), so they work for it. */
 let activeGameId: string | null = null;
+/** The Game section, once it is there; New asks it whether the open game reads LDtk. */
+let game: GameSection | null = null;
 
 async function unsavedWork(storage: Storage): Promise<Unsaved[]> {
   const found: Unsaved[] = [];
@@ -112,8 +114,39 @@ function renderContinue(items: readonly Unsaved[]): void {
   );
 }
 
+/** New levels of a game that reads LDtk projects (roadmap 12b.6). */
+function ldtkColumn(section: GameSection): HTMLElement {
+  const status = el("p", { className: "hint" });
+  status.setAttribute("role", "status");
+  const create = el(
+    "button",
+    { className: "template", id: "newLdtk" },
+    el("span", { textContent: "New level file" }),
+    el("small", { textContent: "The game's layers, values and entities, and an empty level" })
+  );
+  create.addEventListener("click", () => {
+    create.disabled = true;
+    void section
+      .newLdtkLevel()
+      .catch((error: Error) => error.message)
+      .then((message) => {
+        status.textContent = message;
+        create.disabled = false;
+      });
+  });
+  return el(
+    "div",
+    { className: "tool-column" },
+    el("h3", { textContent: "LDtk" }),
+    el("p", { className: "hint", textContent: "Levels the open game reads as they are saved." }),
+    create,
+    status
+  );
+}
+
 function renderNew(): void {
   $("#newList").replaceChildren(
+    ...(game?.readsLdtk ? [ldtkColumn(game)] : []),
     ...TOOLS.map((tool) =>
       el(
         "div",
@@ -375,10 +408,11 @@ async function gameChanged(): Promise<void> {
   ]);
 }
 
-const game = new GameSection(storage, $("#gameSection"), () => void gameChanged());
-onGameChange(() => void game.load().then(gameChanged));
+const section = new GameSection(storage, $("#gameSection"), () => void gameChanged());
+game = section;
+onGameChange(() => void section.load().then(gameChanged));
 const ready = Promise.all([
-  game.load(),
+  section.load().then(renderNew),
   unsavedWork(storage).then(renderContinue),
   library.load(),
   renderRecent(storage),
@@ -400,4 +434,4 @@ addEventListener("pageshow", (ev) => {
 });
 
 // Exposed for debugging and tests.
-Object.assign(window, { studio: { storage, ready, game } });
+Object.assign(window, { studio: { storage, ready, game: section } });

@@ -11,6 +11,7 @@ The start page's **Game** section shows the open game:
 - **Download a starter gs2d.json** gives a file to put in your game's folder and edit.
 - With a game open, a table shows what it reads, the contract version, where each kind is written (`{id}` is the asset's id) and by which tools, followed by what the game needs. The studio keeps it in this browser for every tool, even when it has problems, which are then listed one by one.
 - **Work files** (with a folder) lists the `.gs2dsprite`, `.gs2dlevel` and `.gs2dpack` files under the game's `workFiles` folder; a click opens one in its tool. LDtk projects (`.ldtk`) and Aseprite drawings (`.aseprite`, `.ase`) are listed too, and open in LDtk and Aseprite (see [Levels in LDtk](#levels-in-ldtk)).
+- **Check** (with a folder) goes through the game's files: every asset against its contract and what the game needs, and the clips in its Aseprite drawings. It names what is wrong with its file, and which clips are drawn but not packed yet, or nowhere. **Check again** repeats it after a change; `vp run game:check -- <game folder>` in the studio's folder does the same in a terminal.
 - **Read again** reads `gs2d.json` again after you edit it. **Close game** ends the game session (below); **Forget** removes the game from the studio (nothing on disk changes).
 - **Games opened before** lists the games this browser knows; a click makes one the open game again.
 
@@ -37,6 +38,8 @@ Only the kinds the game reads, and lets that tool write, are written. Images go 
 ## Levels in LDtk
 
 A game can read its levels straight from [LDtk](https://ldtk.io) projects. Say `"level": 2` under `contracts`, and keep the `.ldtk` files in the game's levels folder: saving in LDtk changes the game's file, with nothing to export. The start page lists them under **Work files**.
+
+**New level file**, under **New** while such a game is open, writes a starting project into that folder (`level_1.ldtk`, then the next free number) with one empty level. It copies the layers, values, entities, fields and enums of the game's first LDtk project. A game without one gets the grids and entity types `requires` names, on 16 pixel cells; set sizes, colours and fields in LDtk. A game that only gave its `gs2d.json` gets the file as a download.
 
 To open LDtk and Aseprite files with a click, the studio asks your game's dev server, since a browser can't start programs:
 

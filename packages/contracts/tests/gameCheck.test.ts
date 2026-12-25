@@ -44,8 +44,25 @@ describe("checking a game against its gs2d.json", () => {
     });
     expect(report.errors).toEqual([]);
     expect(report.warnings).toEqual([
-      "4 of the 5 required clips are in no sheet or animation (the game draws its own): player.death, enemy.frightened, fruit.Cherry, life.",
+      "4 of the 5 required clips are in no sheet, animation or drawing (the game draws its own): player.death, enemy.frightened, fruit.Cherry, life.",
       "No level files where gs2d.json puts them.",
+    ]);
+  });
+
+  it("tells clips that are drawn but not packed from those that are nowhere", () => {
+    const manifest = JSON.stringify({ ...JSON.parse(fixture("gs2d.json")), workFiles: "art" });
+    const { warnings, errors } = checkGame(
+      game({ "gs2d.json": manifest }),
+      new Map([
+        ["art/hero.aseprite", { sprites: ["player.move.left/0", "player.death/0", "life/0"] }],
+        ["art/half.aseprite", { error: "It is only partly saved." }],
+        ["old/ghost.aseprite", { sprites: ["enemy.frightened/0"] }], // not the game's work files
+      ])
+    );
+    expect(errors).toEqual(["art/half.aseprite: It is only partly saved."]);
+    expect(warnings.slice(0, 2)).toEqual([
+      "2 of the 5 required clips are drawn but not packed yet: player.death (art/hero.aseprite), life (art/hero.aseprite).",
+      "2 of the 5 required clips are in no sheet, animation or drawing (the game draws its own): enemy.frightened, fruit.Cherry.",
     ]);
   });
 

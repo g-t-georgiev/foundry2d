@@ -173,6 +173,12 @@ body {
   border-radius: 6px;
 }
 
+button.template {
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
 .template:hover {
   background: var(--theme-bg-card-hover);
 }
@@ -351,6 +357,10 @@ body {
 
 .game-places code {
   overflow-wrap: anywhere;
+}
+
+.game-notes {
+  color: var(--theme-text-muted);
 }
 
 .game-problems {

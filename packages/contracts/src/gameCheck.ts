@@ -25,6 +25,13 @@ import { validateSpriteSheet, type SpriteSheetAsset } from "./spritesheet";
 /** The game's files the check needs: path (relative, "/") → text. */
 export type GameFiles = ReadonlyMap<string, string>;
 
+/**
+ * The game's Aseprite drawings by path, each with the sprite names it gives
+ * (`<tag>/0`…) or why it can't be read. Whoever reads the files fills it in,
+ * so the contracts don't depend on Aseprite's format.
+ */
+export type GameDrawings = ReadonlyMap<string, { sprites: string[] } | { error: string }>;
+
 export interface GameReport {
   game: string;
   /** What the game would refuse or the studio wrote wrong. */
@@ -53,8 +60,12 @@ function filesOf(manifest: GameManifest, kind: ManifestKind, files: GameFiles): 
     .sort();
 }
 
-/** Checks a game's gs2d.json (the text at "gs2d.json") and every asset it places. */
-export function checkGame(files: GameFiles): GameReport {
+/**
+ * Checks a game's gs2d.json (the text at "gs2d.json"), every asset it places
+ * and, when given, the drawings under its `workFiles`: a clip drawn but not
+ * packed yet is told apart from one that is nowhere.
+ */
+export function checkGame(files: GameFiles, drawings: GameDrawings = new Map()): GameReport {
   const text = files.get("gs2d.json");
   const report: GameReport = { game: "?", errors: [], warnings: [], found: {} };
   if (text === undefined) {
@@ -139,6 +150,20 @@ export function checkGame(files: GameFiles): GameReport {
     if (!errors.length) problems(path, soundProblems(manifest, asset));
   }
 
+  /** Clip → the first drawing that has it. */
+  const drawn = new Map<string, string>();
+  const work = manifest.workFiles ? `${manifest.workFiles.replace(/\/+$/, "")}/` : "";
+  for (const [path, drawing] of [...drawings].sort(([a], [b]) => (a < b ? -1 : 1))) {
+    if (!path.startsWith(work)) continue;
+    if ("error" in drawing) {
+      report.errors.push(`${path}: ${drawing.error}`);
+      continue;
+    }
+    for (const clip of clipsOfSprites(drawing.sprites)) {
+      if (!drawn.has(clip)) drawn.set(clip, path);
+    }
+  }
+
   const asked = manifest.requires?.animation?.clips ?? [];
   if (asked.length) {
     const have = new Set<string>();
@@ -148,10 +173,16 @@ export function checkGame(files: GameFiles): GameReport {
       if (isRecord(asset) && isRecord(asset.clips))
         for (const c of Object.keys(asset.clips)) have.add(c);
     }
-    const missing = asked.filter((c) => !have.has(c));
+    const unpacked = asked.filter((c) => !have.has(c) && drawn.has(c));
+    if (unpacked.length) {
+      report.warnings.push(
+        `${unpacked.length} of the ${asked.length} required clips are drawn but not packed yet: ${unpacked.map((c) => `${c} (${drawn.get(c)})`).join(", ")}.`
+      );
+    }
+    const missing = asked.filter((c) => !have.has(c) && !drawn.has(c));
     if (missing.length) {
       report.warnings.push(
-        `${missing.length} of the ${asked.length} required clips are in no sheet or animation (the game draws its own): ${missing.join(", ")}.`
+        `${missing.length} of the ${asked.length} required clips are in no sheet, animation or drawing (the game draws its own): ${missing.join(", ")}.`
       );
     }
   }

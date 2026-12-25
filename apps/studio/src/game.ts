@@ -1,6 +1,11 @@
 import {
   assetPlace,
+  checkGame,
+  ldtkText,
+  levelsFromLdtk,
+  nextLevelName,
   readsLdtk,
+  starterLdtk,
   type GameManifest,
   type ManifestKind,
   type Requirements,
@@ -17,16 +22,19 @@ import {
   listWorkFiles,
   openGameFolder,
   openInDesktop,
+  readGameFiles,
   rememberGame,
   sendFileToTool,
   starterManifest,
   toolForFile,
+  writeGameFiles,
   type DirectoryHandleLike,
   type FileHandleLike,
   type GameInfo,
   activateGame,
   closeGame,
 } from "@gs2d/workspace";
+import { drawingNames, isDrawingPath } from "../../packer/src/io/drawings";
 
 /*
  * The hub's Game section (roadmap 12.2): the game the studio works for,
@@ -110,15 +118,36 @@ function placesTable(manifest: GameManifest): HTMLElement {
   );
 }
 
-/** Downloads a starting gs2d.json to put in a game's folder. */
-function downloadStarter(): void {
-  const text = `${JSON.stringify(starterManifest("My game"), null, 2)}\n`;
+function download(name: string, text: string): void {
   const link = el("a", {
     href: URL.createObjectURL(new Blob([text], { type: "application/json" })),
-    download: "gs2d.json",
+    download: name,
   });
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
+
+/** Downloads a starting gs2d.json to put in a game's folder. */
+const downloadStarter = () =>
+  download("gs2d.json", `${JSON.stringify(starterManifest("My game"), null, 2)}\n`);
+
+/** The levels of a game's LDtk projects: every name in use, and a project to start others from. */
+function ldtkLevels(files: ReadonlyMap<string, string>): { names: string[]; like?: unknown } {
+  const names: string[] = [];
+  let like: unknown;
+  for (const [path, text] of files) {
+    if (!path.endsWith(".ldtk")) continue;
+    names.push(path.slice(path.lastIndexOf("/") + 1, -".ldtk".length));
+    try {
+      const project: unknown = JSON.parse(text);
+      const { levels } = levelsFromLdtk(project);
+      names.push(...levels.map((l) => l.id));
+      if (levels.length) like ??= project;
+    } catch {
+      // The check names it.
+    }
+  }
+  return { names, like };
 }
 
 /** A game opened as a folder: its handle is a folder's. */
@@ -295,8 +324,74 @@ export class GameSection {
     this.say(`Forgot ${name}.`);
   }
 
+  /** Whether the open game's levels are LDtk projects, so New offers one. */
+  get readsLdtk(): boolean {
+    return this.game?.manifest ? readsLdtk(this.game.manifest) : false;
+  }
+
+  /**
+   * Writes a new LDtk project into the game's levels folder, with the game's
+   * layers, values and entities, and opens it. Without the game's folder the
+   * file is downloaded. Returns what happened.
+   */
+  async newLdtkLevel(): Promise<string> {
+    const { game } = this;
+    if (!game?.manifest) return "Open a game first.";
+    const { manifest } = game;
+    const newId = () => crypto.randomUUID();
+    const dir = folderOf(game);
+    if (!dir) {
+      const level = nextLevelName([]);
+      download(`${level}.ldtk`, ldtkText(starterLdtk(manifest, { level, newId })));
+      return `Downloaded ${level}.ldtk; put it in the game's levels folder.`;
+    }
+    if (!(await folderPermission(dir, "readwrite"))) return "The folder can't be written.";
+    const { names, like } = ldtkLevels(await readGameFiles({ ...game, dir }));
+    const level = nextLevelName(names);
+    const place = assetPlace(manifest, "level")!;
+    const path = `${place.dir ? `${place.dir}/` : ""}${place.file.replace("{id}", level)}`;
+    await writeGameFiles(dir, [
+      { path, data: ldtkText(starterLdtk(manifest, { level, newId, like })) },
+    ]);
+    this.render();
+    if (!manifest.devServer) return `Wrote ${path}; open it in LDtk.`;
+    return `Wrote ${path}. ${(await openInDesktop(manifest.devServer, path, "LDtk")).message}`;
+  }
+
+  /** Checks the game's files against its gs2d.json, as `vp run game:check` does. */
+  private async showCheck(list: HTMLElement): Promise<void> {
+    const { game } = this;
+    const dir = folderOf(game);
+    if (!game || !dir) return;
+    const folder = { ...game, dir };
+    list.replaceChildren(el("p", { className: "hint", textContent: "Checking…" }));
+    let report;
+    try {
+      const drawings = await Promise.all(
+        (await listWorkFiles(folder, isDrawingPath)).map(async ({ path, handle }) => {
+          const bytes = new Uint8Array(await (await handle.getFile()).arrayBuffer());
+          return [path, await drawingNames(bytes, path)] as const;
+        })
+      );
+      report = checkGame(await readGameFiles(folder), new Map(drawings));
+    } catch (error) {
+      report = { errors: [`It couldn't be checked: ${(error as Error).message}`], warnings: [] };
+    }
+    const { errors, warnings } = report;
+    const lines = (className: string, texts: readonly string[]) =>
+      texts.length
+        ? [el("ul", { className }, ...texts.map((textContent) => el("li", { textContent })))]
+        : [];
+    list.replaceChildren(
+      ...lines("game-problems", errors),
+      ...lines("game-notes", warnings),
+      ...(errors.length ? [] : [el("p", { className: "hint", textContent: "No problems." })]),
+      this.button("Check again", () => this.showCheck(list), "checkGame")
+    );
+  }
+
   /** The work files in the game's folder, each opening in its tool. */
-  private async showWorkFiles(list: HTMLElement, ask: boolean): Promise<void> {
+  private async showWorkFiles(list: HTMLElement, check: HTMLElement, ask: boolean): Promise<void> {
     const game = this.game;
     const dir = folderOf(game);
     if (!game || !dir) return;
@@ -306,10 +401,16 @@ export class GameSection {
         : (await dir.queryPermission({ mode: "readwrite" })) === "granted";
     if (!granted) {
       list.replaceChildren(
-        this.button("Show its work files", () => this.showWorkFiles(list, true), "showWorkFiles")
+        this.button(
+          "Show its work files",
+          () => this.showWorkFiles(list, check, true),
+          "showWorkFiles"
+        )
       );
       return;
     }
+    check.hidden = false;
+    void this.showCheck(check.querySelector<HTMLElement>(".game-check-list")!);
     const files = await listWorkFiles(
       { ...game, dir },
       (name) => toolForFile(name) !== null || desktopToolFor(name) !== null
@@ -425,8 +526,14 @@ export class GameSection {
     const { record, manifest, errors } = game;
     const dir = folderOf(game);
     const workList = el("div", { className: "game-work" });
+    const check = el(
+      "div",
+      { className: "game-check", hidden: true },
+      el("h3", { className: "game-sub", textContent: "Check" }),
+      el("div", { className: "game-check-list" })
+    );
     const workFiles: HTMLElement[] = dir
-      ? [el("h3", { className: "game-sub", textContent: "Work files" }), workList]
+      ? [el("h3", { className: "game-sub", textContent: "Work files" }), workList, check]
       : manifest?.workFiles
         ? [
             el(
@@ -478,6 +585,6 @@ export class GameSection {
       ...this.otherGames(),
       status
     );
-    if (dir && manifest) void this.showWorkFiles(workList, false);
+    if (dir && manifest) void this.showWorkFiles(workList, check, false);
   }
 }

@@ -191,6 +191,35 @@ export async function listWorkFiles(
   return [...found.values()].sort((a, b) => a.path.localeCompare(b.path));
 }
 
+/**
+ * The files of the game's asset folders, for checking it (`checkGame`): the
+ * text of the JSON and LDtk ones, an empty text for the others.
+ */
+export async function readGameFiles({ dir, manifest }: GameFolder): Promise<Map<string, string>> {
+  const files = new Map<string, string>();
+  files.set(MANIFEST_NAME, await (await (await dir.getFileHandle(MANIFEST_NAME)).getFile()).text());
+  if (!manifest) return files;
+  const kinds = Object.keys(manifest.assets) as ManifestKind[];
+  const folders = new Set(kinds.map((kind) => assetPlace(manifest, kind)?.dir ?? ""));
+  for (const base of folders) {
+    let folder: DirectoryHandleLike;
+    try {
+      folder = await folderAt(dir, base, false);
+    } catch {
+      continue; // not made yet
+    }
+    for await (const entry of folder.values()) {
+      if (entry.kind !== "file") continue;
+      const read = /\.(json|ldtk)$/.test(entry.name);
+      files.set(
+        base ? `${base}/${entry.name}` : entry.name,
+        read ? await (await entry.getFile()).text() : ""
+      );
+    }
+  }
+  return files;
+}
+
 /** A path for a kind's asset, joined from its place in the manifest. */
 export function placePath(manifest: GameManifest, kind: ManifestKind, name: string): string | null {
   const place = assetPlace(manifest, kind);

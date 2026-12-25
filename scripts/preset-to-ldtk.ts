@@ -17,6 +17,13 @@ import process from "node:process";
 import { fileURLToPath } from "node:url";
 import { deserializeProject } from "../apps/levels/src/io/projectFile";
 import { layerIdFor } from "../apps/levels/src/model/LevelProject";
+import {
+  ldtkEntityDef,
+  ldtkLayerDef,
+  ldtkLayerInstance,
+  ldtkProject,
+  ldtkText,
+} from "../packages/contracts/src/ldtkStarter";
 import type { EntityDef, EntityInstance, EnumDef, FieldDef } from "../apps/levels/src/model/types";
 
 const out = process.argv[2];
@@ -166,181 +173,75 @@ const fieldInstance = (f: FieldDef, given: unknown) => {
   };
 };
 
-const layerDefs = layers.map((def) => ({
-  __type: def.type,
-  identifier: def.identifier,
-  type: def.type,
-  uid: def.uid,
-  doc: null,
-  uiColor: null,
-  gridSize: TILE,
-  guideGridWid: 0,
-  guideGridHei: 0,
-  displayOpacity: 1,
-  inactiveOpacity: 0.6,
-  hideInList: false,
-  hideFieldsWhenInactive: true,
-  canSelectWhenInactive: true,
-  renderInWorldView: true,
-  pxOffsetX: offsetOf(def.uid),
-  pxOffsetY: 0,
-  parallaxFactorX: 0,
-  parallaxFactorY: 0,
-  parallaxScaling: true,
-  requiredTags: [],
-  excludedTags: [],
-  autoTilesKilledByOtherLayerUid: null,
-  uiFilterTags: [],
-  useAsyncRender: false,
-  intGridValues:
-    def.type === "IntGrid"
-      ? def.intGridValues.map((v) => ({
-          value: v.value,
-          identifier: v.identifier,
-          color: v.color.toUpperCase(),
-          tile: null,
-          groupUid: 0,
-        }))
-      : [],
-  intGridValuesGroups: [],
-  autoRuleGroups: [],
-  autoSourceLayerDefUid: null,
-  tilesetDefUid: null,
-  tilePivotX: 0,
-  tilePivotY: 0,
-  biomeFieldUid: null,
-}));
+const layerDefs = layers.map((def) =>
+  ldtkLayerDef({
+    uid: def.uid,
+    name: def.identifier,
+    type: def.type,
+    cell: TILE,
+    offsetX: offsetOf(def.uid),
+    values:
+      def.type === "IntGrid" ? def.intGridValues.map((v) => ({ ...v, name: v.identifier })) : [],
+  })
+);
 
-const entityDefs = entities.map((def) => ({
-  identifier: def.identifier,
-  uid: def.uid,
-  tags: [],
-  exportToToc: false,
-  allowOutOfBounds: false,
-  doc: null,
-  width: def.width,
-  height: def.height,
-  resizableX: false,
-  resizableY: false,
-  minWidth: null,
-  maxWidth: null,
-  minHeight: null,
-  maxHeight: null,
-  keepAspectRatio: false,
-  tileOpacity: 1,
-  fillOpacity: 0.4,
-  lineOpacity: 1,
-  hollow: false,
-  color: def.color.toUpperCase(),
-  renderMode: def.shape === "ellipse" ? "Ellipse" : "Rectangle",
-  showName: !Object.values(EDIBLE).includes(def), // hundreds of names would cover the maze
-  tilesetId: null,
-  tileRenderMode: "FitInside",
-  tileRect: null,
-  uiTileRect: null,
-  nineSliceBorders: [],
-  maxCount: def.maxPerLevel ?? 0,
-  limitScope: "PerLevel",
-  limitBehavior: "MoveLastOne",
-  pivotX: def.pivotX,
-  pivotY: def.pivotY,
-  fieldDefs: def.fields.map(fieldDef),
-}));
+const entityDefs = entities.map((def) =>
+  ldtkEntityDef({
+    uid: def.uid,
+    name: def.identifier,
+    color: def.color,
+    width: def.width,
+    height: def.height,
+    ellipse: def.shape === "ellipse",
+    showName: !Object.values(EDIBLE).includes(def), // hundreds of names would cover the maze
+    max: def.maxPerLevel,
+    pivotX: def.pivotX,
+    pivotY: def.pivotY,
+    fieldDefs: def.fields.map(fieldDef),
+  })
+);
 
-const layerInstances = layers.map((def) => ({
-  __identifier: def.identifier,
-  __type: def.type,
-  __cWid: level.width,
-  __cHei: level.height,
-  __gridSize: TILE,
-  __opacity: 1,
-  __pxTotalOffsetX: offsetOf(def.uid),
-  __pxTotalOffsetY: 0,
-  __tilesetDefUid: null,
-  __tilesetRelPath: null,
-  iid: randomUUID(),
-  levelId: level.uid,
-  layerDefUid: def.uid,
-  pxOffsetX: 0,
-  pxOffsetY: 0,
-  visible: true,
-  optionalRules: [],
-  intGridCsv:
-    def.type === "IntGrid" ? Array.from(level.doc.getLayer(layerIdFor(def.uid))!.data) : [],
-  autoLayerTiles: [],
-  seed: 1,
-  overrideTilesetUid: null,
-  gridTiles: [],
-  entityInstances: [...toEat, ...level.entities]
-    .filter((e) => layerOf(e) === def.uid)
-    .map((e) => {
-      const type = entities.find((d) => d.uid === e.defUid)!;
-      return {
-        __identifier: type.identifier,
-        __grid: [Math.floor((e.x - offsetOf(def.uid)) / TILE), Math.floor(e.y / TILE)],
-        __pivot: [type.pivotX, type.pivotY],
-        __tags: [],
-        __tile: null,
-        __smartColor: type.color.toUpperCase(),
-        iid: randomUUID(),
-        width: type.width,
-        height: type.height,
-        defUid: type.uid,
-        px: [e.x - offsetOf(def.uid), e.y],
-        fieldInstances: type.fields.map((f) => fieldInstance(f, e.fields[f.uid])),
-        __worldX: e.x,
-        __worldY: e.y,
-      };
-    }),
-}));
+const layerInstances = layers.map((def, i) =>
+  ldtkLayerInstance({
+    def: layerDefs[i],
+    levelUid: level.uid,
+    columns: level.width,
+    rows: level.height,
+    newId: randomUUID,
+    cells: def.type === "IntGrid" ? Array.from(level.doc.getLayer(layerIdFor(def.uid))!.data) : [],
+    entities: [...toEat, ...level.entities]
+      .filter((e) => layerOf(e) === def.uid)
+      .map((e) => {
+        const type = entities.find((d) => d.uid === e.defUid)!;
+        return {
+          __identifier: type.identifier,
+          __grid: [Math.floor((e.x - offsetOf(def.uid)) / TILE), Math.floor(e.y / TILE)],
+          __pivot: [type.pivotX, type.pivotY],
+          __tags: [],
+          __tile: null,
+          __smartColor: type.color.toUpperCase(),
+          iid: randomUUID(),
+          width: type.width,
+          height: type.height,
+          defUid: type.uid,
+          px: [e.x - offsetOf(def.uid), e.y],
+          fieldInstances: type.fields.map((f) => fieldInstance(f, e.fields[f.uid])),
+          __worldX: e.x,
+          __worldY: e.y,
+        };
+      }),
+  })
+);
 
-const bg = project.levelBackground(level).toUpperCase();
-const ldtk = {
-  __header__: {
-    fileType: "LDtk Project JSON",
-    app: "LDtk",
-    doc: "https://ldtk.io/json",
-    schema: "https://ldtk.io/files/JSON_SCHEMA.json",
-    appAuthor: "Sebastien 'deepnight' Benard",
-    appVersion: "1.5.3",
-    url: "https://ldtk.io",
-  },
-  iid: randomUUID(),
-  jsonVersion: "1.5.3",
-  appBuildId: 473702,
-  nextUid: 1000,
-  identifierStyle: "Free",
-  toc: [],
-  worldLayout: "Free",
-  worldGridWidth: level.width * TILE,
-  worldGridHeight: level.height * TILE,
-  defaultLevelWidth: level.width * TILE,
-  defaultLevelHeight: level.height * TILE,
-  defaultPivotX: 0.5,
-  defaultPivotY: 0.5,
-  defaultGridSize: TILE,
-  defaultEntityWidth: 16,
-  defaultEntityHeight: 16,
-  bgColor: "#40465B",
-  defaultLevelBgColor: bg,
-  minifyJson: false,
-  externalLevels: false,
-  exportTiled: false,
-  simplifiedExport: false,
-  imageExportMode: "None",
-  exportLevelBg: true,
-  pngFilePattern: null,
-  backupOnSave: false,
-  backupLimit: 10,
-  backupRelPath: null,
-  levelNamePattern: "level_%idx",
-  tutorialDesc: null,
-  customCommands: [],
-  flags: [],
+const ldtk = ldtkProject({
+  newId: randomUUID,
+  cell: TILE,
+  width: level.width * TILE,
+  height: level.height * TILE,
+  background: project.levelBackground(level).toUpperCase(),
   defs: {
     layers: [...layerDefs].reverse(), // LDtk lists the top layer first
     entities: entityDefs,
-    tilesets: [],
     enums: enums.map((e) => ({
       identifier: e.identifier,
       uid: e.uid,
@@ -354,37 +255,16 @@ const ldtk = {
       externalFileChecksum: null,
       tags: [],
     })),
-    externalEnums: [],
     levelFields: levelFields.map(fieldDef),
   },
-  levels: [
-    {
-      identifier: level.identifier,
-      iid: randomUUID(),
-      uid: level.uid,
-      worldX: 0,
-      worldY: 0,
-      worldDepth: 0,
-      pxWid: level.width * TILE,
-      pxHei: level.height * TILE,
-      __bgColor: bg,
-      bgColor: null,
-      useAutoIdentifier: false,
-      bgRelPath: null,
-      bgPos: null,
-      bgPivotX: 0.5,
-      bgPivotY: 0.5,
-      __smartColor: "#ADADB5",
-      __bgPos: null,
-      externalRelPath: null,
-      fieldInstances: levelFields.map((f) => fieldInstance(f, level.fields[f.uid])),
-      layerInstances: [...layerInstances].reverse(),
-      __neighbours: [],
-    },
-  ],
-  worlds: [],
-  dummyWorldIid: randomUUID(),
-};
+  level: {
+    identifier: level.identifier,
+    iid: randomUUID(),
+    uid: level.uid,
+    fieldInstances: levelFields.map((f) => fieldInstance(f, level.fields[f.uid])),
+    layerInstances: [...layerInstances].reverse(),
+  },
+});
 
-writeFileSync(out, `${JSON.stringify(ldtk, null, "\t")}\n`, { flag: "wx" });
+writeFileSync(out, ldtkText(ldtk), { flag: "wx" });
 console.log("Wrote", out);

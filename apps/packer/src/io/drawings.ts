@@ -79,3 +79,15 @@ export function ownSprites(
     clash: taken.size > 0,
   };
 }
+
+/** What a drawing gives, for checking a game (`checkGame`): its sprite names, or why it can't be read. */
+export async function drawingNames(
+  bytes: Uint8Array,
+  path: string
+): Promise<{ sprites: string[] } | { error: string }> {
+  try {
+    return { sprites: (await drawingSprites(bytes, path)).sprites.map((s) => s.name) };
+  } catch (error) {
+    return { error: (error as Error).message };
+  }
+}

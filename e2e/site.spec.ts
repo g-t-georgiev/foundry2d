@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 
 /**
@@ -451,6 +452,98 @@ test("the hub opens LDtk and Aseprite files through the game's dev server", asyn
   await maze.click();
   await expect(section.getByRole("status")).toHaveText("Opening levels/maze.ldtk in LDtk.");
   expect(asked).toEqual({ path: "levels/maze.ldtk" });
+});
+
+test("the hub checks a game and starts LDtk levels for it", async ({ page }) => {
+  const drawing = await readFile("packages/formats/tests/fixtures/aseprite/layers.aseprite");
+  await page.addInitScript(() => {
+    Object.assign(window, {
+      showDirectoryPicker: async () =>
+        (await navigator.storage.getDirectory()).getDirectoryHandle("check-game", { create: true }),
+    });
+  });
+  await page.goto("./");
+  await hubReady(page);
+  await expect(page.locator("#newLdtk")).toHaveCount(0); // no game reads LDtk yet
+  await page.evaluate(
+    async (bytes) => {
+      const root = await navigator.storage.getDirectory();
+      const game = await root.getDirectoryHandle("check-game", { create: true });
+      const put = async (dir: FileSystemDirectoryHandle, name: string, data: BlobPart) => {
+        const file = await (await dir.getFileHandle(name, { create: true })).createWritable();
+        await file.write(new Blob([data]));
+        await file.close();
+      };
+      const manifest = {
+        version: 1,
+        game: "Maze",
+        contracts: { level: 2, spritesheet: 1 },
+        assets: { level: "levels", spritesheet: "sprites" },
+        workFiles: "art",
+        requires: {
+          animation: { clips: ["player.move.left", "player.death"] },
+          level: { grids: { collision: ["wall", "gate"] }, entities: ["Player"] },
+        },
+      };
+      await put(game, "gs2d.json", JSON.stringify(manifest));
+      const art = await game.getDirectoryHandle("art", { create: true });
+      await put(art, "hero.aseprite", new Uint8Array(bytes));
+      await put(art, "broken.aseprite", "nope");
+    },
+    [...drawing]
+  );
+
+  const section = page.locator("#gameSection");
+  await section.getByRole("button", { name: "Open game folder…" }).click();
+  const check = section.locator(".game-check");
+  await expect(check.locator(".game-problems li")).toHaveText([/^art\/broken\.aseprite: /]);
+  await expect(check.locator(".game-notes")).toContainText(
+    "drawn but not packed yet: player.move.left (art/hero.aseprite)"
+  );
+  await expect(check.locator(".game-notes")).toContainText(
+    "in no sheet, animation or drawing (the game draws its own): player.death"
+  );
+
+  // A starter from what gs2d.json asks for; the next one follows the game's own project.
+  const levels = () =>
+    page.evaluate(async () => {
+      const root = await navigator.storage.getDirectory();
+      const game = await root.getDirectoryHandle("check-game");
+      const dir = await game.getDirectoryHandle("levels");
+      type Project = { defs: { layers: { identifier: string }[] } };
+      const found: Record<string, Project> = {};
+      for await (const [name, file] of dir.entries())
+        found[name] = JSON.parse(
+          await (await (file as FileSystemFileHandle).getFile()).text()
+        ) as Project;
+      return found;
+    });
+  const column = page.locator(".tool-column", { hasText: "LDtk" });
+  await column.getByRole("button", { name: /New level file/ }).click();
+  await expect(column.getByRole("status")).toHaveText(
+    "Wrote levels/level_1.ldtk; open it in LDtk."
+  );
+  await expect(section.locator(".game-files")).toContainText("levels/level_1.ldtk");
+  const first = (await levels())["level_1.ldtk"];
+  expect(first.defs.layers.map((l) => l.identifier)).toEqual(["entities", "collision"]);
+
+  // Without a value the game needs, the check names the file and the level.
+  await page.evaluate(async () => {
+    const root = await navigator.storage.getDirectory();
+    const dir = await (await root.getDirectoryHandle("check-game")).getDirectoryHandle("levels");
+    const handle = await dir.getFileHandle("level_1.ldtk");
+    const text = (await (await handle.getFile()).text()).replace('"gate"', '"door"');
+    const file = await handle.createWritable();
+    await file.write(text);
+    await file.close();
+  });
+  await check.getByRole("button", { name: "Check again" }).click();
+  await expect(check.locator(".game-problems")).toContainText(
+    'levels/level_1.ldtk: Level "level_1": The "collision" grid needs the values: gate.'
+  );
+  await column.getByRole("button", { name: /New level file/ }).click();
+  await expect(column.getByRole("status")).toContainText("Wrote levels/level_2.ldtk");
+  expect(JSON.stringify((await levels())["level_2.ldtk"].defs)).toContain('"door"');
 });
 
 /** Runs one option of a tool's split button, as picking it from its menu does. */

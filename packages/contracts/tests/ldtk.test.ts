@@ -1,6 +1,13 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vite-plus/test";
-import { checkGame, levelsFromLdtk, validateManifest } from "../src";
+import {
+  checkGame,
+  levelsFromLdtk,
+  nextLevelName,
+  starterLdtk,
+  validateManifest,
+  type GameManifest,
+} from "../src";
 
 /** The Arcade maze as an LDtk project (scripts/preset-to-ldtk.ts). */
 const text = readFileSync(new URL("./fixtures/maze.ldtk", import.meta.url), "utf8");
@@ -118,5 +125,55 @@ describe("a game that reads LDtk levels", () => {
     expect(report.errors).toEqual([
       'assets/levels/maze.ldtk: Level "classic": The "collision" grid needs the values: lava.',
     ]);
+  });
+});
+
+describe("a starter project for a game", () => {
+  let n = 0;
+  const options = { level: "level_1", newId: () => `id-${++n}` };
+  const manifest = {
+    version: 1,
+    game: "Maze",
+    contracts: { level: 2 },
+    assets: { level: "levels" },
+    requires: { level: { grids: { collision: ["wall", "gate"] }, entities: ["Player", "Fruit"] } },
+  } as GameManifest;
+
+  it("has the layers, values and entities gs2d.json asks for, and one empty level", () => {
+    const starter = starterLdtk(manifest, options);
+    const { levels, errors } = levelsFromLdtk(starter);
+    expect(errors).toEqual([]);
+    expect(levels).toHaveLength(1);
+    expect(levels[0]).toMatchObject({ id: "level_1", columns: 20, rows: 15, entities: [] });
+    expect(levels[0].grids.collision.values).toEqual({ wall: 1, gate: 2 });
+    expect(levels[0].drawOrder).toEqual(["collision", "entities"]);
+    const { defs } = starter as { defs: { entities: { identifier: string }[] } };
+    expect(defs.entities.map((e) => e.identifier)).toEqual(["Player", "Fruit"]);
+    const files = new Map([
+      ["gs2d.json", JSON.stringify(manifest)],
+      ["levels/level_1.ldtk", JSON.stringify(starter)],
+    ]);
+    expect(checkGame(files).errors).toEqual([]);
+  });
+
+  it("is the game's own project with nothing placed, when it has one", () => {
+    const like = project();
+    const starter = starterLdtk(manifest, { ...options, like }) as ReturnType<typeof project>;
+    expect(starter.defs).toEqual(like.defs); // fields, enums, colours, offsets
+    expect(like).toEqual(project()); // left as it was
+    const [level] = levelsFromLdtk(starter).levels;
+    expect(level).toMatchObject({ id: "level_1", columns: 28, rows: 36, entities: [] });
+    expect(new Set(level.grids.collision.cells)).toEqual(new Set([0]));
+    expect(level.drawOrder).toEqual(["collision", "collectibles", "entities", "actors", "hud"]);
+    expect(level.fields).toEqual(levelsFromLdtk(like).levels[0].fields);
+    const iids = (p: object) => JSON.stringify(p).match(/"iid":"[^"]*"/g)!;
+    expect(iids(starter).filter((id) => iids(like).includes(id))).toEqual([]);
+  });
+
+  it("starts from gs2d.json when the game's project can't be used", () => {
+    const like = { ...project(), externalLevels: true };
+    const starter = starterLdtk(manifest, { ...options, like });
+    expect(levelsFromLdtk(starter).levels[0]).toMatchObject({ columns: 20 });
+    expect(nextLevelName(["classic", "Level_1", "level_3"])).toBe("level_2");
   });
 });
