@@ -11,7 +11,7 @@ import {
   type RgbaImage,
 } from "./raster";
 import { createZip, encodeBmp, encodeGif, type ZipEntry } from "./encoders";
-import { sheetDataFiles, sheetFormat, type SheetFormatId } from "@gs2d/formats";
+import { sheetDataFiles, sheetFormat, type FrameTag, type SheetFormatId } from "@gs2d/formats";
 import { buildSpritesheet, sheetData, type SheetLayout, type Spritesheet } from "./spritesheet";
 
 export type ImageFormat = "png" | "webp" | "webp-lossy" | "jpeg" | "bmp";
@@ -254,10 +254,23 @@ export class ExportController {
     const data = sheetDataFiles(sheetFormat("gs2d"), base, sheetData(sheet), {
       image: imageName,
       scale: 1,
-      frameTags: [{ name: base, from: 0, to: this.sprite.frames.length - 1, direction: "forward" }],
+      frameTags: this.frameTags(base),
     });
     const png = await this.encode(sheet.image, "png", 1, "#000000");
     return [{ name: imageName, data: png }, ...data.map((f) => ({ name: f.name, data: f.text }))];
+  }
+
+  /** The clips of the sheet: the sprite's tags, or all of it under its own name. */
+  private frameTags(name: string): FrameTag[] {
+    const { tags, frames } = this.sprite;
+    if (!tags.length) return [{ name, from: 0, to: frames.length - 1, direction: "forward" }];
+    const directions = ["forward", "reverse", "pingpong", "pingpong"] as const;
+    return tags.map(({ name, from, to, direction }) => ({
+      name,
+      from,
+      to,
+      direction: directions[direction] ?? "forward",
+    }));
   }
 
   /** Exports the spritesheet PNG plus its data file in the chosen format. Returns a summary. */
@@ -271,9 +284,7 @@ export class ExportController {
       ? sheetDataFiles(format, base, sheetData(sheet), {
           image: imageName,
           scale: options.scale,
-          frameTags: [
-            { name: base, from: 0, to: this.sprite.frames.length - 1, direction: "forward" },
-          ],
+          frameTags: this.frameTags(base),
         })
       : [];
 

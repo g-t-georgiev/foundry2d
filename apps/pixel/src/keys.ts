@@ -138,4 +138,5 @@ export function bindKeys(keymap: Keymap, app: Application): void {
   });
   keymap.bind("shift+n", () => app.addFrame(false), { label: "New frame", group });
   keymap.bind("shift+d", () => app.addFrame(true), { label: "Duplicate frame", group });
+  keymap.bind("shift+t", () => void app.addTag(), { label: "New tag (a clip)", group });
 }

@@ -1,4 +1,5 @@
 import type { Sprite } from "../model/Sprite";
+import { tagRows } from "../model/tags";
 import { FrameCompositor, fitScale } from "./frameRendering";
 
 export interface TimelineHooks {
@@ -11,6 +12,8 @@ export interface TimelineHooks {
   setDuration(ms: number | null): void;
   setFps(fps: number): void;
   setOnionSkin(enabled: boolean): void;
+  addTag(): void;
+  editTag(index: number): void;
 }
 
 const THUMB = 48;
@@ -21,6 +24,7 @@ const THUMB = 48;
  */
 export default class TimelineView {
   private readonly list: HTMLElement;
+  private readonly tags: HTMLElement;
   private readonly durationInput: HTMLInputElement;
   private readonly fpsInput: HTMLInputElement;
   private readonly onion: HTMLInputElement;
@@ -35,6 +39,7 @@ export default class TimelineView {
   ) {
     const $ = <T extends Element>(sel: string) => root.querySelector<T>(sel)!;
     this.list = $("#framesList");
+    this.tags = $("#tagsList");
     this.durationInput = $("#frameDuration");
     this.fpsInput = $("#spriteFps");
     this.onion = $("#onionSkin");
@@ -58,11 +63,18 @@ export default class TimelineView {
         case "right":
           hooks.move("right");
           break;
+        case "tag":
+          hooks.addTag();
+          break;
       }
     });
     this.list.addEventListener("click", (ev) => {
       const item = (ev.target as Element).closest<HTMLElement>("[data-index]");
       if (item) hooks.select(Number(item.dataset.index));
+    });
+    this.tags.addEventListener("click", (ev) => {
+      const item = (ev.target as Element).closest<HTMLElement>("[data-tag]");
+      if (item) hooks.editTag(Number(item.dataset.tag));
     });
     this.durationInput.addEventListener("change", () => {
       const raw = this.durationInput.value.trim();
@@ -101,6 +113,7 @@ export default class TimelineView {
       return item;
     });
     this.list.replaceChildren(...items);
+    this.renderTags(sprite);
     this.compositor.prune(sprite.frames);
     sprite.frames.forEach((_, i) => this.pendingThumbs.add(i));
     this.scheduleThumbs();
@@ -120,6 +133,25 @@ export default class TimelineView {
     set("delete", sprite.frames.length > 1);
     set("left", current > 0);
     set("right", current < sprite.frames.length - 1);
+  }
+
+  /** The tags as bars over their frames; a click edits one. */
+  private renderTags({ tags }: Sprite): void {
+    const rows = tagRows(tags);
+    this.tags.replaceChildren(
+      ...tags.map((tag, i) => {
+        const item = document.createElement("button");
+        item.className = "tag";
+        item.dataset.tag = String(i);
+        item.textContent = tag.name;
+        const range = tag.from === tag.to ? `${tag.from + 1}` : `${tag.from + 1}–${tag.to + 1}`;
+        item.title = `${tag.name} · frames ${range} · click to edit`;
+        item.style.gridColumn = `${tag.from + 1} / ${tag.to + 2}`;
+        item.style.gridRow = String(rows[i] + 1);
+        item.style.setProperty("--tag", `rgb(${tag.color.join(" ")})`);
+        return item;
+      })
+    );
   }
 
   /** Redraws one thumbnail (or all) on the next animation frame. */

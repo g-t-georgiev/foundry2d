@@ -46,7 +46,7 @@ export const TOURS: Tour[] = [
       {
         target: "#timeline",
         title: "Frames",
-        text: "Each frame is one picture of an animation. Shift+N adds one, Shift+D duplicates, comma and full stop switch. Onion skin shows the neighbours faintly.",
+        text: "Each frame is one picture of an animation. Shift+N adds one, Shift+D duplicates, comma and full stop switch. Shift+T tags a range of frames as a clip.",
         link: more("pixel/layers-and-frames"),
       },
       {

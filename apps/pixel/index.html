@@ -338,6 +338,13 @@
             >
               ✕
             </button>
+            <button
+              class="btn btn-small"
+              data-frame-action="tag"
+              title="Name a range of frames as a clip (Shift+T)"
+            >
+              + Tag
+            </button>
             <span class="divider"></span>
             <label class="inline-field" title="Duration of this frame; empty uses the FPS">
               Duration
@@ -351,14 +358,17 @@
             >
             <span class="hint">, and . switch frames</span>
           </div>
-          <div class="frames" id="framesList" role="listbox" aria-label="Frames"></div>
+          <div class="frames-scroll">
+            <div class="tags" id="tagsList" role="group" aria-label="Tags"></div>
+            <div class="frames" id="framesList" role="listbox" aria-label="Frames"></div>
+          </div>
         </section>
       </div>
 
       <aside class="side-column">
         <section class="preview-panel" aria-label="Animation preview">
           <div class="preview-header">
-            <span class="section-title">Preview</span>
+            <span class="section-title">Preview <span id="previewTag"></span></span>
             <button id="previewPlay" class="btn btn-icon"></button>
           </div>
           <div class="preview-box"><canvas id="previewCanvas"></canvas></div>
@@ -378,6 +388,59 @@
 
     <project-browser id="projectBrowser"></project-browser>
     <guided-tour></guided-tour>
+
+    <dialog id="tagDialog" class="dialog dialog-compact" aria-labelledby="tagTitle">
+      <form method="dialog" class="dialog-header">
+        <h2 id="tagTitle">Tag</h2>
+        <button class="btn btn-icon" value="cancel" aria-label="Close">✕</button>
+      </form>
+      <form id="tagForm">
+        <div class="dialog-body">
+          <section>
+            <label class="wide"
+              >Name
+              <input class="input" id="tagName" list="tagClips" autocomplete="off" required />
+            </label>
+            <datalist id="tagClips"></datalist>
+            <label
+              >First frame
+              <input class="input" id="tagFrom" type="number" min="1" step="1" required />
+            </label>
+            <label
+              >Last frame
+              <input class="input" id="tagTo" type="number" min="1" step="1" required />
+            </label>
+            <label
+              >Plays
+              <select class="input" id="tagDirection"></select>
+            </label>
+            <label title="How often it plays; 0 is without end"
+              >Repeats (0: always)
+              <input
+                class="input"
+                id="tagRepeat"
+                type="number"
+                min="0"
+                max="65535"
+                step="1"
+                required
+              />
+            </label>
+            <label>Colour <input class="input" id="tagColor" type="color" /></label>
+            <p class="hint">
+              A tag is a clip: Packer names its sprites after it, and the game plays it by this
+              name.
+            </p>
+          </section>
+        </div>
+        <div class="dialog-footer">
+          <button type="button" class="btn" id="tagDelete">Delete tag</button>
+          <span class="grow"></span>
+          <button type="button" class="btn" id="tagCancel">Cancel</button>
+          <button class="btn btn-primary">Save tag</button>
+        </div>
+      </form>
+    </dialog>
 
     <dialog id="lossDialog" class="dialog dialog-compact" aria-labelledby="lossTitle">
       <form method="dialog" class="dialog-header">

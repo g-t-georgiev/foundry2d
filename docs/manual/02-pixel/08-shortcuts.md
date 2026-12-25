@@ -69,6 +69,7 @@ Ctrl means Cmd on macOS. Letter keys work while the canvas or a panel has the fo
 | . | Next frame |
 | Shift+N | New frame |
 | Shift+D | Duplicate frame |
+| Shift+T | New tag (a clip) |
 
 ### Canvas
 

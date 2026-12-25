@@ -516,6 +516,77 @@ test("opens and saves Aseprite drawings; one with more than it can keep stays as
   expect((await readAsepriteLayers(await read("extras copy.aseprite"))).lost).toEqual([]);
 });
 
+test("tags name ranges of frames as clips: added, changed, played and undone", async ({ page }) => {
+  for (let i = 0; i < 3; i++) await page.keyboard.press("Shift+N");
+  await page.locator("#framesList .frame").nth(1).click();
+  const tags = page.locator("#tagsList .tag");
+  const dialog = page.locator("#tagDialog");
+  const name = dialog.getByLabel("Name");
+
+  await page.keyboard.press("Shift+T");
+  await expect(name).toBeFocused();
+  await page.keyboard.press("Enter"); // no name yet
+  await expect(dialog).toBeVisible();
+  await name.fill("walk");
+  await expect(dialog.getByLabel("First frame")).toHaveValue("2");
+  await expect(dialog.getByLabel("Last frame")).toHaveValue("4");
+  await dialog.getByLabel("Last frame").fill("3");
+  await page.keyboard.press("Enter");
+  await expect(dialog).toBeHidden();
+  await expect(tags).toHaveText(["walk"]);
+  await expect(page.locator("#previewTag")).toHaveText("· walk");
+
+  // The bar lies over its frames.
+  const bar = (await tags.first().boundingBox())!;
+  const second = (await page.locator("#framesList .frame").nth(1).boundingBox())!;
+  const third = (await page.locator("#framesList .frame").nth(2).boundingBox())!;
+  expect(bar.x).toBeCloseTo(second.x, 0);
+  expect(bar.x + bar.width).toBeCloseTo(third.x + third.width, 0);
+
+  // Two tags can't share a name.
+  await page.locator("#framesList .frame").first().click();
+  await expect(page.locator("#previewTag")).toHaveText("");
+  await page.getByRole("button", { name: "+ Tag" }).click();
+  await name.fill("walk");
+  await dialog.getByRole("button", { name: "Save tag" }).click();
+  await expect(dialog).toBeVisible();
+  await name.fill("stand");
+  await dialog.getByRole("button", { name: "Save tag" }).click();
+  await expect(tags).toHaveText(["walk", "stand"]);
+
+  await tags.first().click();
+  await name.fill("player.move");
+  await dialog.getByLabel("Plays").selectOption({ label: "There and back" });
+  await dialog.getByLabel("Repeats").fill("2");
+  await dialog.getByRole("button", { name: "Save tag" }).click();
+  await expect(tags).toHaveText(["player.move", "stand"]);
+  await tags.nth(1).click();
+  await dialog.getByRole("button", { name: "Delete tag" }).click();
+  await expect(tags).toHaveText(["player.move"]);
+  await page.keyboard.press("Control+z");
+  await expect(tags).toHaveText(["player.move", "stand"]);
+
+  // A sheet has a clip per tag.
+  await page.keyboard.press("Control+e");
+  await page.getByRole("tab", { name: "Spritesheet" }).click();
+  await page.locator("#exData").selectOption("gs2d");
+  await page.locator("#exOutput").selectOption("files");
+  const animation = page.waitForEvent("download", (d) =>
+    d.suggestedFilename().endsWith(".animation.json")
+  );
+  await page.locator("#exRun").click();
+  const { clips } = JSON.parse(await readFile(await (await animation).path(), "utf8")) as {
+    clips: Record<string, { playback?: string; frames: unknown[] }>;
+  };
+  expect(Object.keys(clips)).toEqual(["player.move", "stand"]);
+  expect(clips["player.move"]).toMatchObject({ playback: "pingpong" });
+  expect(clips["player.move"].frames).toHaveLength(2);
+
+  // Unsaved tags survive a reload.
+  await reloadAfterRecovery(page);
+  await expect(tags).toHaveText(["player.move", "stand"]);
+});
+
 test("Ctrl+S while typing the name commits it and saves", async ({ page }) => {
   await page.locator("#spriteName").fill("renamed");
   await page.keyboard.press("Control+s");

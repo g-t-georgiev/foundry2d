@@ -209,7 +209,7 @@ export class Sprite {
     return true;
   }
 
-  /** Puts back the tags from before a frame was added or removed (undo). */
+  /** Replaces the tags (tag edits, and undo putting back earlier ones). */
   setTags(tags: readonly SpriteTag[]): void {
     this.tags = tags;
     this.events.emit("frames:changed");

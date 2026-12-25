@@ -631,6 +631,60 @@ test("Send to: a tool open in another tab takes what is sent at once", async ({
   await expect(packer.locator("#statMessage")).toContainText("From Pixel: Added 1 sprite");
 });
 
+test("Send to: tags made in Pixel name the sprites in Packer, and the game suggests clips", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    Object.assign(window, {
+      showDirectoryPicker: async () =>
+        (await navigator.storage.getDirectory()).getDirectoryHandle("tag-game", { create: true }),
+    });
+  });
+  await page.goto("./");
+  await hubReady(page);
+  await page.evaluate(async () => {
+    const root = await navigator.storage.getDirectory();
+    const game = await root.getDirectoryHandle("tag-game", { create: true });
+    const file = await (await game.getFileHandle("gs2d.json", { create: true })).createWritable();
+    await file.write(
+      JSON.stringify({
+        version: 1,
+        game: "Tags",
+        contracts: { spritesheet: 1 },
+        assets: { spritesheet: "sprites" },
+        requires: { animation: { clips: ["player.death", "life"] } },
+      })
+    );
+    await file.close();
+  });
+  const section = page.locator("#gameSection");
+  await section.getByRole("button", { name: "Open game folder…" }).click();
+  await expect(section.locator(".game-name")).toHaveText("Tags");
+  await page.locator("#toolLinks").getByRole("link", { name: "Pixel" }).click();
+  await toolReady(page);
+  await page.keyboard.press("Shift+N");
+  await page.keyboard.press("Shift+T");
+  const clips = page.locator("#tagClips option");
+  await expect(clips).toHaveCount(2);
+  await expect(clips.first()).toHaveAttribute("value", "player.death");
+  await page.locator("#tagName").fill("player.death");
+  await page.locator("#tagFrom").fill("1");
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#tagsList .tag")).toHaveText(["player.death"]);
+
+  await runOption(page, "#sendButton", "packer");
+  await expect(page).toHaveURL(/\/packer\//);
+  await toolReady(page);
+  await expect(page.locator("#statMessage")).toContainText("From Pixel: Added 2 sprites");
+  expect(
+    await page.evaluate(() =>
+      (
+        window as unknown as { foundry: { project: { sprites: { name: string }[] } } }
+      ).foundry.project.sprites.map((s) => s.name)
+    )
+  ).toEqual(["player.death/0", "player.death/1"]);
+});
+
 test("game sessions: tabs work for the game in their address, detached work stays apart", async ({
   page,
   context,

@@ -19,6 +19,8 @@ const app = new Application(
     previewCanvas: $<HTMLCanvasElement>("#previewCanvas"),
     previewToggle: document.querySelector<HTMLButtonElement>("#previewPlay"),
     exportDialog: $<HTMLDialogElement>("#exportDialog"),
+    previewTag: $<HTMLElement>("#previewTag"),
+    tagDialog: $<HTMLDialogElement>("#tagDialog"),
     lossDialog: $<HTMLDialogElement>("#lossDialog"),
     paletteRoot: $<HTMLElement>(".palette").parentElement!,
   },

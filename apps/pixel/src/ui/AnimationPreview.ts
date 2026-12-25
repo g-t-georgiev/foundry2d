@@ -1,8 +1,10 @@
 import type { Sprite } from "../model/Sprite";
+import { tagAt, tagFrames } from "../model/tags";
 import { FrameCompositor, fitScale } from "./frameRendering";
 
 /**
- * Looping animation preview. Each frame is shown for its own duration;
+ * Looping animation preview: the tag the current frame is in, or every
+ * frame when it is in none. Each frame is shown for its own duration;
  * single-frame sprites just show the image. Pausing shows the current frame.
  */
 export default class AnimationPreview {
@@ -10,6 +12,9 @@ export default class AnimationPreview {
   private readonly compositor = new FrameCompositor();
   private playing = true;
   private frame = 0;
+  /** What plays, in order, and where it is. */
+  private order: number[] = [0];
+  private step = 0;
   private frameStart = 0;
   private rafId = 0;
   private dirty = true;
@@ -17,7 +22,9 @@ export default class AnimationPreview {
   constructor(
     private readonly canvas: HTMLCanvasElement,
     private readonly sprite: Sprite,
-    private readonly toggle: HTMLButtonElement | null
+    private readonly toggle: HTMLButtonElement | null,
+    /** Names the tag that plays. */
+    private readonly label: HTMLElement | null = null
   ) {
     this.ctx = canvas.getContext("2d")!;
     toggle?.addEventListener("click", () => this.setPlaying(!this.playing));
@@ -43,6 +50,19 @@ export default class AnimationPreview {
     this.dirty = true;
   }
 
+  /** The tags, the frames or the current frame changed: maybe something else plays now. */
+  updateRange(): void {
+    const { sprite } = this;
+    const tag = tagAt(sprite.tags, sprite.currentIndex);
+    const order = tag ? tagFrames(tag) : sprite.frames.map((_, i) => i);
+    if (this.label) this.label.textContent = tag ? `· ${tag.name}` : "";
+    this.invalidate();
+    if (order.join() === this.order.join()) return;
+    this.order = order;
+    this.step = 0;
+    this.frameStart = performance.now();
+  }
+
   destroy(): void {
     cancelAnimationFrame(this.rafId);
   }
@@ -57,18 +77,20 @@ export default class AnimationPreview {
   private loop(now: number): void {
     this.rafId = requestAnimationFrame(this.loop);
     const { sprite } = this;
-    const count = sprite.frames.length;
+    const { order } = this;
 
-    if (!this.playing || count === 1) {
+    if (!this.playing || sprite.frames.length === 1) {
       if (this.frame !== sprite.currentIndex) {
         this.frame = sprite.currentIndex;
         this.dirty = true;
       }
     } else {
-      if (this.frame >= count) this.frame = 0;
-      if (now - this.frameStart >= sprite.frameDuration(this.frame)) {
-        this.frame = (this.frame + 1) % count;
+      if (now - this.frameStart >= sprite.frameDuration(order[this.step])) {
+        this.step = (this.step + 1) % order.length;
         this.frameStart = now;
+      }
+      if (this.frame !== order[this.step]) {
+        this.frame = order[this.step];
         this.dirty = true;
       }
     }

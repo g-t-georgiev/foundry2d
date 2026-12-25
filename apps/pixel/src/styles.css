@@ -207,11 +207,66 @@ layers-panel {
   color: var(--muted);
 }
 
+.frames-scroll {
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+
 .frames {
   display: flex;
   gap: 6px;
-  overflow-x: auto;
-  padding-bottom: 2px;
+}
+
+/* One column per frame, as wide as the frames under them. */
+.tags {
+  display: grid;
+  grid-auto-columns: 60px;
+  gap: 2px 6px;
+  width: max-content;
+  margin-bottom: 4px;
+}
+
+.tags:empty {
+  display: none;
+}
+
+.tag {
+  min-width: 0;
+  height: 16px;
+  padding: 0 5px;
+  overflow: hidden;
+  font: inherit;
+  font-size: 11px;
+  line-height: 14px;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: inherit;
+  background: color-mix(in srgb, var(--tag) 35%, var(--panel));
+  border: 1px solid var(--theme-border-color);
+  border-left: 4px solid var(--tag);
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+.tag:hover {
+  border-color: var(--accent);
+}
+
+/* As it is written: clip names tell capitals apart. */
+#previewTag {
+  text-transform: none;
+  letter-spacing: normal;
+  color: var(--muted);
+  font-weight: normal;
+}
+
+#tagForm .wide {
+  grid-column: 1 / -1;
+}
+
+#tagForm .grow {
+  flex: 1;
 }
 
 .frame {

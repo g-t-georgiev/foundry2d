@@ -58,7 +58,7 @@ A moment after each change, the app keeps a snapshot of your unsaved work. If th
 
 Work moves between the tools without saving and opening files by hand:
 
-- **Pixel → Packer:** the sprite's frames are added to the pack as sprites (`name_0`, `name_1`…, or `name` for one frame). Sending again updates them.
+- **Pixel → Packer:** the sprite's frames are added to the pack as sprites (`name_0`, `name_1`…, or `name` for one frame; with tags, `tag/0`, `tag/1`…). Sending again updates them.
 - **Pixel → Levels:** the sprite becomes a tileset, its frames side by side; sending again updates the tileset of the same name, and every placed tile shows the new art.
 - **Send to game** (Pixel, Packer, Levels): writes the game-ready files into the current game's folder now, wherever the work file is (see [Your game's gs2d.json](04-game-manifest.md)).
 

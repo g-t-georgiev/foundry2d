@@ -29,7 +29,7 @@ One game is open at a time. A tool opened from the start page while a game is op
 
 Work files belong in the game's repository, next to its code. Save one inside the game's folder from a tab that works for the game (a tool's **Save as file** starts in the `workFiles` folder) and every save, **Ctrl+S** included, also writes the game-ready files where `gs2d.json` says:
 
-- **Pixel:** the sprite as a horizontal strip of every frame at 1×, its sheet (`.sheet.json`) and one clip of every frame named after the sprite (`.animation.json`). A drawing with tags is left to Packer, since each tag is a clip of its own.
+- **Pixel:** the sprite as a horizontal strip of every frame at 1×, its sheet (`.sheet.json`) and one clip of every frame named after the sprite (`.animation.json`). A drawing with tags isn't exported on save, so its clips don't end up in the game twice: Packer packs them. **Send to game** still writes it, with a clip per tag.
 - **Packer:** every sheet's image, its sheet and its animations, at 1× in the pack's image format (sprites are drawn at the game's size; the pack's other scales are for engine exports).
 - **Levels:** every level (`.level.json`), and each tileset its tile layers use as a sheet with its image.
 

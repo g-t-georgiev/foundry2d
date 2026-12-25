@@ -32,6 +32,7 @@ import {
   type GameFile,
   sendToGame,
   addressGameId,
+  linkedGame,
   mountGameBadge,
 } from "@gs2d/workspace";
 import { AsepriteError } from "@gs2d/formats";
@@ -50,6 +51,7 @@ import LayersController from "./ui/LayersController";
 import TimelineView from "./ui/TimelineView";
 import AnimationPreview from "./ui/AnimationPreview";
 import ExportDialog from "./ui/ExportDialog";
+import TagDialog from "./ui/TagDialog";
 import { ExportController } from "./export/ExportController";
 import { PaletteController } from "./ui/PaletteController";
 import { ClipboardController } from "./editing/ClipboardController";
@@ -60,8 +62,10 @@ import {
   MoveFrameCommand,
   RemoveFrameCommand,
   SetFrameDurationCommand,
+  SetTagsCommand,
   resizeAllFrames,
 } from "./model/commands";
+import { newTag } from "./model/tags";
 import { renderThumbnail } from "./io/thumbnail";
 import {
   LEGACY_EXTENSIONS,
@@ -90,6 +94,8 @@ export interface ApplicationElements {
   previewCanvas: HTMLCanvasElement;
   previewToggle: HTMLButtonElement | null;
   exportDialog: HTMLDialogElement;
+  previewTag: HTMLElement;
+  tagDialog: HTMLDialogElement;
   lossDialog: HTMLDialogElement;
   paletteRoot: HTMLElement;
 }
@@ -137,6 +143,7 @@ export default class Application implements ApplicationContext {
   private readonly lossDialog: { dialog: HTMLDialogElement; name: HTMLElement; list: HTMLElement };
   private readonly palette: PaletteController;
   private readonly exportDialog: ExportDialog;
+  private readonly tagDialog: TagDialog;
   private name = DEFAULT_NAME;
   /** True while a sprite is being loaded, so load-time events don't mark it dirty. */
   private loading = false;
@@ -180,13 +187,16 @@ export default class Application implements ApplicationContext {
       move: (direction) => this.moveFrame(direction),
       setDuration: (ms) => this.setFrameDuration(ms),
       setFps: (fps) => this.sprite.setFps(fps),
+      addTag: () => void this.addTag(),
+      editTag: (index) => void this.editTag(index),
       setOnionSkin: (enabled) =>
         applicationStore.dispatch(ApplicationStateActions.ToggleOnionSkin, { enabled }),
     });
     this.preview = new AnimationPreview(
       elements.previewCanvas,
       this.sprite,
-      elements.previewToggle
+      elements.previewToggle,
+      elements.previewTag
     );
     this.exporter = new ExportController(
       this.sprite,
@@ -197,6 +207,7 @@ export default class Application implements ApplicationContext {
     this.exportDialog = new ExportDialog(elements.exportDialog, this.exporter, (message) =>
       notify(message, 3500)
     );
+    this.tagDialog = new TagDialog(elements.tagDialog);
     this.lossDialog = {
       dialog: elements.lossDialog,
       name: elements.lossDialog.querySelector("#lossFile")!,
@@ -241,7 +252,7 @@ export default class Application implements ApplicationContext {
     });
     this.session.installUnloadGuard();
     this.files = new ProjectFiles<SpriteProject>({
-      // Tags are clips of their own, which Packer packs; Pixel's export makes one clip of it all.
+      // Tags are clips, which Packer packs from the drawing: written here too, the game had them twice.
       exportOnSave: (handle) =>
         this.sprite.tags.length
           ? Promise.resolve(null)
@@ -405,6 +416,56 @@ export default class Application implements ApplicationContext {
     const frame = this.sprite.current;
     if (frame.duration === ms) return;
     this.history.execute(new SetFrameDurationCommand(this.sprite, frame, ms));
+  }
+
+  // ------------------------------------------------------------------ tags
+
+  /** Asks for a new tag that starts at the current frame. */
+  async addTag(): Promise<void> {
+    const { sprite } = this;
+    const suggestions = await this.missingClips();
+    this.tagDialog.open({
+      title: "New tag",
+      tag: newTag(sprite.tags, sprite.currentIndex, sprite.frames.length),
+      taken: sprite.tags.map((t) => t.name),
+      frames: sprite.frames.length,
+      suggestions,
+      save: (tag) =>
+        this.history.execute(new SetTagsCommand(sprite, [...sprite.tags, tag], "Add tag")),
+    });
+  }
+
+  private async editTag(index: number): Promise<void> {
+    const { sprite } = this;
+    const tag = sprite.tags[index];
+    if (!tag) return;
+    const suggestions = await this.missingClips();
+    const replace = (label: string, ...by: (typeof tag)[]) =>
+      this.history.execute(
+        new SetTagsCommand(
+          sprite,
+          sprite.tags.flatMap((t) => (t === tag ? by : [t])),
+          label
+        )
+      );
+    this.tagDialog.open({
+      title: "Tag",
+      tag,
+      taken: sprite.tags.filter((t) => t !== tag).map((t) => t.name),
+      frames: sprite.frames.length,
+      suggestions,
+      save: (changed) => {
+        if (JSON.stringify(changed) !== JSON.stringify(tag)) replace("Change tag", changed);
+      },
+      remove: () => replace("Delete tag"),
+    });
+  }
+
+  /** The clips this tab's game asks for that have no tag here yet, to pick a name from. */
+  private async missingClips(): Promise<string[]> {
+    const game = await linkedGame(this.session.storage).catch(() => null);
+    const clips = game?.manifest?.requires?.animation?.clips ?? [];
+    return clips.filter((clip) => !this.sprite.tags.some((t) => t.name === clip));
   }
 
   // ------------------------------------------------------------------ eyedropper
@@ -608,11 +669,11 @@ export default class Application implements ApplicationContext {
     sprite.events.on("frame:selected", () => {
       if (!this.loading) this.showFrame(false);
       this.renderTimeline();
-      this.preview.invalidate();
+      this.preview.updateRange();
     });
     sprite.events.on("frames:changed", () => {
       this.renderTimeline();
-      this.preview.invalidate();
+      this.preview.updateRange();
       this.scene?.invalidate();
     });
     sprite.events.on("settings:changed", () => {
@@ -706,8 +767,13 @@ export default class Application implements ApplicationContext {
     return files;
   }
   /** The sprite as its work file, to hand to another tool. */
-  private spriteFile(): File {
+  private async spriteFile(target: "packer" | "levels"): Promise<File> {
     const json = { ...toProjectFile(this.sprite, this.name), editor: this.captureEditorState() };
+    // Packer names a drawing's sprites after its tags.
+    if (target === "packer" && this.sprite.tags.length) {
+      const name = `${this.name}${DRAWING_EXTENSIONS[0]}`;
+      return new File([await encodeSpriteFile(json, name)], name, { type: DRAWING_MIME });
+    }
     return new File([JSON.stringify(json)], `${this.name}${PROJECT_EXTENSION}`, {
       type: PROJECT_MIME,
     });
@@ -723,7 +789,11 @@ export default class Application implements ApplicationContext {
       return;
     }
     if (target !== "packer" && target !== "levels") return;
-    await this.files.sendTo(target, [this.spriteFile()], target === "packer" ? "Packer" : "Levels");
+    await this.files.sendTo(
+      target,
+      [await this.spriteFile(target)],
+      target === "packer" ? "Packer" : "Levels"
+    );
   }
   /**
    * Game sessions (13.3): the badge in the toolbar, and the "Send to game"

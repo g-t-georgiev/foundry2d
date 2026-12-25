@@ -180,3 +180,23 @@ export class SetFrameDurationCommand implements ICommand {
     this.sprite.setFrameDuration(this.sprite.frames.indexOf(this.frame), this.previous);
   }
 }
+
+/** Adds, changes or deletes tags: the whole list is replaced. */
+export class SetTagsCommand implements ICommand {
+  private previous: readonly SpriteTag[] = [];
+
+  constructor(
+    private readonly sprite: Sprite,
+    private readonly tags: readonly SpriteTag[],
+    readonly label: string
+  ) {}
+
+  execute(): void {
+    this.previous = this.sprite.tags;
+    this.sprite.setTags(this.tags);
+  }
+
+  undo(): void {
+    this.sprite.setTags(this.previous);
+  }
+}
