@@ -11,7 +11,8 @@ export type ToolId = "pixel" | "levels" | "packer";
 
 /** Work-file names per tool, old ones included (longest first is how they're matched). */
 export const TOOL_FILES: Readonly<Record<ToolId, readonly string[]>> = {
-  pixel: [".gs2dsprite", ".f2dsprite", ".f2d.json"],
+  // Aseprite's drawings too: its own program comes first in the hub (`desktopToolFor`).
+  pixel: [".aseprite", ".ase", ".gs2dsprite", ".f2dsprite", ".f2d.json"],
   levels: [".gs2dlevel", ".f2dlevel", ".gs2dlevel.json", ".f2dlevel.json"],
   packer: [".gs2dpack", ".f2dpack"],
 };

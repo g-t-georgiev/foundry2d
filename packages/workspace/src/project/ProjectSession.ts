@@ -22,9 +22,10 @@ export interface ProjectSessionOptions {
   serialize(): unknown;
   /**
    * The bytes or text written to a file for `serialize()`'s result. Defaults
-   * to JSON text; Levels can write a packaged ZIP instead.
+   * to JSON text; Levels can write a packaged ZIP instead, and Pixel an
+   * Aseprite drawing. `fileName` tells which when a tool writes several types.
    */
-  encodeFile?(json: unknown): Promise<Blob | string>;
+  encodeFile?(json: unknown, fileName: string): Promise<Blob | string>;
   /** Reads a work file (`encodeFile`'s inverse). Defaults to parsing JSON. */
   decodeFile?(file: File): Promise<unknown>;
   /** Converts the file form for the library/recovery (e.g. moves images to the asset store). */
@@ -53,6 +54,8 @@ export interface SessionState {
   fileName: string | null;
   /** Whether Save writes back to that file (File System Access API). */
   hasFileHandle: boolean;
+  /** The file it was opened from as a copy only: Save never writes that one. */
+  copyOf: string | null;
   dirty: boolean;
   storageKind: Storage["kind"];
 }
@@ -67,6 +70,8 @@ export interface RecoverySnapshot {
   libraryId: string | null;
   fileName: string | null;
   recentId: string | null;
+  /** See `SessionState.copyOf`. */
+  copyOf?: string | null;
   data: unknown;
 }
 
@@ -85,6 +90,9 @@ const newId = (): string =>
  * - The library entry remembers that file, so opening the file again saves
  *   into the same entry instead of adding another one.
  * - "Save as file" asks for a location (Chromium) or downloads a copy.
+ * - A file the tool can't keep all of is opened as a copy only
+ *   (`adoptFile` with `copyOnly`): it is never written, even when the user
+ *   picks it in "Save as file".
  * - Unsaved work is snapshotted to the recovery store and restored on reload.
  */
 export class ProjectSession {
@@ -92,6 +100,11 @@ export class ProjectSession {
   private handle: FileHandleLike | null = null;
   private fileName: string | null = null;
   private recentId: string | null = null;
+  /** The file this is a copy of, never to be written; its name outlives the handle. */
+  private original: FileHandleLike | null = null;
+  private copyOf: string | null = null;
+  /** What `openFromLibrary` read, for `adoptLibrary`. */
+  private opened: { id: string; original: FileHandleLike | null } | null = null;
   private dirty = false;
   /** Set by `prepareToLeave`: the tab is moving on with its work kept. */
   private leaving = false;
@@ -114,6 +127,7 @@ export class ProjectSession {
       libraryId: this.libraryId,
       fileName: this.fileName,
       hasFileHandle: this.handle !== null,
+      copyOf: this.copyOf,
       dirty: this.dirty,
       storageKind: this.options.storage.kind,
     };
@@ -146,14 +160,21 @@ export class ProjectSession {
     this.handle = null;
     this.fileName = null;
     this.recentId = null;
+    this.setOriginal(null);
     this.dirty = false;
     void this.clearRecovery();
     this.changed();
   }
 
+  private setOriginal(handle: FileHandleLike | null, name = handle?.name ?? null): void {
+    this.original = handle;
+    this.copyOf = name;
+  }
+
   /**
    * Unbinds the open project from its file and library entry, keeping its
-   * contents (for "Save a copy": the next save creates a new entry).
+   * contents (for "Save a copy": the next save creates a new entry). What was
+   * opened as a copy only stays one.
    */
   detachForCopy(): void {
     this.libraryId = null;
@@ -186,7 +207,7 @@ export class ProjectSession {
       if (!(await ensurePermission(this.handle, "readwrite"))) {
         throw new Error("Permission to write the file was denied.");
       }
-      await writeFileHandle(this.handle, await this.encode(json));
+      await writeFileHandle(this.handle, await this.encode(json, this.handle.name));
       await this.touchRecent(this.handle);
     }
     this.dirty = false;
@@ -200,8 +221,9 @@ export class ProjectSession {
    */
   async saveAsFile(): Promise<boolean> {
     const json = this.options.serialize();
-    const content = await this.encode(json);
-    const suggested = `${this.options.getName()}${this.options.fileType.extensions[0] ?? ".json"}`;
+    const { original } = this;
+    const kept = original && (await this.contentOf(original));
+    const suggested = `${this.options.getName()}${this.copyOf === null ? "" : " copy"}${this.options.fileType.extensions[0] ?? ".json"}`;
     let handle: FileHandleLike | null;
     try {
       const startIn = await this.options.saveStartIn?.().catch(() => null);
@@ -210,6 +232,14 @@ export class ProjectSession {
       if (isAbortError(error)) return false;
       throw error;
     }
+    if (handle && original && (await handle.isSameEntry?.(original))) {
+      // The browser empties the file that is picked, so its content is put back.
+      if (kept) await writeFileHandle(handle, kept);
+      throw new Error(
+        `${original.name} is the drawing you opened, so it was left as it was. Save the copy under another name.`
+      );
+    }
+    const content = await this.encode(json, handle?.name ?? suggested);
     if (handle) {
       await writeFileHandle(handle, content);
       this.handle = handle;
@@ -222,6 +252,7 @@ export class ProjectSession {
           : content;
       downloadBlob(blob, suggested);
     }
+    this.setOriginal(null);
     await this.saveToLibrary(json);
     this.dirty = false;
     await this.clearRecovery();
@@ -229,9 +260,22 @@ export class ProjectSession {
     return true;
   }
 
+  /** What a file holds now, read whole; `null` when it is gone. */
+  private async contentOf(handle: FileHandleLike): Promise<Blob | null> {
+    if (!(await ensurePermission(handle, "read"))) {
+      throw new Error(`Allow reading ${handle.name} first, so it is safe while you save the copy.`);
+    }
+    try {
+      return new Blob([await (await handle.getFile()).arrayBuffer()]);
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "NotFoundError") return null;
+      throw error;
+    }
+  }
+
   /** A work file's content (`encodeFile`, or JSON text). */
-  private encode(json: unknown): Promise<Blob | string> {
-    return this.options.encodeFile?.(json) ?? Promise.resolve(JSON.stringify(json));
+  private encode(json: unknown, fileName: string): Promise<Blob | string> {
+    return this.options.encodeFile?.(json, fileName) ?? Promise.resolve(JSON.stringify(json));
   }
 
   /** Reads a work file (`decodeFile`, or JSON). */
@@ -260,11 +304,14 @@ export class ProjectSession {
     const game = this.game ?? existing?.game;
     if (game) record.game = game;
     // Saved without its file, the entry goes its own way: the link is dropped.
-    const file = this.handle;
+    const links = {
+      ...(this.handle ? { file: this.handle } : {}),
+      ...(this.original ? { original: this.original } : {}),
+    };
     try {
-      await storage.projects.put(file ? { ...record, file } : record);
+      await storage.projects.put({ ...record, ...links });
     } catch (error) {
-      if (!file) throw error;
+      if (!Object.keys(links).length) throw error;
       await storage.projects.put(record); // handles can't be stored everywhere
     }
     this.libraryId = id;
@@ -309,14 +356,23 @@ export class ProjectSession {
     return { json, name: stripFileExtension(file.name, this.options.fileType), handle };
   }
 
-  /** Binds a successfully opened file (its handle, if any) as the save target. */
-  async adoptFile(name: string, handle: FileHandleLike | null): Promise<void> {
+  /**
+   * Binds a successfully opened file (its handle, if any) as the save target.
+   * With `copyOnly` the file is remembered but never written.
+   */
+  async adoptFile(
+    name: string,
+    handle: FileHandleLike | null,
+    { copyOnly = false }: { copyOnly?: boolean } = {}
+  ): Promise<void> {
     this.libraryId = null;
-    this.handle = handle;
-    this.fileName = handle?.name ?? name;
+    this.handle = copyOnly ? null : handle;
+    this.fileName = copyOnly ? null : (handle?.name ?? name);
+    this.setOriginal(copyOnly ? handle : null, copyOnly ? (handle?.name ?? name) : null);
     this.recentId = null;
     this.dirty = false;
-    if (handle) {
+    if (handle && copyOnly) await this.touchRecent(handle);
+    else if (handle) {
       const id = await this.libraryCopyOf(handle);
       // Unless something else was opened meanwhile.
       if (this.handle === handle) {
@@ -331,6 +387,7 @@ export class ProjectSession {
   async openFromLibrary(id: string): Promise<OpenedProject | null> {
     const record = await this.options.storage.projects.get(id);
     if (!record) return null;
+    this.opened = { id, original: (record.original as FileHandleLike | undefined) ?? null };
     const json = (await this.options.fromStored?.(record.data)) ?? record.data;
     return { json, name: record.name };
   }
@@ -341,6 +398,7 @@ export class ProjectSession {
     this.handle = null;
     this.fileName = null;
     this.recentId = null;
+    this.setOriginal(this.opened?.id === id ? this.opened.original : null);
     this.dirty = false;
     void this.clearRecovery();
     this.changed();
@@ -426,6 +484,7 @@ export class ProjectSession {
         libraryId: this.libraryId,
         fileName: this.fileName,
         recentId: this.recentId,
+        copyOf: this.copyOf,
         data: (await this.options.toStored?.(json)) ?? json,
       };
       if (run !== this.recoveryRun) return;
@@ -459,9 +518,18 @@ export class ProjectSession {
     this.fileName = snapshot.fileName;
     this.recentId = snapshot.recentId;
     this.handle = null;
+    this.setOriginal(null);
     if (snapshot.recentId) {
       const recent = (await this.listRecent()).find((r) => r.id === snapshot.recentId);
       this.handle = (recent?.handle as FileHandleLike | undefined) ?? null;
+    }
+    if (snapshot.copyOf) {
+      const saved = snapshot.libraryId
+        ? await this.options.storage.projects.get(snapshot.libraryId)
+        : null;
+      const original = this.handle ?? (saved?.original as FileHandleLike | undefined) ?? null;
+      this.handle = null;
+      this.setOriginal(original, snapshot.copyOf);
     }
     this.dirty = true;
     this.changed();

@@ -86,7 +86,8 @@ export default class TimelineView {
       item.dataset.index = String(index);
       item.setAttribute("role", "option");
       item.setAttribute("aria-selected", String(index === current));
-      item.title = `Frame ${index + 1} · ${sprite.frameDuration(index)} ms`;
+      const tags = sprite.tags.filter((t) => index >= t.from && index <= t.to).map((t) => t.name);
+      item.title = [`Frame ${index + 1}`, `${sprite.frameDuration(index)} ms`, ...tags].join(" · ");
 
       const canvas = document.createElement("canvas");
       canvas.className = "frame-thumb";

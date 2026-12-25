@@ -2,7 +2,12 @@ import { el, fieldRow as field } from "@gs2d/ui";
 import type { LevelProject } from "../model/LevelProject";
 import { tilesetGrid } from "../model/tiles";
 import type { LayerDef, TilesetDef } from "../model/types";
-import { isPixelSpriteFile, sheetToDataUrl, spriteToSheet } from "../io/spriteImport";
+import {
+  drawingToSheet,
+  isPixelSpriteFile,
+  sheetToDataUrl,
+  spriteToSheet,
+} from "../io/spriteImport";
 import EntityDefsEditor from "./EntityDefsEditor";
 import { fieldDefsTable } from "./fieldDefsTable";
 import { FIELD_TYPES, type FieldType } from "../model/types";
@@ -19,10 +24,13 @@ export async function readTilesetFile(
   file: File,
   gridSize: number
 ): Promise<{ image: { dataUrl: string; width: number; height: number }; tileSize: number }> {
-  if (/\.(gs2dsprite|f2dsprite|json)$/i.test(file.name)) {
-    const json: unknown = JSON.parse(await file.text());
-    if (!isPixelSpriteFile(json)) throw new Error("Not a Game Studio 2D sprite file.");
-    const sheet = spriteToSheet(json);
+  const isDrawing = /\.(aseprite|ase)$/i.test(file.name);
+  if (isDrawing || /\.(gs2dsprite|f2dsprite|json)$/i.test(file.name)) {
+    const json: unknown = isDrawing ? null : JSON.parse(await file.text());
+    if (!isDrawing && !isPixelSpriteFile(json)) {
+      throw new Error("Not a Game Studio 2D sprite file.");
+    }
+    const sheet = isDrawing ? await drawingToSheet(file) : spriteToSheet(json);
     return {
       image: { dataUrl: sheetToDataUrl(sheet), width: sheet.width, height: sheet.height },
       tileSize: sheet.frameWidth === sheet.frameHeight ? sheet.frameWidth : gridSize,
@@ -642,7 +650,7 @@ export default class SettingsDialog {
     const reimport = el("button", {
       className: "btn btn-small",
       textContent: "Re-import…",
-      title: "Replace the image with an updated PNG or .gs2dsprite; placed tiles stay",
+      title: "Replace the image with an updated PNG, .aseprite or .gs2dsprite; placed tiles stay",
     });
     reimport.addEventListener("click", () => {
       this.reimportUid = tileset.uid;

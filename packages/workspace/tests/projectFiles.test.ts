@@ -322,6 +322,7 @@ describe("work files and their tools", () => {
   it("knows each tool's work files, old names included", async () => {
     const { toolForFile } = await import("../src/project/tools");
     expect(toolForFile("hero.gs2dsprite")).toBe("pixel");
+    expect(toolForFile("hero.ASEPRITE")).toBe("pixel");
     expect(toolForFile("hero.F2D.json")).toBe("pixel");
     expect(toolForFile("maze.gs2dlevel")).toBe("levels");
     expect(toolForFile("maze.f2dlevel.json")).toBe("levels");

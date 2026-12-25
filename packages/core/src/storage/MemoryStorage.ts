@@ -11,9 +11,10 @@ import type {
 const byUpdated = (a: ProjectMeta, b: ProjectMeta) => b.updatedAt - a.updatedAt;
 const metaOf = ({ data: _data, ...meta }: ProjectRecord): ProjectMeta => meta;
 /** File handles are kept as they are. */
-const copyOf = ({ file, ...record }: ProjectRecord): ProjectRecord => ({
+const copyOf = ({ file, original, ...record }: ProjectRecord): ProjectRecord => ({
   ...structuredClone(record),
   ...(file === undefined ? {} : { file }),
+  ...(original === undefined ? {} : { original }),
 });
 const done = (): Promise<void> => Promise.resolve();
 

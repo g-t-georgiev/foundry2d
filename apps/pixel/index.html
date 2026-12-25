@@ -379,6 +379,24 @@
     <project-browser id="projectBrowser"></project-browser>
     <guided-tour></guided-tour>
 
+    <dialog id="lossDialog" class="dialog dialog-compact" aria-labelledby="lossTitle">
+      <form method="dialog" class="dialog-header">
+        <h2 id="lossTitle">Opened as a copy</h2>
+        <button class="btn btn-icon" value="cancel" aria-label="Close">✕</button>
+      </form>
+      <div class="dialog-body">
+        <p><strong id="lossFile"></strong> has things Pixel can't keep:</p>
+        <ul id="lossList"></ul>
+        <p>
+          It may look different here. The file itself stays as it is: Save keeps your work in this
+          browser, and Save as file writes a new one.
+        </p>
+      </div>
+      <form method="dialog" class="dialog-footer">
+        <button class="btn btn-primary" autofocus>OK</button>
+      </form>
+    </dialog>
+
     <dialog id="exportDialog" class="dialog dialog-compact" aria-labelledby="exportTitle">
       <form method="dialog" class="dialog-header">
         <h2 id="exportTitle">Export</h2>

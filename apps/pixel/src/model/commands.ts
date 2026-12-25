@@ -9,7 +9,7 @@ import {
   type GridLayer,
   type ICommand,
 } from "@gs2d/core";
-import type { Frame, Sprite } from "./Sprite";
+import type { Frame, Sprite, SpriteTag } from "./Sprite";
 
 /**
  * Sprite-wide commands. Layer structure is shared by all frames, so every
@@ -93,6 +93,7 @@ export function resizeAllFrames(sprite: Sprite, width: number, height: number): 
 
 export class AddFrameCommand implements ICommand {
   readonly label: string;
+  private tags: readonly SpriteTag[] = [];
 
   constructor(
     private readonly sprite: Sprite,
@@ -104,18 +105,22 @@ export class AddFrameCommand implements ICommand {
   }
 
   execute(): void {
+    this.tags = this.sprite.tags;
     this.sprite.insertFrame(this.frame, this.index);
   }
 
   undo(): void {
     const index = this.sprite.frames.indexOf(this.frame);
-    if (index !== -1) this.sprite.removeFrame(index);
+    if (index === -1) return;
+    this.sprite.removeFrame(index);
+    this.sprite.setTags(this.tags);
   }
 }
 
 export class RemoveFrameCommand implements ICommand {
   readonly label = "Delete frame";
   private removed: Frame | null = null;
+  private tags: readonly SpriteTag[] = [];
 
   constructor(
     private readonly sprite: Sprite,
@@ -127,11 +132,14 @@ export class RemoveFrameCommand implements ICommand {
   }
 
   execute(): void {
+    this.tags = this.sprite.tags;
     this.removed = this.sprite.removeFrame(this.index);
   }
 
   undo(): void {
-    if (this.removed) this.sprite.insertFrame(this.removed, this.index);
+    if (!this.removed) return;
+    this.sprite.insertFrame(this.removed, this.index);
+    this.sprite.setTags(this.tags);
   }
 }
 

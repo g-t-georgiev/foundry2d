@@ -1,4 +1,5 @@
 import { isPixelSpriteFile, readSpriteFrames } from "@gs2d/core";
+import { readAseprite } from "@gs2d/formats";
 import { ProjectFormatError } from "./projectFile";
 
 export { isPixelSpriteFile };
@@ -25,7 +26,22 @@ export function spriteToSheet(json: unknown): SpriteSheetImage {
   } catch (error) {
     throw new ProjectFormatError((error as Error).message, { cause: error });
   }
-  const { name, frames } = sprite;
+  return framesToSheet(sprite.name, sprite.frames);
+}
+
+/** The same from an Aseprite drawing, which Pixel saves too. */
+export async function drawingToSheet(file: File): Promise<SpriteSheetImage> {
+  const { width, height, frames } = await readAseprite(new Uint8Array(await file.arrayBuffer()));
+  return framesToSheet(
+    file.name,
+    frames.map(({ data }) => ({ width, height, data }))
+  );
+}
+
+function framesToSheet(
+  name: string,
+  frames: ReturnType<typeof readSpriteFrames>["frames"]
+): SpriteSheetImage {
   const { width: frameWidth, height: frameHeight } = frames[0];
   const width = frameWidth * frames.length;
   const data = new Uint8ClampedArray(width * frameHeight * 4);

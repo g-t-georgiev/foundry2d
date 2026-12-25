@@ -341,6 +341,15 @@ layers-panel {
   color: var(--muted);
 }
 
+#lossDialog p,
+#lossDialog ul {
+  margin: 0;
+}
+
+#lossDialog ul {
+  padding-left: 20px;
+}
+
 .dialog-body [hidden] {
   display: none !important;
 }

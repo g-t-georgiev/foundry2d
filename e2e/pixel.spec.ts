@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+import { readAsepriteLayers } from "../packages/formats/src";
 import { expect, test, type Download, type Page } from "@playwright/test";
 import {
   expectFirstRunTour,
@@ -432,6 +434,86 @@ test.describe("export downloads (item 16)", () => {
     expect(gif.name).toMatch(/\.gif$/);
     expect(ascii(gif.bytes, 0, 6)).toBe("GIF89a");
   });
+});
+
+test("opens and saves Aseprite drawings; one with more than it can keep stays as it was", async ({
+  page,
+}) => {
+  const fixture = (name: string) =>
+    readFile(`packages/formats/tests/fixtures/aseprite/${name}.aseprite`);
+  // The browser's private file system stands in for the pickers.
+  const put = async (name: string) =>
+    page.evaluate(
+      async ({ name, bytes }) => {
+        const root = await navigator.storage.getDirectory();
+        const file = await (await root.getFileHandle(name, { create: true })).createWritable();
+        await file.write(new Uint8Array(bytes));
+        await file.close();
+      },
+      { name, bytes: [...(await fixture(name.split(".")[0]))] }
+    );
+  const read = async (name: string) =>
+    new Uint8Array(
+      await page.evaluate(async (name) => {
+        const root = await navigator.storage.getDirectory();
+        const file = await (await root.getFileHandle(name)).getFile();
+        return [...new Uint8Array(await file.arrayBuffer())];
+      }, name)
+    );
+  await page.evaluate(() => {
+    const root = () => navigator.storage.getDirectory();
+    const asked = window as unknown as { pick: string };
+    Object.assign(window, {
+      showOpenFilePicker: async () => [await (await root()).getFileHandle(asked.pick)],
+      showSaveFilePicker: async (options: { suggestedName: string }) => {
+        const name = asked.pick || options.suggestedName;
+        const handle = await (await root()).getFileHandle(name, { create: true });
+        // As the real picker does: the picked file is emptied.
+        await (await handle.createWritable()).close();
+        return handle;
+      },
+    });
+  });
+  const pick = (name: string) => page.evaluate((pick) => Object.assign(window, { pick }), name);
+  const open = async (name: string) => {
+    await pick(name);
+    await page.keyboard.press("Control+o");
+    await page.locator("project-browser").getByRole("button", { name: "Open file" }).click();
+  };
+  await put("plain.aseprite");
+  await put("extras.aseprite");
+  const file = page.locator("#fileDisplay");
+  const dialog = page.locator("#lossDialog");
+
+  await open("plain.aseprite");
+  await expect(file).toHaveText("plain.aseprite");
+  await expect(dialog).toBeHidden();
+  await expect(page.locator("#framesList .frame")).toHaveCount(4);
+  await expect(page.locator("#framesList .frame").first()).toHaveAttribute("title", /walk$/);
+  await page.keyboard.press("Control+s");
+  await expect(page.locator("#messageDisplay")).toContainText("Saved to plain.aseprite");
+  const before = await readAsepriteLayers(new Uint8Array(await fixture("plain")));
+  expect(await readAsepriteLayers(await read("plain.aseprite"))).toEqual(before);
+
+  // Slices, links, notes and pixels outside the canvas: a copy, with the list.
+  await open("extras.aseprite");
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText("extras.aseprite has things Pixel can't keep");
+  await expect(dialog.locator("li")).toHaveCount(4);
+  await expect(dialog.locator("li").first()).toHaveText("Slices");
+  await dialog.getByRole("button", { name: "OK" }).click();
+  await expect(file).toHaveText("copy of extras.aseprite");
+  await page.keyboard.press("Control+s");
+  await expect(page.locator("#messageDisplay")).toContainText("extras.aseprite stays as it was");
+  // Even when it is picked as the file to save to.
+  await page.keyboard.press("Control+Shift+s");
+  await expect(page.locator("#messageDisplay")).toContainText("left as it was");
+  expect(await read("extras.aseprite")).toEqual(new Uint8Array(await fixture("extras")));
+
+  await pick("");
+  await page.keyboard.press("Control+Shift+s");
+  await expect(file).toHaveText("extras copy.aseprite");
+  expect((await readAsepriteLayers(await read("extras copy.aseprite"))).lost).toEqual([]);
 });
 
 test("Ctrl+S while typing the name commits it and saves", async ({ page }) => {

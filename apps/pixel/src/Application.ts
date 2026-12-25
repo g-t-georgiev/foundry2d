@@ -34,6 +34,7 @@ import {
   addressGameId,
   mountGameBadge,
 } from "@gs2d/workspace";
+import { AsepriteError } from "@gs2d/formats";
 import { assetPath, assetPlace, type GameManifest } from "@gs2d/contracts";
 import {
   SplitButtonEvents,
@@ -70,6 +71,13 @@ import {
   fromProjectFile,
   toProjectFile,
 } from "./io/project";
+import {
+  DRAWING_EXTENSIONS,
+  DRAWING_MIME,
+  decodeSpriteFile,
+  encodeSpriteFile,
+  lossesOf,
+} from "./io/aseprite";
 import { bindKeys } from "./keys";
 import { TEMPLATES } from "./templates";
 
@@ -82,6 +90,7 @@ export interface ApplicationElements {
   previewCanvas: HTMLCanvasElement;
   previewToggle: HTMLButtonElement | null;
   exportDialog: HTMLDialogElement;
+  lossDialog: HTMLDialogElement;
   paletteRoot: HTMLElement;
 }
 
@@ -125,6 +134,7 @@ export default class Application implements ApplicationContext {
   readonly clipboard: ClipboardController;
   readonly session: ProjectSession;
   readonly files: ProjectFiles<SpriteProject>;
+  private readonly lossDialog: { dialog: HTMLDialogElement; name: HTMLElement; list: HTMLElement };
   private readonly palette: PaletteController;
   private readonly exportDialog: ExportDialog;
   private name = DEFAULT_NAME;
@@ -187,6 +197,11 @@ export default class Application implements ApplicationContext {
     this.exportDialog = new ExportDialog(elements.exportDialog, this.exporter, (message) =>
       notify(message, 3500)
     );
+    this.lossDialog = {
+      dialog: elements.lossDialog,
+      name: elements.lossDialog.querySelector("#lossFile")!,
+      list: elements.lossDialog.querySelector("#lossList")!,
+    };
     this.palette = new PaletteController(elements.paletteRoot, this.sprite, {
       getName: () => this.name,
       notify,
@@ -205,11 +220,13 @@ export default class Application implements ApplicationContext {
       storage,
       titleSuffix: "Game Studio 2D · Pixel",
       fileType: {
-        description: "Game Studio 2D sprite",
-        mimeType: PROJECT_MIME,
-        extensions: [PROJECT_EXTENSION],
-        legacyExtensions: LEGACY_EXTENSIONS,
+        description: "Aseprite drawing",
+        mimeType: DRAWING_MIME,
+        extensions: DRAWING_EXTENSIONS,
+        legacyExtensions: [PROJECT_EXTENSION, ...LEGACY_EXTENSIONS],
       },
+      encodeFile: encodeSpriteFile,
+      decodeFile: decodeSpriteFile,
       serialize: () => ({
         ...toProjectFile(this.sprite, this.name),
         editor: this.captureEditorState(),
@@ -219,13 +236,16 @@ export default class Application implements ApplicationContext {
       saveStartIn: () => gameWorkFolder(storage),
       onChange: (state) =>
         this.ui.updateFileState(
-          `${state.dirty ? "● " : ""}${state.fileName ?? (state.libraryId ? "browser library" : "not saved yet")}`
+          `${state.dirty ? "● " : ""}${state.fileName ?? (state.copyOf ? `copy of ${state.copyOf}` : state.libraryId ? "browser library" : "not saved yet")}`
         ),
     });
     this.session.installUnloadGuard();
     this.files = new ProjectFiles<SpriteProject>({
+      // Tags are clips of their own, which Packer packs; Pixel's export makes one clip of it all.
       exportOnSave: (handle) =>
-        exportOnSave(storage, handle, "pixel", (manifest) => this.gameFiles(manifest)),
+        this.sprite.tags.length
+          ? Promise.resolve(null)
+          : exportOnSave(storage, handle, "pixel", (manifest) => this.gameFiles(manifest)),
       session: this.session,
       startScreen: elements.projectBrowser,
       noun: { one: "sprite", title: "Sprites" },
@@ -237,6 +257,8 @@ export default class Application implements ApplicationContext {
         this.loadSprite(sprite, name);
         if (editor) this.restoreEditorState(editor);
       },
+      losses: (opened) => lossesOf(opened.json),
+      showLosses: (fileName, losses) => this.showLosses(fileName, losses),
       templates: () => [...TEMPLATES],
       createFromTemplate: (id) => {
         const width = Number(id) || this.sprite.width;
@@ -246,7 +268,8 @@ export default class Application implements ApplicationContext {
           message: `New ${width}×${height} sprite`,
         };
       },
-      isUserFacingError: (error) => error instanceof ProjectFormatError,
+      isUserFacingError: (error) =>
+        error instanceof ProjectFormatError || error instanceof AsepriteError,
       notify,
       setName: (name) => this.rename(name),
     });
@@ -519,6 +542,16 @@ export default class Application implements ApplicationContext {
     const camera = fit ? undefined : this.workspace.camera.getState();
     this.sceneReady = this.workspace.setScene(this.scene, { fit, camera });
     this.bindDocument();
+  }
+
+  /** Says what an opened drawing has that Pixel can't keep, so it is only a copy. */
+  private showLosses(fileName: string, losses: readonly string[]): void {
+    const { dialog, name, list } = this.lossDialog;
+    name.textContent = fileName;
+    list.replaceChildren(
+      ...losses.map((textContent) => Object.assign(document.createElement("li"), { textContent }))
+    );
+    dialog.showModal();
   }
 
   /** Swaps the sprite contents in place, so every subscriber keeps working. */

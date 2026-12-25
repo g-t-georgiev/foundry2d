@@ -1,5 +1,11 @@
 import { deserializeDocument, serializeDocument, type SerializedDocument } from "@gs2d/core";
-import { DEFAULT_FPS, Sprite, type PixelDocument } from "../model/Sprite";
+import {
+  DEFAULT_FPS,
+  Sprite,
+  type DrawingExtras,
+  type PixelDocument,
+  type SpriteTag,
+} from "../model/Sprite";
 import { normalizeColor } from "./palette";
 
 export const PROJECT_FORMAT = "gs2d.sprite";
@@ -25,6 +31,10 @@ export interface PixelProjectFile {
   fps: number;
   /** Optional in v2 files; `#rrggbb` strings. */
   palette?: string[];
+  /** Named ranges of frames, kept from Aseprite drawings. */
+  tags?: SpriteTag[];
+  /** What a drawing has that Pixel only passes on. */
+  drawing?: DrawingExtras;
   frames: { duration: number | null; document: SerializedDocument }[];
 }
 
@@ -35,6 +45,8 @@ export function toProjectFile(sprite: Sprite, name: string): PixelProjectFile {
     name,
     fps: sprite.fps,
     palette: [...sprite.palette],
+    ...(sprite.tags.length ? { tags: [...sprite.tags] } : {}),
+    ...(sprite.drawing ? { drawing: sprite.drawing } : {}),
     frames: sprite.frames.map((frame) => ({
       duration: frame.duration,
       document: serializeDocument(frame.doc),
@@ -67,6 +79,37 @@ function parseDocument(raw: unknown, where: string): PixelDocument {
       cause: error,
     });
   }
+}
+
+const isInt = (value: unknown, min: number, max: number): value is number =>
+  Number.isInteger(value) && (value as number) >= min && (value as number) <= max;
+const isInts = (value: unknown, length: number, min: number, max: number) =>
+  Array.isArray(value) && value.length === length && value.every((v) => isInt(v, min, max));
+
+/** The tags that make sense for this many frames; the others are left out. */
+function parseTags(raw: unknown, frames: number): SpriteTag[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.filter(
+    (tag: unknown): tag is SpriteTag =>
+      isRecord(tag) &&
+      typeof tag.name === "string" &&
+      isInt(tag.from, 0, frames - 1) &&
+      isInt(tag.to, tag.from, frames - 1) &&
+      isInt(tag.direction, 0, 255) &&
+      isInt(tag.repeat, 0, 0xffff) &&
+      isInts(tag.color, 3, 0, 255)
+  );
+}
+
+function parseDrawing(raw: unknown): DrawingExtras | null {
+  const valid =
+    isRecord(raw) &&
+    isInts(raw.grid, 4, -0x8000, 0x7fff) &&
+    Array.isArray(raw.palette) &&
+    raw.palette.every((c) => isInts(c, 4, 0, 255)) &&
+    Array.isArray(raw.shown) &&
+    raw.shown.every((c) => typeof c === "string");
+  return valid ? (raw as unknown as DrawingExtras) : null;
 }
 
 /** Validates and decodes a project file (v1 or v2). Throws `ProjectFormatError` on bad input. */
@@ -115,6 +158,8 @@ export function fromProjectFile(json: unknown): { name: string; sprite: Sprite }
       ? Math.round(json.fps)
       : DEFAULT_FPS;
   const sprite = Sprite.fromFrames(frames, fps);
+  sprite.tags = parseTags(json.tags, frames.length);
+  sprite.drawing = parseDrawing(json.drawing);
   if (Array.isArray(json.palette)) {
     const colors = json.palette
       .map((c) => (typeof c === "string" ? normalizeColor(c) : null))

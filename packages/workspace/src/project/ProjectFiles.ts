@@ -39,6 +39,12 @@ export interface ProjectFilesOptions<Project> {
   parse(opened: OpenedProject): Project;
   /** Makes `project` the open project (replacing the current one). */
   load(project: Project): void;
+  /**
+   * What a file has that the tool can't keep, from its opened JSON. Such a
+   * file is opened as a copy only, and `showLosses` tells the user.
+   */
+  losses?(opened: OpenedProject): readonly string[];
+  showLosses?(fileName: string, losses: readonly string[]): void;
   /** Start-screen templates and what "New" creates from them. */
   templates(): StartScreenData["templates"];
   createFromTemplate(id: string): { project: Project; message: string } | null;
@@ -174,10 +180,20 @@ export class ProjectFiles<Project> {
     await this.attempt(async () => {
       const picked = await this.session.pickFile();
       if (!picked) return;
-      this.options.load(this.options.parse(picked));
-      await this.session.adoptFile(picked.name, picked.handle);
-      this.options.notify(`Opened ${picked.handle?.name ?? picked.name}`);
+      await this.adopt(picked, picked.handle);
     });
+  }
+
+  /** Makes an opened file the open project. */
+  private async adopt(opened: OpenedProject, handle: FileHandleLike | null): Promise<void> {
+    const losses = this.options.losses?.(opened) ?? [];
+    this.options.load(this.options.parse(opened));
+    await this.session.adoptFile(opened.name, handle, { copyOnly: losses.length > 0 });
+    const name = handle?.name ?? opened.name;
+    this.options.notify(losses.length ? `Opened a copy of ${name}` : `Opened ${name}`);
+    // Nobody picked a launched file there, so the start screen may still be open.
+    this.options.startScreen.close();
+    if (losses.length) this.options.showLosses?.(name, losses);
   }
 
   /** Opens a file handed over by the OS (an installed app's file handler). */
@@ -185,11 +201,7 @@ export class ProjectFiles<Project> {
     if (!this.confirmDiscard(this.openAction)) return;
     await this.attempt(async () => {
       const opened = await this.session.readHandle(handle);
-      this.options.load(this.options.parse(opened));
-      await this.session.adoptFile(opened.name, opened.handle);
-      // Nobody picked this file there, so the start screen may still be open.
-      this.options.startScreen.close();
-      this.options.notify(`Opened ${opened.handle.name}`);
+      await this.adopt(opened, opened.handle);
     });
   }
 
@@ -241,9 +253,7 @@ export class ProjectFiles<Project> {
         this.options.notify("That file is no longer available.", 4000);
         return;
       }
-      this.options.load(this.options.parse(opened));
-      await this.session.adoptFile(opened.name, opened.handle);
-      this.options.notify(`Opened ${opened.handle.name}`);
+      await this.adopt(opened, opened.handle);
     });
   }
 
@@ -279,7 +289,7 @@ export class ProjectFiles<Project> {
     const stored = await storage.projects.get(id);
     if (!stored) return;
     // The copy is its own work, not another copy of the file.
-    const { file: _file, ...record } = stored;
+    const { file: _file, ...record } = stored; // `original` stays: neither may write it
     const taken = new Set((await this.session.listLibrary()).map((p) => p.name));
     let name = `${record.name} copy`;
     for (let n = 2; taken.has(name); n++) name = `${record.name} copy ${n}`;
@@ -303,10 +313,12 @@ export class ProjectFiles<Project> {
   async save(): Promise<void> {
     try {
       await this.session.save();
-      const { fileName } = this.session.state;
+      const { fileName, copyOf } = this.session.state;
       const saved = fileName
         ? `Saved to ${fileName} and the browser library`
-        : "Saved in this browser";
+        : copyOf
+          ? `Saved in this browser; ${copyOf} stays as it was`
+          : "Saved in this browser";
       this.options.notify(saved);
       await this.exportToGame(saved);
     } catch (error) {

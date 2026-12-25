@@ -63,7 +63,7 @@ export const TOURS: Tour[] = [
       {
         target: '[data-command="save"]',
         title: "Saving",
-        text: "Ctrl+S keeps the sprite in this browser and in its file once it has one; Save as file writes a .gs2dsprite. Unsaved work survives a crash or a closed tab.",
+        text: "Ctrl+S keeps the sprite in this browser and in its file once it has one; Save as file writes an .aseprite drawing, which Aseprite opens too. Unsaved work survives a crash or a closed tab.",
         link: more("getting-started/projects-and-files"),
       },
       {
@@ -84,6 +84,7 @@ export const TOURS: Tour[] = [
 /** The Help menu, and the tours on first start (after any start screen is closed). */
 export function setupHelp(ready: Promise<unknown>): void {
   const browser = document.querySelector<ProjectBrowser>("project-browser");
+  const loss = document.querySelector<HTMLDialogElement>("#lossDialog");
   setupAppHelp({
     app: "pixel",
     tours: TOURS,
@@ -93,7 +94,8 @@ export function setupHelp(ready: Promise<unknown>): void {
     ready,
     whenFree: () =>
       new Promise<void>((resolve) => {
-        if (!browser?.isOpen) resolve();
+        if (loss?.open) loss.addEventListener("close", () => resolve(), { once: true });
+        else if (!browser?.isOpen) resolve();
         else browser.addEventListener("close", () => resolve(), { once: true });
       }),
   });

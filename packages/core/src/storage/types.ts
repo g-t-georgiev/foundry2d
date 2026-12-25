@@ -24,6 +24,8 @@ export interface ProjectMeta {
   thumbnail?: string;
   /** The file this is the browser's copy of (a `FileSystemFileHandle`), if any. */
   file?: unknown;
+  /** The file this was opened from as a copy only (a `FileSystemFileHandle`); never written. */
+  original?: unknown;
   /** The game it was saved for (roadmap 13.3); unset for detached work. */
   game?: string;
 }

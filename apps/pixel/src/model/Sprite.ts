@@ -1,4 +1,5 @@
 import { EventEmitter, GridDocument } from "@gs2d/core";
+import type { AsepriteLayersTag } from "@gs2d/formats";
 
 export type PixelDocument = GridDocument<Uint32Array>;
 
@@ -7,6 +8,18 @@ export interface Frame {
   doc: PixelDocument;
   /** Display time in ms; `null` uses the sprite's FPS. */
   duration: number | null;
+}
+
+/** A named range of frames, as Aseprite keeps them; a game's clip. */
+export type SpriteTag = Readonly<AsepriteLayersTag>;
+
+/** What an Aseprite drawing had that Pixel only passes on when saving. */
+export interface DrawingExtras {
+  grid: [number, number, number, number];
+  /** Its whole palette (RGBA), repeated and see-through colours included. */
+  palette: (readonly number[])[];
+  /** Pixel's palette made from it: changed since, `palette` no longer counts. */
+  shown: string[];
 }
 
 export type SpriteEventMap = {
@@ -47,6 +60,9 @@ export class Sprite {
   fps = DEFAULT_FPS;
   /** Saved with the sprite, as lowercase `#rrggbb` strings. */
   palette: string[] = [...DEFAULT_PALETTE];
+  /** Kept in place as frames come and go; never changed in place, so undo can put them back. */
+  tags: readonly SpriteTag[] = [];
+  drawing: DrawingExtras | null = null;
   private index = 0;
   private frameCounter = 0;
   private layerCounter = 0;
@@ -155,6 +171,12 @@ export class Sprite {
   insertFrame(frame: Frame, index: number): void {
     const at = Math.max(0, Math.min(index, this.frames.length));
     this.frames.splice(at, 0, frame);
+    // As in Aseprite: a frame added right after a tag's last one belongs to it.
+    this.tags = this.tags.map((tag) => ({
+      ...tag,
+      from: tag.from >= at ? tag.from + 1 : tag.from,
+      to: tag.to + 1 >= at ? tag.to + 1 : tag.to,
+    }));
     this.events.emit("frames:changed");
     this.selectFrameForce(at);
   }
@@ -163,6 +185,13 @@ export class Sprite {
   removeFrame(index: number): Frame | null {
     if (this.frames.length <= 1 || index < 0 || index >= this.frames.length) return null;
     const [removed] = this.frames.splice(index, 1);
+    this.tags = this.tags
+      .map((tag) => ({
+        ...tag,
+        from: tag.from > index ? tag.from - 1 : tag.from,
+        to: tag.to >= index ? tag.to - 1 : tag.to,
+      }))
+      .filter((tag) => tag.to >= tag.from);
     this.events.emit("frames:changed");
     this.selectFrameForce(Math.min(this.index, this.frames.length - 1));
     return removed;
@@ -178,6 +207,12 @@ export class Sprite {
     this.events.emit("frames:changed");
     this.events.emit("frame:selected", { index: this.index });
     return true;
+  }
+
+  /** Puts back the tags from before a frame was added or removed (undo). */
+  setTags(tags: readonly SpriteTag[]): void {
+    this.tags = tags;
+    this.events.emit("frames:changed");
   }
 
   setFrameDuration(index: number, duration: number | null): void {
@@ -206,6 +241,8 @@ export class Sprite {
     this.frames = other.frames;
     this.fps = other.fps;
     this.palette = [...other.palette];
+    this.tags = other.tags;
+    this.drawing = other.drawing;
     this.index = 0;
     this.frameCounter = Math.max(this.frameCounter, other.frameCounter);
     this.layerCounter = Math.max(this.layerCounter, other.layerCounter);

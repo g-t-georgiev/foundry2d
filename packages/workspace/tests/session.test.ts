@@ -101,6 +101,75 @@ describe("ProjectSession", () => {
     expect(await ids()).toHaveLength(2);
   });
 
+  it("a file opened as a copy only is never written, even when it is picked", async () => {
+    const { storage, session } = setup();
+    // Like the browser: picking a file to save to empties it.
+    const file = (name: string, content: string) => {
+      const state = { content };
+      const handle = {
+        kind: "file" as const,
+        name,
+        state,
+        getFile: () => Promise.resolve(new File([state.content], name)),
+        isSameEntry: (other: unknown) => Promise.resolve(other === handle),
+        createWritable: () =>
+          Promise.resolve({
+            write: async (data: Blob | string) => {
+              state.content = await new Blob([data]).text();
+            },
+            close: () => Promise.resolve(),
+          }),
+      };
+      return handle;
+    };
+    const hero = file("hero.test.json", "the drawing");
+    const copy = file("hero copy.test.json", "");
+    let picked = hero;
+    const suggested: string[] = [];
+    vi.stubGlobal("window", {
+      showOpenFilePicker: () => undefined,
+      showSaveFilePicker: (options: { suggestedName: string }) => {
+        suggested.push(options.suggestedName);
+        picked.state.content = "";
+        return Promise.resolve(picked);
+      },
+    });
+    try {
+      await session.adoptFile("hero", hero, { copyOnly: true });
+      expect(session.state).toMatchObject({ fileName: null, copyOf: hero.name });
+      session.markDirty();
+      await session.save();
+      expect(hero.state.content).toBe("the drawing");
+      await expect(session.saveAsFile()).rejects.toThrow(/left as it was/);
+      expect(hero.state.content).toBe("the drawing");
+      expect(suggested).toEqual(["maze copy.test.json"]);
+
+      // Still so after a reload with unsaved work, and from the library.
+      session.markDirty();
+      await session.flushRecovery();
+      const recovered = await session.loadRecovery();
+      const { libraryId } = session.state;
+      session.resetIdentity();
+      expect(session.state.copyOf).toBeNull();
+      await session.adoptRecovered(recovered!.snapshot);
+      expect(session.state).toMatchObject({ hasFileHandle: false, copyOf: hero.name });
+      await expect(session.saveAsFile()).rejects.toThrow(/left as it was/);
+      await session.openFromLibrary(libraryId!);
+      session.adoptLibrary(libraryId!);
+      await expect(session.saveAsFile()).rejects.toThrow(/left as it was/);
+      expect(hero.state.content).toBe("the drawing");
+
+      // The copy is a file like any other.
+      picked = copy;
+      expect(await session.saveAsFile()).toBe(true);
+      expect(session.state).toMatchObject({ fileName: copy.name, copyOf: null });
+      expect(copy.state.content).toContain("maze");
+      expect((await storage.projects.get(session.state.libraryId!))?.original).toBeUndefined();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("a slow snapshot never replaces a newer one or comes back after saving", async () => {
     let release = () => {};
     const slow = new Promise<void>((resolve) => (release = resolve));
