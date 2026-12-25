@@ -1,5 +1,7 @@
 # Concepts and a tour
 
+> Levels is no longer developed; it gets fixes only. New levels are made in LDtk: see [Levels in LDtk](../01-getting-started/04-game-manifest.md#levels-in-ldtk). Everything here still works for the projects you have.
+
 Levels builds the levels of a game on grids. It follows the model of [LDtk](https://ldtk.io/), simplified.
 
 ![Levels](../../images/levels.png)

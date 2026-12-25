@@ -98,7 +98,7 @@ Storage (`core/storage`) is one interface with five parts, backed by IndexedDB (
 
 ## Work files and exports
 
-Each app has a **work file** that keeps everything needed to continue (`.gs2dsprite`, `.gs2dlevel`, `.gs2dpack`): the document, plus an `editor` block with the view state (camera, tool, open level…). Exports are the product for games and contain only game data. See [File formats](manual/05-file-formats/01-work-files.md).
+Each app has a **work file** that keeps everything needed to continue (`.gs2dlevel`, `.gs2dpack`, and for Pixel `.aseprite` or its older `.gs2dsprite`): the document, plus an `editor` block with the view state (camera, tool, open level…; not in an `.aseprite`). Pixel reads drawings with `readAsepriteLayers`, which also names what it can't give; such a file is adopted with `copyOnly`, and `ProjectSession` then never writes it, putting its content back if the user picks it in the save dialog. Exports are the product for games and contain only game data. See [File formats](manual/05-file-formats/01-work-files.md).
 
 ## Games
 

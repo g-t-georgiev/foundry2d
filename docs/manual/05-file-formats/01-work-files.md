@@ -1,6 +1,6 @@
 # Work files
 
-Work files keep everything needed to continue editing. They are JSON (the packaged level file is a ZIP), versioned, and opened leniently: newer apps read older versions. Games should read the [exports](02-level-exports.md) instead; work files may change between versions.
+Work files keep everything needed to continue editing. Pixel saves drawings as [Aseprite](https://www.aseprite.org) files (`.aseprite`); its `.gs2dsprite`, below, still opens and is what Pixel keeps in the browser. The others are the studio's own: JSON (the packaged level file is a ZIP), versioned, and opened leniently: newer apps read older versions. Games should read the [exports](02-level-exports.md) instead; work files may change between versions.
 
 | App    | Extension     | MIME type                          | `format`      | Version |
 | ------ | ------------- | ---------------------------------- | ------------- | ------- |
@@ -47,6 +47,7 @@ Layer cells are stored row by row, run-length encoded as a flat `[count, value, 
 }
 ```
 
+- `tags` (named ranges of frames: `name`, `from`, `to`, `direction`, `repeat`, `color`) and `drawing` (the grid and full palette, only passed on) are there when the sprite came from an Aseprite drawing.
 - `duration` is the frame's time in milliseconds, or `null` to use `fps`.
 - Every frame has the same layers.
 - A pixel is a 32-bit number whose bytes, lowest first, are red, green, blue and alpha (`0xAABBGGRR`); 0 is transparent.

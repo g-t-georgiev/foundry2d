@@ -26,7 +26,7 @@ Watch the **Preview** panel. Set **FPS** to 8, or give one frame a longer **Dura
 
 ## 5. Save
 
-Press **Ctrl+Shift+S** and save `coin.gs2dsprite`. Later, **Ctrl+S** saves to the same file.
+Press **Ctrl+Shift+S** and save `coin.aseprite`. Later, **Ctrl+S** saves to the same file, and Aseprite opens it too.
 
 ## 6. Export the spritesheet
 

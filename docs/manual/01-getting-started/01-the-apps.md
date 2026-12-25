@@ -1,12 +1,14 @@
 # The three tools
 
-Game Studio 2D is a start page and three editors for 2D games that share one engine and one look. Each tool opens in its own browser tab (or in the studio's window, once installed).
+Game Studio 2D is a start page and three tools for 2D games that share one engine and one look. It works on standard files: drawings are [Aseprite](https://www.aseprite.org)'s `.aseprite` and levels are [LDtk](https://ldtk.io)'s `.ldtk`, so both programs open the same files. Each tool opens in its own browser tab (or in the studio's window, once installed).
 
-| Tool       | Use it to…                                                                                    | Work file     |
-| ---------- | --------------------------------------------------------------------------------------------- | ------------- |
-| **Pixel**  | draw sprites and animations pixel by pixel, and export images, GIFs and spritesheets.         | `.gs2dsprite` |
-| **Levels** | build levels on grids: collision and other values, tiles, and placed objects with properties. | `.gs2dlevel`  |
-| **Packer** | pack many images into spritesheets with data for a game engine.                               | `.gs2dpack`   |
+| Tool       | Use it to…                                                                                    | Work file    |
+| ---------- | --------------------------------------------------------------------------------------------- | ------------ |
+| **Pixel**  | draw sprites and animations pixel by pixel, and export images, GIFs and spritesheets.         | `.aseprite`  |
+| **Levels** | build levels on grids: collision and other values, tiles, and placed objects with properties. | `.gs2dlevel` |
+| **Packer** | pack many images into spritesheets with data for a game engine.                               | `.gs2dpack`  |
+
+**Levels** is no longer developed: new levels are made in LDtk (see [Levels in LDtk](04-game-manifest.md#levels-in-ldtk)). It still opens and saves its projects, but the start page no longer offers new ones.
 
 ## The studio
 
@@ -32,7 +34,7 @@ The tools are parts of one site: the studio's start page at the root, and the to
 In Chrome and Edge, install the studio from its start page (the install icon in the address bar, or the browser menu → Install). The installed studio:
 
 - opens in its own window, with every tool in it, and works offline (its first start gets every tool ready);
-- opens work files when you double-click them on the desktop or in your file manager (`.gs2dsprite`, `.gs2dlevel`, `.gs2dpack`, and the older `.f2d*` ones), each in its tool;
+- opens work files when you double-click them on the desktop or in your file manager (`.aseprite`, `.gs2dsprite`, `.gs2dlevel`, `.gs2dpack`, and the older `.f2d*` ones), each in its tool;
 - tells you when a new version is ready, and switches only when you choose **Reload**.
 
 Each tool can still be installed on its own, but only the studio opens files from the desktop.

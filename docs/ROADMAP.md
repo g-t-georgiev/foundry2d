@@ -1,6 +1,6 @@
 # Game Studio 2D Roadmap
 
-> **Now Game Studio 2D** (decided 2026-11-25, renamed 2026-11-26 in Phase 11.1; called foundry2d before). See [Vision: Game Studio 2D](#vision-game-studio-2d-agreed-2026-11-25) and Phases 11–15 (12b is next). Entries before 11.1 keep the names of their time (`@foundry2d/*`, `apps/pixel-editor`, `.f2dsprite`…). Entries before 11.6 use `pnpm` commands (now `vp run …`, with Bun), and before Phase 12 the pilot is "Pac-Man" with ghosts (now "Arcade Maze Lab" with the player and enemies).
+> **Now Game Studio 2D** (decided 2026-11-25, renamed 2026-11-26 in Phase 11.1; called foundry2d before). See [Vision: Game Studio 2D](#vision-game-studio-2d-agreed-2026-11-25) and Phases 11–15 (13 is next). Entries before 11.1 keep the names of their time (`@foundry2d/*`, `apps/pixel-editor`, `.f2dsprite`…). Entries before 11.6 use `pnpm` commands (now `vp run …`, with Bun), and before Phase 12 the pilot is "Pac-Man" with ghosts (now "Arcade Maze Lab" with the player and enemies).
 
 A studio of tools for 2D games on one engine, connected to games through asset contracts and a `gs2d.json` in the game's folder:
 
@@ -732,7 +732,7 @@ The adapter's declarative part, and most of the value without any runtime connec
   - **Texts and HUD in the level** (2026-11-29, the owner's request, agreed with the game's session): the game now lets a level put the enemy house, its door and the fruit anywhere (its rules in [docs/contracts.md](contracts.md)), so where it writes its texts follows the level too. The Arcade maze gained 14 optional entity types, one per text or HUD element (`Message`, `PlayerLabel`, the 1UP, HIGH SCORE and 2UP labels and scores, `Paused`, `PausedTwoPlayers`, `Lives`, `FruitRack`, `Credits`, `Replay`), each at most once a level, placed where the game draws them now. A type per text rather than one type with a name field, since a type carries the box's size (the room the text takes), its pivot (the alignment) and its snapping. The game reads them once it adds them (a level without one keeps the arcade's place). Then, the owner's call after looking at LDtk and its engine importers: draw order comes from layers, never from the order of entities in a layer. The texts moved to their own layer, `hud`, over the actors, and the level contract gained an optional `drawOrder`, every layer's name back to front (not `layers`, which Levels' own JSON export uses for cells); Levels writes it as its layers panel stacks them.
   - **Left for later:** the games import `@gs2d/contracts` instead of copying it, once the contracts settle (last, to avoid double work); resolution variants (see Later).
 
-### Phase 12b: Standard formats, LDtk and Aseprite ⚠️ (planned 2026-12-25, next)
+### Phase 12b: Standard formats, LDtk and Aseprite ✅ (planned and done 2026-12-25)
 
 Decision 15 built, in steps that each leave the game playable. Levels are drawn in LDtk and sprites in Aseprite; the studio keeps the hub, Packer, the checks and the connection to the game.
 
@@ -769,10 +769,11 @@ Decision 15 built, in steps that each leave the game playable. Levels are drawn 
 - **12b.6 Checks and hub** ✅ (2026-12-25; both kinds of starter opened in LDtk 1.5.3): `game:check` and the hub check `.ldtk` levels against `requires.level`, and the clips in `art/*.aseprite` against the required ones, naming what is missing before anything is packed; **New** in the hub offers a starter `.ldtk` with the game's layers, values and entities already defined.
   - `checkGame` takes the drawings' clips from whoever reads them, so the contracts don't know Aseprite's format. Clips drawn but not packed yet are told apart from those that are nowhere. The hub's **Check** runs when the game's folder opens and with **Check again**.
   - The starter is the game's own first project with nothing placed, since only that has the fields, enums and colours; without one it is built from `requires.level` (`packages/contracts/src/ldtkStarter.ts`, shared with `scripts/preset-to-ldtk.ts`).
-- **12b.7 The studio's own editors:**
-  - **Levels** is frozen from the start of 12b (fixes only) and leaves the hub's **New** once the pilot plays `.ldtk`. Its code is removed only on the owner's word.
-  - **Pixel** stays as the drawing tool that needs no install: it opens and saves `.aseprite`. A file with something Pixel can't keep (groups, blend modes, tilemaps, slices) opens with a list of it and saves only as a copy, so it can't damage a drawing. `.gs2dsprite` files still open.
-  - Manual, tour and end-to-end tests follow.
+- **12b.7 The studio's own editors** ✅ (2026-12-25; every file Pixel writes in the tests opened in Aseprite 1.3.18.7 with the same pixels):
+  - **Levels** is frozen from the start of 12b (fixes only) and has left the hub's **New**, now that the pilot plays `.ldtk`. Its link, its saved work and its own templates stay. Its code is removed only on the owner's word.
+  - **Pixel** stays as the drawing tool that needs no install: it opens and saves `.aseprite` (`readAsepriteLayers` and `writeAseprite` in `@gs2d/formats`). A file with something Pixel can't keep (groups, blend modes, tilemaps, slices, indexed colours, links between cels…) opens with a list of it and saves only as a copy, so it can't damage a drawing. Browsers empty a file as soon as it is picked for saving, so picking the original puts its content back. `.gs2dsprite` files still open and stay what they are on Save.
+  - Tags stay with their frames through every edit and undo, but Pixel has no way to add or rename them yet. A tagged drawing isn't exported on save: its tags are clips, which Packer packs.
+  - The hub offers **Open in Pixel** beside each drawing, and opens it there when the game has no `devServer`. Levels takes `.aseprite` tilesets, since that is what Pixel saves now.
 
 **Order:** 12b.1–12b.3 (levels), then 12b.4–12b.5 (drawings), then 12b.6–12b.7. The two halves don't depend on each other.
 

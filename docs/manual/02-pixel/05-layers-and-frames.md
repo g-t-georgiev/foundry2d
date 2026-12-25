@@ -18,6 +18,10 @@ The **timeline** under the canvas shows a thumbnail per frame. Click one to edit
 - **◀** and **▶** move the current frame; **✕** deletes it.
 - **Duration** is how long the current frame shows, in milliseconds. Leave it empty to use the sprite's **FPS** (frames per second), which applies to every frame without its own duration.
 
+## Tags
+
+An Aseprite drawing can have **tags**: named ranges of frames, which are a game's clips. Pixel keeps them with their direction, repeats and colour. Point at a frame to see its tags. They follow the frames as you work: a frame added after a tag's last one becomes part of it, and a tag goes when its last frame does. Tags are added and renamed in Aseprite.
+
 ## Onion skin
 
 Tick **Onion skin** (Alt+O) to see the previous and next frames faintly under the current one, so motion lines up from frame to frame. It is hidden in preview mode.

@@ -8,7 +8,7 @@ The studio's start page (the hub, the site's address without a tool, e.g. http:/
 
 - **Game:** your game's `gs2d.json`, which the tools check their exports against. See [Your game's gs2d.json](04-game-manifest.md).
 - **Continue:** unsaved work from your last session, one card per tool, and one per tool for each game (marked "for <game>"). A click opens the tool, which restores it.
-- **New:** each tool's templates. A click opens the tool with it.
+- **New:** Pixel's and Packer's templates; a click opens the tool with one. Levels start in LDtk: with a game open that reads them, **New level file** writes one into it (see [Levels in LDtk](04-game-manifest.md#levels-in-ldtk)).
 - **In this browser:** what you saved in any tool, with thumbnails, filters per tool and search. A click opens it in its tool; **✕** deletes it from the browser (never from your disk).
 - **Recent files:** files you opened or saved lately (Chrome and Edge). Opening one asks for access to the file once, then opens it in its tool.
 - **Storage:** how much the studio keeps in this browser. **Remove unused images** frees space left by deleted projects; **Remove the copy from before Game Studio 2D** appears while the old Foundry2D storage is still there (its work was copied over).
@@ -31,6 +31,14 @@ When the open project has unsaved changes, anything that would replace it asks f
 - **Save a copy in this browser…** (the arrow next to Save as) asks for a name and continues with the copy; the original stays as it was.
 
 The title bar and the status bar show a **•** while there are unsaved changes, and closing the tab then asks first.
+
+### Aseprite drawings in Pixel
+
+Pixel saves drawings as `.aseprite` files, which Aseprite opens too, and opens the ones Aseprite made: layers, frames with their times, tags and the palette. Its older `.gs2dsprite` files still open, and **Save** keeps writing them as they are; **Save as file** makes a drawing of them.
+
+Aseprite can do more than Pixel can keep: layer groups, blend modes, tilemaps, slices, indexed colours and so on. Pixel lists what it found when it opens such a drawing and works on **a copy**: the status bar says "copy of" its name, **Save** keeps your work in this browser, and **Save as file** writes a new drawing. The original is never changed, even when you pick it in the save dialog.
+
+A drawing doesn't hold the view (zoom, tool, chosen frame); the copy in this browser does.
 
 ### The library and your files
 
