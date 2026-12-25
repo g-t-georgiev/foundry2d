@@ -1,6 +1,8 @@
 import { Buffer } from "node:buffer";
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { exec } from "node:child_process";
 import path from "node:path";
+import { promisify } from "node:util";
 import { expect, test, type Download, type Page } from "@playwright/test";
 import {
   expectFirstRunTour,
@@ -517,13 +519,11 @@ test("Aseprite drawings come in by tag", async ({ page }) => {
   });
 });
 
-test("a live folder on disk follows what other programs do", async ({ page }, info) => {
-  const dir = path.join(info.outputDir, "sprites");
-  await mkdir(dir, { recursive: true });
-  const file = (name: string) => path.join(dir, name);
-  await writeFile(file("a.png"), await png(page, 8, 8, "#f00"));
-
-  // The folder picker can't be driven, so the folder is dragged in to get its handle.
+/**
+ * Makes the folder pickers give a real folder on disk. They can't be
+ * driven, so the folder is dragged in to get its handle.
+ */
+async function dropAsPicked(page: Page, dir: string): Promise<void> {
   await page.evaluate(() => {
     window.addEventListener(
       "drop",
@@ -549,6 +549,15 @@ test("a live folder on disk follows what other programs do", async ({ page }, in
     });
   }
   await expect.poll(() => page.evaluate(() => "handleReady" in window)).toBe(true);
+}
+
+test("a live folder on disk follows what other programs do", async ({ page }, info) => {
+  const dir = path.join(info.outputDir, "sprites");
+  await mkdir(dir, { recursive: true });
+  const file = (name: string) => path.join(dir, name);
+  await writeFile(file("a.png"), await png(page, 8, 8, "#f00"));
+
+  await dropAsPicked(page, dir);
   await page.getByRole("button", { name: "Live folder" }).click();
   await expect.poll(() => names(page)).toEqual(["sprites/a"]);
 
@@ -569,6 +578,31 @@ test("a live folder on disk follows what other programs do", async ({ page }, in
   await expect(page.locator("#liveFolders")).toBeHidden();
   expect(await names(page)).toEqual(["sprites/a"]);
 });
+
+/**
+ * Ticks automatic packing, saves the pack with Save as and puts the file on
+ * disk. (The browser asks before writing to a real folder, which a test
+ * can't answer, so its private file system takes the file first.)
+ */
+async function savePackOnDisk(page: Page, art: string, format: string): Promise<void> {
+  await page.evaluate(() => {
+    Object.assign(window, {
+      showSaveFilePicker: async ({ suggestedName }: { suggestedName: string }) =>
+        (await navigator.storage.getDirectory()).getFileHandle(suggestedName, { create: true }),
+    });
+  });
+  await setting(page, "imageFormat").selectOption(format);
+  await setting(page, "drawings").check();
+  await page.keyboard.press("Control+Shift+s");
+  const saved = () =>
+    page.evaluate(async () => {
+      const root = await navigator.storage.getDirectory();
+      const handle = await root.getFileHandle("untitled.gs2dpack", { create: true });
+      return (await handle.getFile()).text();
+    });
+  await expect.poll(saved).toContain('"sprites"');
+  await writeFile(path.join(art, "untitled.gs2dpack"), await saved());
+}
 
 test("a live folder adds, updates and removes sprites as files change", async ({ page }) => {
   // The browser's private file system stands in for a picked folder.
@@ -747,4 +781,44 @@ test("a pack saved in the game's folder exports its sheets into the game", async
   expect(written.image).toBeGreaterThan(0);
   // One set of sheets at 1×, even when the pack also exports larger ones.
   expect(written.sheet.scale).toBeUndefined();
+});
+
+test("a ticked pack saved beside drawings on disk is packed without Packer, as WebP too", async ({
+  page,
+}, info) => {
+  const game = path.join(info.outputDir, "game");
+  await mkdir(path.join(game, "art"), { recursive: true });
+  await writeFile(
+    path.join(game, "gs2d.json"),
+    JSON.stringify({
+      version: 1,
+      game: "Disk",
+      contracts: { spritesheet: 1 },
+      assets: { spritesheet: "assets" },
+      workFiles: "art",
+    })
+  );
+  await writeFile(
+    path.join(game, "art/blends.aseprite"),
+    await readFile(path.join(DRAWINGS, "blends.aseprite"))
+  );
+  await savePackOnDisk(page, path.join(game, "art"), "webp");
+  const { stdout } = await promisify(exec)(`vpx scripts/game-pack.ts "${game}"`);
+  expect(stdout).toContain("19 sprites, wrote assets/untitled.webp, assets/untitled.sheet.json");
+
+  // The browser reads the written sheet back into the very same pixels.
+  await addFiles(page, [
+    { name: "blends.aseprite", buffer: await readFile(path.join(game, "art/blends.aseprite")) },
+  ]);
+  await expect(page.locator("#spriteCount")).toHaveText("19");
+  const before = await pixelsOf(page, "blends_9");
+  await addFiles(page, [
+    { name: "untitled.webp", buffer: await readFile(path.join(game, "assets/untitled.webp")) },
+    {
+      name: "untitled.sheet.json",
+      buffer: await readFile(path.join(game, "assets/untitled.sheet.json")),
+    },
+  ]);
+  await expect(page.locator("#spriteCount")).toHaveText("38");
+  expect(await pixelsOf(page, "art/blends_9")).toEqual(before);
 });

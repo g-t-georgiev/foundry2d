@@ -20,7 +20,7 @@ The name is the pack's name, with characters that trip up file systems or engine
 
 ## Exactness
 
-PNG sheets keep every pixel exactly, including the colour of nearly transparent pixels (which browsers usually round). WebP sheets do too in Chrome and Edge, where this was checked. Scaled sheets enlarge each pixel to a block, without blurring.
+PNG sheets keep every pixel exactly, including the colour of nearly transparent pixels (which browsers usually round). WebP sheets do too. Scaled sheets enlarge each pixel to a block, without blurring.
 
 ## Loading in an engine
 
@@ -44,5 +44,5 @@ The dev server then packs when it starts and whenever a drawing or the pack is s
 
 - If a drawing can't be read, nothing is written and the game keeps its last sheets.
 - Pivots set in Packer are kept, and so are other sprites in the pack if they are PNG images.
-- WebP sheets need Packer itself; choose PNG for these packs.
+- Sheets can be PNG or WebP, as the pack says.
 - Files that are no longer needed, such as a second sheet after everything fits on one, aren't deleted.

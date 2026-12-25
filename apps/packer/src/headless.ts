@@ -78,9 +78,6 @@ export async function packForGame(
     }
   }
   if (sprites.size === 0) throw new Error("There are no drawings beside it and no sprites in it.");
-  if (settings.imageFormat !== "png") {
-    throw new Error("WebP sheets need Packer's window; choose PNG in the pack.");
-  }
   const { inputs, animations } = packInputs(sortSprites([...sprites.values()]), settings);
   const { sheets } = buildAtlas(inputs, atlasOptions(settings));
   const request = gameRequest({ name: name || fallbackName, sheets, settings, animations });
