@@ -42,6 +42,28 @@ interface Layer {
   blend: number;
   opacity: number;
   parent: Layer | null;
+  /** Of a tilemap layer. */
+  tileset: number;
+}
+
+interface Tileset {
+  width: number;
+  height: number;
+  count: number;
+  /** Tile after tile, in the drawing's colour mode; `null` when they are in another file. */
+  pixels: Uint8Array | null;
+  /** Tile 0 means nothing is there (every version since 1.3's betas). */
+  emptyFirst: boolean;
+}
+
+/** What reading a cel needs besides its bytes. */
+interface CelContext {
+  /** The frames read so far. */
+  cels: readonly Map<Layer, Cel>[];
+  tilesets: ReadonlyMap<number, Tileset>;
+  bytesPerPixel: number;
+  /** The index that means nothing is there, in indexed drawings. */
+  transparent: number;
 }
 
 interface Cel {
@@ -125,6 +147,9 @@ async function read(bytes: Uint8Array): Promise<AsepriteDrawing> {
   const parents: Layer[] = [];
   const tags: AsepriteTag[] = [];
   const cels: Map<Layer, Cel>[] = [];
+  const tilesets = new Map<number, Tileset>();
+  const bytesPerPixel = depth / 8;
+  const context: CelContext = { cels, tilesets, bytesPerPixel, transparent };
   const frames: AsepriteFrame[] = [];
   let palette: Palette = [];
 
@@ -152,7 +177,7 @@ async function read(bytes: Uint8Array): Promise<AsepriteDrawing> {
         case 0x2005: {
           const layer = layers[file.word()];
           if (!layer) throw new RangeError();
-          const cel = await readCel(file, end, layer, cels, depth / 8);
+          const cel = await readCel(file, end, layer, context);
           if (cel) frameCels.set(layer, cel);
           break;
         }
@@ -164,6 +189,11 @@ async function read(bytes: Uint8Array): Promise<AsepriteDrawing> {
             tags.push({ name: file.text(), from, to: Math.min(to, frameCount - 1) });
           }
           break;
+        case 0x2023: {
+          const id = file.dword();
+          tilesets.set(id, await readTileset(file, bytesPerPixel));
+          break;
+        }
         case 0x2019:
           palette = readPalette(file, palette);
           newPalette = true;
@@ -205,6 +235,7 @@ function readLayer(file: Reader, layers: Layer[], parents: Layer[], flags: numbe
     blend: kind === "group" && !counts ? 0 : blend,
     opacity: counts ? opacity : 255,
     parent: level > 0 ? (parents[level - 1] ?? null) : null,
+    tileset: kind === "tilemap" ? file.dword() : -1,
   };
   if (!isBlendMode(layer.blend)) {
     throw new AsepriteError(`The layer "${layer.name}" has a blend mode this reader doesn't know.`);
@@ -218,8 +249,7 @@ async function readCel(
   file: Reader,
   end: number,
   layer: Layer,
-  cels: readonly Map<Layer, Cel>[],
-  bytesPerPixel: number
+  context: CelContext
 ): Promise<Cel | null> {
   const x = file.short();
   const y = file.short();
@@ -229,22 +259,86 @@ async function readCel(
   file.skip(5);
   if (type === 1) {
     // A linked cel is the other frame's, with its own place in the order.
-    const source = cels[file.word()]?.get(layer);
+    const source = context.cels[file.word()]?.get(layer);
     return source ? { ...source, z } : null;
   }
-  if (type === 3) {
-    if (!isShown(layer)) return null;
-    throw new AsepriteError(
-      `The layer "${layer.name}" is a tilemap, which can't be read yet. In Aseprite: Layer → Convert To → Layer.`
-    );
-  }
-  if (type !== 0 && type !== 2) throw new AsepriteError(`Unknown kind of cel (${type}).`);
+  if (type !== 0 && type !== 2 && type !== 3)
+    throw new AsepriteError(`Unknown kind of cel (${type}).`);
   const width = file.word();
   const height = file.word();
+  if (type === 3) {
+    const tiles = await readTiles(file, end, layer, width, height, context);
+    return tiles && { x, y, opacity, z, ...tiles };
+  }
   const raw = file.take(end - file.at);
   const pixels = type === 2 ? await inflate(raw) : raw;
-  if (pixels.length < width * height * bytesPerPixel) throw new RangeError();
+  if (pixels.length < width * height * context.bytesPerPixel) throw new RangeError();
   return { x, y, opacity, z, width, height, pixels };
+}
+
+async function readTileset(file: Reader, bytesPerPixel: number): Promise<Tileset> {
+  const flags = file.dword();
+  const count = file.dword();
+  const width = file.word();
+  const height = file.word();
+  file.skip(16);
+  file.text();
+  if (flags & 1) file.skip(8);
+  const tileset = { width, height, count, emptyFirst: (flags & 4) !== 0 };
+  if (!(flags & 2)) return { ...tileset, pixels: null };
+  const pixels = await inflate(file.take(file.dword()));
+  if (pixels.length < width * height * count * bytesPerPixel) throw new RangeError();
+  return { ...tileset, pixels };
+}
+
+/** A tilemap's cel drawn out: its tiles, turned as the map says, as one image. */
+async function readTiles(
+  file: Reader,
+  end: number,
+  layer: Layer,
+  columns: number,
+  rows: number,
+  { tilesets, bytesPerPixel, transparent }: CelContext
+): Promise<Pick<Cel, "width" | "height" | "pixels"> | null> {
+  if (file.word() !== 32) throw new RangeError();
+  const [idMask, flipX, flipY, turn] = [file.dword(), file.dword(), file.dword(), file.dword()];
+  file.skip(10);
+  const map = await inflate(file.take(end - file.at));
+  if (map.length < columns * rows * 4) throw new RangeError();
+  const cells = new DataView(map.buffer, map.byteOffset, map.byteLength);
+  const tileset = tilesets.get(layer.tileset);
+  if (!tileset) throw new RangeError();
+  if (!tileset.pixels) {
+    if (!isShown(layer)) return null;
+    throw new AsepriteError(
+      `The tiles of the layer "${layer.name}" are in another file, which can't be read from here.`
+    );
+  }
+  const { width: tw, height: th, count, pixels: tiles } = tileset;
+  const width = columns * tw;
+  const height = rows * th;
+  if (width * height > MAX_PIXELS) throw new RangeError();
+  const pixels = new Uint8Array(width * height * bytesPerPixel);
+  if (bytesPerPixel === 1) pixels.fill(transparent);
+  for (let cell = 0; cell < columns * rows; cell++) {
+    const tile = cells.getUint32(cell * 4, true);
+    const id = (tile & idMask) >>> 0;
+    if (id >= count || (id === 0 && tileset.emptyFirst)) continue;
+    const left = (cell % columns) * tw;
+    const top = Math.floor(cell / columns) * th;
+    for (let y = 0; y < th; y++) {
+      for (let x = 0; x < tw; x++) {
+        let u = tile & flipX ? tw - 1 - x : x;
+        let v = tile & flipY ? th - 1 - y : y;
+        if (tile & turn) [u, v] = [v, u];
+        if (u >= tw || v >= th) continue; // a turned tile that isn't square
+        const from = ((id * th + v) * tw + u) * bytesPerPixel;
+        const to = ((top + y) * width + left + x) * bytesPerPixel;
+        for (let b = 0; b < bytesPerPixel; b++) pixels[to + b] = tiles[from + b];
+      }
+    }
+  }
+  return { width, height, pixels };
 }
 
 function readPalette(file: Reader, before: Palette): Palette {

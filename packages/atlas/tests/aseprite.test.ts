@@ -11,35 +11,42 @@ const bytesOf = (name: string) =>
   );
 
 describe("Aseprite drawings against Aseprite's own pictures", () => {
-  it.each(["blends", "layers", "order", "groups", "indexed", "background", "gray"])(
-    "%s: every pixel of every frame",
-    async (name) => {
-      const drawing = await readAseprite(bytesOf(`${name}.aseprite`));
-      const strip = await decodePng(bytesOf(`${name}.png`));
-      const { width, height, frames } = drawing;
-      expect([strip.width, strip.height]).toEqual([width * frames.length, height]);
-      const wrong: string[] = [];
-      let count = 0;
-      for (const [f, frame] of frames.entries()) {
-        for (let y = 0; y < height; y++) {
-          for (let x = 0; x < width; x++) {
-            const a = (y * width + x) * 4;
-            const b = (y * strip.width + f * width + x) * 4;
-            const ours = [...frame.data.subarray(a, a + 4)];
-            const theirs = [...strip.data.subarray(b, b + 4)];
-            // The colour of a fully transparent pixel can't be seen.
-            if (ours[3] === 0 && theirs[3] === 0) continue;
-            if (ours.join() === theirs.join()) continue;
-            count++;
-            if (!wrong.some((w) => w.startsWith(`frame ${f} `))) {
-              wrong.push(`frame ${f} at ${x},${y}: ${ours.join()} instead of ${theirs.join()}`);
-            }
+  it.each([
+    "blends",
+    "layers",
+    "order",
+    "groups",
+    "indexed",
+    "background",
+    "gray",
+    "tilemap",
+    "tilemap-indexed",
+  ])("%s: every pixel of every frame", async (name) => {
+    const drawing = await readAseprite(bytesOf(`${name}.aseprite`));
+    const strip = await decodePng(bytesOf(`${name}.png`));
+    const { width, height, frames } = drawing;
+    expect([strip.width, strip.height]).toEqual([width * frames.length, height]);
+    const wrong: string[] = [];
+    let count = 0;
+    for (const [f, frame] of frames.entries()) {
+      for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+          const a = (y * width + x) * 4;
+          const b = (y * strip.width + f * width + x) * 4;
+          const ours = [...frame.data.subarray(a, a + 4)];
+          const theirs = [...strip.data.subarray(b, b + 4)];
+          // The colour of a fully transparent pixel can't be seen.
+          if (ours[3] === 0 && theirs[3] === 0) continue;
+          if (ours.join() === theirs.join()) continue;
+          count++;
+          if (!wrong.some((w) => w.startsWith(`frame ${f} `))) {
+            wrong.push(`frame ${f} at ${x},${y}: ${ours.join()} instead of ${theirs.join()}`);
           }
         }
       }
-      expect(wrong, `${count} pixels differ`).toEqual([]);
     }
-  );
+    expect(wrong, `${count} pixels differ`).toEqual([]);
+  });
 });
 
 describe("readAseprite", () => {
@@ -66,8 +73,12 @@ describe("readAseprite", () => {
     expect(await withFlags(1 | 64)).not.toEqual(await withFlags(1));
   });
 
-  it("refuses tilemap layers with what to do", async () => {
-    await expect(readAseprite(bytesOf("tilemap.aseprite"))).rejects.toThrow(/tilemap.*Convert To/);
+  it("says when a tilemap's tiles are in another file", async () => {
+    const bytes = bytesOf("tilemap.aseprite");
+    const at = Buffer.from(bytes).indexOf(Buffer.from([0x23, 0x20])) + 6;
+    expect(bytes[at] & 2).toBe(2);
+    bytes[at] &= ~2;
+    await expect(readAseprite(bytes)).rejects.toThrow(/tiles of the layer.*another file/);
   });
 
   it("refuses other files, and drawings cut off or damaged anywhere", async () => {

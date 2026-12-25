@@ -147,12 +147,31 @@ do
   save(s, "order")
 end
 
-do
-  local s = Sprite(16, 16)
-  s:newCel(s.layers[1], 1, image(s, 16, 16, function(x, y) return pc.rgba(x * 16, y * 16, 0, 255) end), Point(0, 0))
+-- Tilemaps: every way a tile can be turned, empty tiles, a cel off the canvas and an opacity.
+for _, mode in ipairs { "RGB", "INDEXED" } do
+  local s = Sprite(40, 32, ColorMode[mode])
+  if mode == "INDEXED" then
+    local p = Palette(8)
+    for i = 0, 7 do p:setColor(i, Color { r = i * 36, g = 255 - i * 30, b = (i * 90) % 256 }) end
+    s:setPalette(p)
+    s.transparentColor = 2
+  end
+  s:newEmptyFrame(2)
+  local at = mode == "RGB" and function(x, y) return pc.rgba(x * 6, y * 8, (x * y) % 256, x % 5 == 0 and 120 or 255) end
+    or function(x, y) return (x * 3 + y) % 8 end
+  s:newCel(s.layers[1], 1, image(s, 40, 32, at), Point(0, 0))
   app.activeSprite = s
   app.activeLayer = s.layers[1]
   app.command.ConvertLayer { ui = false, to = "tilemap", gridBounds = Rectangle(0, 0, 8, 8) }
-  s:saveAs(dir .. "/tilemap.aseprite")
-  s:close()
+  local layer = s.layers[1]
+  layer.opacity = 200
+  local map = Image(ImageSpec { width = 5, height = 4, colorMode = ColorMode.TILEMAP })
+  local flips = { 0, pc.TILE_XFLIP, pc.TILE_YFLIP, pc.TILE_DFLIP }
+  for y = 0, 3 do for x = 0, 4 do
+    local i = y * 5 + x
+    local flags = (i & 1 ~= 0 and flips[2] or 0) | (i & 2 ~= 0 and flips[3] or 0) | (i & 4 ~= 0 and flips[4] or 0)
+    map:drawPixel(x, y, i == 7 and 0 or pc.tile(i % 6 + 1, flags))
+  end end
+  s:newCel(layer, 2, map, Point(-3, 5))
+  save(s, mode == "RGB" and "tilemap" or "tilemap-indexed")
 end

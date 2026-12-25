@@ -60,9 +60,9 @@ describe("Aseprite drawings as sprites", () => {
     const again = fromPackFile(JSON.parse(JSON.stringify(toPackFile(project))));
     expect(again.images.every((i) => i.drawing)).toBe(true);
     const bad = await new ImageStore().read([
-      { file: new File([drawing("tilemap")], "t"), path: "t.aseprite" },
+      { file: new File([new Uint8Array(200)], "t"), path: "t.aseprite" },
     ]);
-    expect(bad.failed[0]).toMatch(/^t\.aseprite \(.*tilemap/);
+    expect(bad.failed[0]).toMatch(/^t\.aseprite \(/);
   });
 });
 

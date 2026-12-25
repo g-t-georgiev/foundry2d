@@ -17,7 +17,7 @@ An `.aseprite` or `.ase` file comes in frame by frame, flattened as Aseprite sho
 - **Without tags**, sprites are named after the file: `hero`, or `hero_0`, `hero_1`… for several frames.
 - Each clip belongs to one file. If two watched drawings have the same tag, the first one is used and the status bar names both.
 - Frame times and tag directions aren't used: how a clip plays is up to the game.
-- **Tilemap layers** can't be read yet. Convert them first in Aseprite: **Layer → Convert To → Layer**.
+- **Tilemap layers** are read too, with their turned and mirrored tiles. Only tiles kept in another file can't be.
 
 To have the game's sheets packed whenever you save a drawing, without Packer open, see [Packing without Packer open](05-exporting.md#packing-without-packer-open).
 
