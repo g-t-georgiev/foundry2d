@@ -1,5 +1,7 @@
+import { Buffer } from "node:buffer";
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createServer as createHttpServer } from "node:http";
 import { createServer, type AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -407,6 +409,46 @@ import.meta.hot.accept("/levels/note.js", (next) => show(next.default));
     expect(await hub.evaluate(asks, secret)).toContain("answered");
   } finally {
     await server.close();
+  }
+});
+
+test("the hub offers a newer version, and refuses one the owner didn't sign", async () => {
+  let version = "0.0.1";
+  let downloads = 0;
+  const releases = createHttpServer((req, res) => {
+    if (req.url === "/setup.exe") {
+      downloads++;
+      res.end("not an installer");
+      return;
+    }
+    const signature = Buffer.from("untrusted comment: nobody's").toString("base64");
+    const file = { url: `http://${req.headers.host}/setup.exe`, signature };
+    res.end(JSON.stringify({ version, platforms: { "windows-x86_64": file } }));
+  });
+  await new Promise<void>((done) => releases.listen(0, "127.0.0.1", done));
+  const { port } = releases.address() as AddressInfo;
+  process.env.GS2D_TEST_UPDATE = `http://127.0.0.1:${port}/latest.json`;
+  try {
+    const hub = await start();
+    await expect(hub.locator("#appVersion")).toHaveText(/^Game Studio 2D \d+\.\d+\.\d+$/);
+    const check = hub.getByRole("button", { name: "Check for updates" });
+    await check.click();
+    await expect(hub.locator("#updateStatus")).toHaveText("This is the newest version.");
+    await expect(hub.locator("#updateSection")).toBeHidden();
+
+    version = "99.0.0";
+    await check.click();
+    const offer = hub.locator("#updateSection");
+    await expect(offer.getByRole("heading")).toHaveText("Version 99.0.0 is here");
+    // Nothing is fetched before the user says so.
+    expect(downloads).toBe(0);
+    await offer.getByRole("button", { name: "Update and restart" }).click();
+    await expect(offer.getByRole("status")).toContainText("It couldn't be updated");
+    expect(downloads).toBe(1);
+    await expect(offer.getByRole("button", { name: "Update and restart" })).toBeEnabled();
+  } finally {
+    delete process.env.GS2D_TEST_UPDATE;
+    releases.close();
   }
 });
 

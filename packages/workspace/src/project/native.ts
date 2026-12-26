@@ -257,3 +257,19 @@ export const devServer = {
     return () => removeEventListener("gs2d:server", listener);
   },
 };
+
+export interface AppVersions {
+  current: string;
+  /** Whether this build takes updates. */
+  enabled: boolean;
+  /** The newer version, when there is one. */
+  newer: string | null;
+}
+
+/** New versions of the desktop app. */
+export const appUpdates = {
+  /** Looks once per start, or `again`. */
+  check: (again: boolean) => call<AppVersions>("check_update", { again }),
+  /** Downloads it and starts the app again with it; only returns by failing. */
+  install: () => call<null>("install_update"),
+};

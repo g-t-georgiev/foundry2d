@@ -72,6 +72,14 @@ body {
   font-size: 17px;
 }
 
+/* A newer version of the app. */
+.update {
+  padding: 14px;
+  background: var(--theme-bg-panel);
+  border: 1px solid var(--theme-border-active);
+  border-radius: 10px;
+}
+
 .hint {
   margin: 0 0 10px;
   color: var(--theme-text-muted);

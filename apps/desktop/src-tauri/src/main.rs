@@ -11,6 +11,7 @@ mod launch;
 mod server;
 mod session;
 mod target;
+mod updates;
 mod watch;
 mod windows;
 
@@ -46,11 +47,13 @@ fn main() {
         .plugin(tauri_plugin_window_state::Builder::default().build())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(windows::Windows::default())
         .manage(watch::Watches::default())
         .manage(server::Servers::default())
         .manage(launch::Launched::default())
         .manage(session::Sessions::default())
+        .manage(updates::Updates::default())
         .invoke_handler(tauri::generate_handler![
             files::pick_folder,
             files::pick_file,
@@ -72,6 +75,9 @@ fn main() {
             session::close_game,
             windows::close_window,
             windows::preview_game,
+            windows::work_kept,
+            updates::check_update,
+            updates::install_update,
             #[cfg(debug_assertions)]
             windows::ask_to_close
         ])

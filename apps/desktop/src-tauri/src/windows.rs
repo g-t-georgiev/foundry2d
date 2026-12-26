@@ -4,7 +4,7 @@
 
 use std::collections::{HashMap, HashSet};
 use std::sync::Mutex;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde::Serialize;
 use tauri::webview::NewWindowResponse;
@@ -23,6 +23,8 @@ pub struct Windows {
     open: Mutex<HashMap<String, Target>>,
     /// Windows that are putting their work away before they close.
     closing: Mutex<HashSet<String>>,
+    /// Windows asked to put their work away before the whole app closes.
+    keeping: Mutex<HashSet<String>>,
     /// The address of the game a window shows in its preview pane, by label.
     previews: Mutex<HashMap<String, Url>>,
 }
@@ -311,11 +313,39 @@ pub fn may_close(app: &AppHandle, label: &str) -> bool {
     false
 }
 
+/// Puts the unsaved work of every window away and waits until it is, but no
+/// longer than for a window that closes.
+pub fn keep_work(app: &AppHandle) {
+    let windows = app.state::<Windows>();
+    for (label, window) in app.webview_windows() {
+        windows.keeping.lock().unwrap().insert(label.clone());
+        let asked = window.eval(
+            "Promise.resolve(window.gs2dKeepWork?.()).finally(() => \
+             window.__TAURI_INTERNALS__.invoke('work_kept'))",
+        );
+        if asked.is_err() {
+            windows.keeping.lock().unwrap().remove(&label);
+        }
+    }
+    let until = Instant::now() + CLOSE_TIMEOUT;
+    while !windows.keeping.lock().unwrap().is_empty() && Instant::now() < until {
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    windows.keeping.lock().unwrap().clear();
+}
+
+#[tauri::command]
+pub fn work_kept(window: WebviewWindow) {
+    let windows = window.state::<Windows>();
+    windows.keeping.lock().unwrap().remove(window.label());
+}
+
 pub fn closed(app: &AppHandle, label: &str) {
     let windows = app.state::<Windows>();
     let target = windows.open.lock().unwrap().remove(label);
     windows.closing.lock().unwrap().remove(label);
     windows.previews.lock().unwrap().remove(label);
+    windows.keeping.lock().unwrap().remove(label);
     session::closed(app, label, target);
 }
 
