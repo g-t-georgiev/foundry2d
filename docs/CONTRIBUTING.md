@@ -80,7 +80,11 @@ Installed apps look for a newer version in the repository's latest GitHub releas
 **Once**, the owner makes the key and chooses its password. Keep both somewhere safe, outside the repository: without them, installed apps can't be updated any more and have to be installed again by hand.
 
 ```bash
-vp run --filter ./apps/desktop tauri signer generate --write-keys "$HOME/.tauri/gs2d.key"
+cd apps/desktop
+```
+
+```bash
+vp exec tauri signer generate --write-keys "$HOME/.tauri/gs2d.key"
 ```
 
 1. Put the text of `gs2d.key.pub` into `plugins.updater.pubkey` in `apps/desktop/src-tauri/tauri.conf.json`, and commit it: this half is public.
