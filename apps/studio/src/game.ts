@@ -7,6 +7,7 @@ import {
   readsLdtk,
   starterLdtk,
   type GameManifest,
+  type LevelRef,
   type ManifestKind,
   type Requirements,
 } from "@gs2d/contracts";
@@ -44,6 +45,7 @@ import {
   isNative,
   withGame,
 } from "@gs2d/workspace";
+import { PreviewPane } from "./preview";
 import { drawingNames, isDrawingPath } from "../../packer/src/io/drawings";
 
 /*
@@ -171,12 +173,22 @@ export class GameSection {
   /** A folder picked without a gs2d.json, waiting for "Create gs2d.json here". */
   private bare: DirectoryHandleLike | null = null;
 
+  private readonly preview: PreviewPane;
+
   constructor(
     private readonly storage: Storage,
     private readonly root: HTMLElement,
+    preview: HTMLElement,
     /** The active game changed here: the hub's links follow it. */
     private readonly changed: () => void = () => undefined
-  ) {}
+  ) {
+    this.preview = new PreviewPane(
+      preview,
+      async (level) => (await this.link?.playLevel(level)) ?? "The game isn't running.",
+      () => (this.showGame.hidden = this.preview.isOpen)
+    );
+    this.showGame.addEventListener("click", () => this.preview.open());
+  }
 
   async load(): Promise<void> {
     const before = this.game?.record.id;
@@ -428,6 +440,8 @@ export class GameSection {
       { ...game, dir },
       (name) => toolForFile(name) !== null || desktopToolFor(name) !== null
     );
+    this.levels.clear();
+    if (!files.some(({ path }) => path.endsWith(".ldtk"))) this.preview.setLevels([]);
     if (!files.length) {
       const where = game.manifest?.workFiles ?? "the game's folder";
       list.replaceChildren(
@@ -518,6 +532,13 @@ export class GameSection {
   private link: GameLink | null = null;
   private linkedTo: string | null = null;
   private readonly runningStatus = el("p", { className: "hint", id: "runningGame" });
+  private readonly showGame = el("button", {
+    id: "showGame",
+    className: "btn btn-small",
+    textContent: "Show the game here",
+  });
+  /** The levels of the listed LDtk projects, by path. */
+  private readonly levels = new Map<string, LevelRef[]>();
   /** The Play controls of the listed levels, shown while a game runs that plays them. */
   private plays: HTMLElement[] = [];
 
@@ -533,13 +554,14 @@ export class GameSection {
 
   private showRunning(): void {
     const pages = this.link?.pages ?? [];
+    this.preview.setPages(pages);
     this.runningStatus.textContent = pages.length
       ? pages
           .map(({ game, level }) =>
             level ? `${game} plays ${level.level} (${level.file}).` : `${game} is running.`
           )
           .join(" ")
-      : "The game isn't running. Start its dev server and open the game to play levels in it from here.";
+      : "The game isn't running. Start its dev server and show the game here, or open it in a browser, to play levels in it.";
     const plays = pages.some((p) => p.can.includes("level"));
     for (const control of this.plays) control.hidden = !plays;
   }
@@ -556,7 +578,13 @@ export class GameSection {
       } catch {
         return; // The check says what is wrong with it.
       }
-      if (!levels.length) return;
+      if (!root.isConnected || !levels.length) return;
+      this.levels.set(
+        path,
+        levels.map((level) => ({ file: path, level }))
+      );
+      const files = [...this.levels].sort(([a], [b]) => a.localeCompare(b));
+      this.preview.setLevels(files.flatMap(([, refs]) => refs));
       const choice = el("select", {}, ...levels.map((l) => el("option", { textContent: l })));
       choice.setAttribute("aria-label", `Level of ${path}`);
       choice.hidden = levels.length === 1;
@@ -615,7 +643,9 @@ export class GameSection {
         running
           ? this.button("Stop", () => act(() => devServer.stop(dir)), "stopServer")
           : this.button(`Start (${command})`, () => act(() => devServer.start(dir)), "startServer"),
-        ...(running ? [el("a", { href: url, textContent: `Open the game at ${url}` })] : [])
+        ...(running
+          ? [el("a", { href: url, target: "_blank", textContent: `Open the game at ${url}` })]
+          : [])
       ),
       el("p", {
         className: "hint",
@@ -649,7 +679,10 @@ export class GameSection {
     this.stopServerNews();
     this.stopServerNews = () => undefined;
     void this.watch(folderOf(this.game));
-    this.linkTo(this.game?.manifest?.devServer ?? null);
+    const address = this.game?.manifest?.devServer;
+    const shown = this.game && address && folderOf(this.game);
+    this.preview.setGame(shown ? { name: this.game!.record.name, url: address } : null);
+    this.linkTo(address ?? null);
     // Several games are open at once: the taskbar tells them apart.
     if (this.game) document.title = `${this.game.record.name} — Game Studio 2D`;
     const status = el("p", { className: "hint" });
@@ -723,7 +756,11 @@ export class GameSection {
           check,
           ...(isNativeFolder(dir) && manifest?.devServer ? [server] : []),
           ...(manifest?.devServer
-            ? [el("h3", { className: "game-sub", textContent: "Running game" }), this.runningStatus]
+            ? [
+                el("h3", { className: "game-sub", textContent: "Running game" }),
+                this.runningStatus,
+                el("div", { className: "button-row" }, this.showGame),
+              ]
             : []),
         ]
       : manifest?.workFiles

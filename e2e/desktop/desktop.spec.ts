@@ -341,6 +341,75 @@ const studio = connectStudio(import.meta.hot, {
   }
 });
 
+test("the game runs in the studio's window, but can't use the studio", async () => {
+  mkdirSync(join(game, "levels"));
+  writeFileSync(join(game, "levels/note.js"), "export default 1;");
+  writeFileSync(
+    join(game, "index.html"),
+    `<button onclick="this.textContent++">0</button><p></p><script type="module">
+import note from "/levels/note.js";
+const show = (n) => (document.querySelector("p").textContent = "note " + n);
+show(note);
+import.meta.hot.accept("/levels/note.js", (next) => show(next.default));
+</script>`
+  );
+  const server = await createDevServer({
+    configFile: false,
+    logLevel: "silent",
+    root: game,
+    optimizeDeps: { noDiscovery: true },
+    server: { port: 0, host: "127.0.0.1" },
+    plugins: [gs2dStudioLink()],
+  });
+  await server.listen();
+  const url = `http://127.0.0.1:${(server.httpServer!.address() as AddressInfo).port}`;
+  const manifest = { version: 1, game: "Desk", contracts: {}, assets: {}, devServer: url };
+  writeFileSync(join(game, "gs2d.json"), JSON.stringify(manifest));
+  try {
+    const hub = await start();
+    await openGame(hub);
+    await hub.getByRole("button", { name: "Show the game here" }).click();
+    const shown = hub.frameLocator("#preview iframe");
+    await shown.getByRole("button").click();
+    await expect(shown.getByRole("button")).toHaveText("1");
+
+    // A file saved in the game: it takes it, and goes on.
+    writeFileSync(join(game, "levels/note.js"), "export default 2;");
+    await expect(shown.locator("p")).toHaveText("note 2");
+    await expect(shown.getByRole("button")).toHaveText("1");
+
+    // The game's page asks the core for a file, each way the studio's own pages can.
+    const secret = join(game, "gs2d.json");
+    const asks = async (path: string) => {
+      const core = (window as unknown as { __TAURI_INTERNALS__?: { invoke?: Invoke } })
+        .__TAURI_INTERNALS__;
+      type Invoke = (command: string, args: object) => Promise<unknown>;
+      const tries = [
+        fetch("http://ipc.localhost/read_file", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Tauri-Callback": "1",
+            "Tauri-Error": "2",
+          },
+          body: JSON.stringify({ path }),
+        }).then(async (r) => (r.ok ? `answered: ${await r.text()}` : "refused")),
+        core?.invoke?.("read_file", { path }).then(() => "answered") ??
+          Promise.resolve("no bridge"),
+      ];
+      const late = new Promise<string>((done) => setTimeout(done, 3000, "no answer"));
+      return Promise.all(tries.map((t) => Promise.race([t.catch(() => "refused"), late])));
+    };
+    const frame = hub.frames().find((f) => f.url().startsWith(url))!;
+    const got = await frame.evaluate(asks, secret);
+    expect(got.filter((g) => g.startsWith("answered"))).toEqual([]);
+    // The studio's page is answered.
+    expect(await hub.evaluate(asks, secret)).toContain("answered");
+  } finally {
+    await server.close();
+  }
+});
+
 test("a file the studio is started with opens in its tool, also when it runs already", async () => {
   const first = join(game, "art/first one.aseprite");
   const second = join(game, "art/second.aseprite");

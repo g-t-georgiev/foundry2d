@@ -23,6 +23,8 @@ pub struct Windows {
     open: Mutex<HashMap<String, Target>>,
     /// Windows that are putting their work away before they close.
     closing: Mutex<HashSet<String>>,
+    /// The address of the game a window shows in its preview pane, by label.
+    previews: Mutex<HashMap<String, Url>>,
 }
 
 impl Windows {
@@ -92,6 +94,19 @@ fn route(open: &mut HashMap<String, Target>, from: Option<&str>, target: Target)
     Route::Open(label)
 }
 
+/// Whether an address is the previewed game's: any page of its dev server.
+fn is_previewed(preview: Option<&Url>, url: &Url) -> bool {
+    matches!(url.scheme(), "http" | "https") && preview.is_some_and(|p| p.origin() == url.origin())
+}
+
+/// A window's page is about to show its game in a frame.
+#[tauri::command]
+pub fn preview_game(window: WebviewWindow, url: Url) {
+    let windows = window.state::<Windows>();
+    let mut previews = windows.previews.lock().unwrap();
+    previews.insert(window.label().to_string(), url);
+}
+
 fn is_site(app: &AppHandle, url: &Url) -> bool {
     let dev = app.config().build.dev_url.as_ref();
     url.scheme() == "tauri"
@@ -103,6 +118,15 @@ fn is_site(app: &AppHandle, url: &Url) -> bool {
 /// their own window, or the browser when they aren't the studio's.
 fn follow(app: &AppHandle, from: Option<&str>, url: &Url) -> bool {
     if !is_site(app, url) {
+        // Only WebView2 leaves frames out of what it asks about. The pane's frame can't
+        // lead the window itself elsewhere, and the hub links to the game in a new window.
+        if cfg!(not(windows)) {
+            let windows = app.state::<Windows>();
+            let previews = windows.previews.lock().unwrap();
+            if is_previewed(from.and_then(|label| previews.get(label)), url) {
+                return true;
+            }
+        }
         if matches!(url.scheme(), "http" | "https") {
             if let Err(error) = app.opener().open_url(url.as_str(), None::<&str>) {
                 eprintln!("could not open {url}: {error}");
@@ -291,6 +315,7 @@ pub fn closed(app: &AppHandle, label: &str) {
     let windows = app.state::<Windows>();
     let target = windows.open.lock().unwrap().remove(label);
     windows.closing.lock().unwrap().remove(label);
+    windows.previews.lock().unwrap().remove(label);
     session::closed(app, label, target);
 }
 
@@ -315,6 +340,17 @@ mod tests {
             tool,
             game: game.map(Into::into),
         }
+    }
+
+    #[test]
+    fn only_the_games_own_server_is_previewed() {
+        let url = |text: &str| Url::parse(text).unwrap();
+        let game = url("http://localhost:3000/play/");
+        assert!(is_previewed(Some(&game), &url("http://localhost:3000/")));
+        assert!(!is_previewed(Some(&game), &url("http://localhost:3001/")));
+        assert!(!is_previewed(Some(&game), &url("https://example.com/")));
+        assert!(!is_previewed(Some(&game), &url("file:///C:/a.exe")));
+        assert!(!is_previewed(None, &game));
     }
 
     #[test]
