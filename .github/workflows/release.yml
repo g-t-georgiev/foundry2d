@@ -1,0 +1,58 @@
+# Drafts a release of the desktop app: the signed Windows installer and the
+# latest.json that installed apps look at. Run it by hand from the Actions
+# tab, after raising the version in apps/desktop/package.json. Nothing
+# reaches anyone until the draft is published on GitHub.
+#
+# Needs the owner's signing key in the repository's secrets; see "Releasing"
+# in docs/CONTRIBUTING.md.
+name: Release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: release
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check the version and the key
+        env:
+          KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          version=$(jq -r .version apps/desktop/package.json)
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          if gh release view "v$version" > /dev/null 2>&1; then
+            echo "::error::Version $version has a release or a draft already. Raise it in apps/desktop/package.json."
+            exit 1
+          fi
+          if [ -z "$KEY" ] || [ -z "$(jq -r .plugins.updater.pubkey apps/desktop/src-tauri/tauri.conf.json)" ]; then
+            echo "::error::The signing key is missing. See Releasing in docs/CONTRIBUTING.md."
+            exit 1
+          fi
+      - uses: voidzero-dev/setup-vp@v1
+      - run: vp install
+      - run: vp check
+      - run: vp run -r test
+      - run: cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml
+      - run: vp run build:site
+      - name: Build and sign the installer
+        working-directory: apps/desktop
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: vp run tauri build --bundles nsis --config src-tauri/release.conf.json
+      - run: vpx scripts/release-files.ts build/release
+      - name: Draft the release
+        run: >
+          gh release create "v$VERSION" build/release/*
+          --draft --target "$GITHUB_SHA" --title "Game Studio 2D $VERSION" --generate-notes
