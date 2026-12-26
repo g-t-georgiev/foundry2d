@@ -69,6 +69,8 @@ packages/
   formats/          spritesheet data formats for game engines, and Game Studio 2D's own
   contracts/        the asset contracts a game reads, gs2d.json, their JSON schemas, the game check
   store/            a small validated state store for UI state
+  adapter-*/        the contracts in a game: plain canvas, PixiJS, Phaser
+examples/           one small game drawn with each adapter
 docs/               this documentation
 e2e/                end-to-end tests (Playwright)
 scripts/            docs and site builds, screenshots, the Arcade maze preset, game:check, game:pack, game:plugin, dev:at

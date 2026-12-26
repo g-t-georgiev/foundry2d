@@ -24,7 +24,7 @@ PNG sheets keep every pixel exactly, including the colour of nearly transparent 
 
 ## Loading in an engine
 
-- **Phaser:** `this.load.atlas("hero", "hero.png", "hero.json")`; with several sheets, load each pair the same way.
+- **Phaser:** turn **Allow 90° rotation** off, since Phaser 4 draws turned sprites wrongly, then `this.load.atlas("hero", "hero.png", "hero.json")`; with several sheets, load each pair the same way.
 - **PixiJS:** `await Assets.load("hero.json")` gives a spritesheet with its textures and `animations`.
 - **Godot 4:** put `hero.png` and `hero.tres` in the project together; an `AnimatedSprite2D` uses the `.tres` as its SpriteFrames.
 - **LibGDX:** `new TextureAtlas(Gdx.files.internal("hero.atlas"))`.

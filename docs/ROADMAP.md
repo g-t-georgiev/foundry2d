@@ -817,7 +817,11 @@ Decision 15 built, in steps that each leave the game playable. Levels are drawn 
   - **The hub** (`project/gameLink.ts`): **Running game** says which level is played; **Play** beside each LDtk project starts one of its levels, and shows the game's reasons when it can't; changed files in the asset folders are passed on to a game that asks for them.
   - **The pilot's part** is in its repository (`src/game/studio.ts`); its assets reload through Vite, so it only plays levels.
   - **Left out for now:** listing and selecting entities, and `postMessage` for the preview pane (13.6).
-- **13.5 Reference adapters:** plain canvas (the pilot), PixiJS and Phaser, each a small package with an example game.
+- **13.5 Reference adapters** ✅ (2026-12-26): plain canvas, PixiJS and Phaser, each a small package with an example game.
+  - **Packages:** `@gs2d/adapter-canvas`, `@gs2d/adapter-pixi` (PixiJS 8) and `@gs2d/adapter-phaser` (Phaser 4) turn a sheet and its animations into what each draws with, and take saved files while the game runs (`replace`). What they share (clips with their timing, the sheet as TexturePacker's JSON) is in `packages/contracts/src/engine.ts`.
+  - **Examples:** `examples/canvas`, `pixi` and `phaser` are the same small game, with their own drawings, pack, levels and `gs2d.json`. End-to-end tests compare what each engine shows with the drawings, pixel by pixel, start a level through the studio's link, and save a drawing and a level while the game runs.
+  - **Found on the way:** Phaser 4.3 draws sprites stored turned wrongly with WebGL, so its adapter lays them out upright first.
+  - **The pilot** keeps its own canvas code; games import `@gs2d/contracts` last (decided earlier), and the adapters aren't published yet.
 - **13.6 Preview pane:** the game running inside the studio, reloading assets and levels as they are saved. Reloading itself comes from the game's dev server (12b.3, 12b.5); the pane adds seeing it next to the hub, picking a level, and working with the game's state kept.
 
 ### Phase 14: Sound tools ⚠️ (planned)

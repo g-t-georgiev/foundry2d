@@ -32,6 +32,7 @@ Deliberately few:
 - **[Immer](https://immerjs.github.io/immer/)** for immutable updates in the UI store.
 - **[Ajv](https://ajv.js.org/)** to validate store actions against JSON schemas, and in tests to check the contracts' generated schemas.
 - **[ts-json-schema-generator](https://github.com/vega/ts-json-schema-generator)** (development only) writes the contracts' JSON schemas from their TypeScript types.
+- **[PixiJS](https://pixijs.com/)** and **[Phaser](https://phaser.io/)**: only in their adapters and example games; the studio doesn't contain them.
 - **[idb](https://github.com/jakearchibald/idb)** for promise-based IndexedDB.
 
 Everything else is written for the project, small and tested: PNG, BMP, GIF (with median-cut quantisation) and ZIP encoders, a ZIP reader, MaxRects packing, the auto-tiling rules engine, and the spritesheet format writers.
