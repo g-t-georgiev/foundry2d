@@ -20,9 +20,8 @@ const EXAMPLES = [
 
 const COLORS: Record<string, [number, number, number]> = {
   k: [32, 24, 40],
-  r: [214, 69, 65],
-  s: [244, 196, 152],
-  b: [70, 120, 210],
+  t: [72, 190, 180],
+  m: [130, 144, 170],
   y: [250, 204, 60],
   o: [214, 140, 40],
   w: [255, 246, 200],
@@ -30,19 +29,20 @@ const COLORS: Record<string, [number, number, number]> = {
   g: [110, 200, 110],
 };
 
+/** A little robot: an aerial to one side and one eye, so it also shows when mirrored. */
 const HEAD = [
   "................",
-  "................",
-  ".....rrrrr......",
-  "....rrrrrrrr....",
-  "....kkssks......",
-  "...kskssskss....",
-  "...kskkssskss...",
-  "....sssskkkk....",
-  ".....ssssss.....",
-  "....bbrbbb......",
-  "...bbbrbbrbb....",
-  "...ssbrrrrss....",
+  "..........y.....",
+  "..........t.....",
+  "....tttttttt....",
+  "...tttttttttt...",
+  "...ttkkkkkktt...",
+  "...ttkkkwwktt...",
+  "...ttkkkwwktt...",
+  "...ttkkkkkktt...",
+  "...tttttttttt...",
+  "....tttttttt....",
+  "...m.mmmmmm.m...",
 ];
 const COIN = [
   ["..yyyy..", ".ywwyyo.", "ywyyyyyo", "ywyyyyyo", "ywyyyyyo", "yyyyyyyo", ".yyyyoo.", "..oooo.."],
@@ -76,15 +76,15 @@ const DRAWINGS: Drawing[] = [
       {
         name: "hero.idle",
         frames: [
-          [...HEAD, "....bbbbbbbb....", "....bbb..bbb....", "...nnn....nnn...", "..nnnn....nnnn.."],
+          [...HEAD, "...m.mmmmmm.m...", "......mmmm......", ".....mm..mm.....", "....mmm..mmm...."],
         ],
         ms: 100,
       },
       {
         name: "hero.walk",
         frames: [
-          [...HEAD, "....bbbbbbb.....", "...nbb..bbb.....", "...nn....nnn....", "..........nn...."],
-          [...HEAD, "....bbbbbb......", ".....bbbb.......", ".....nnnn.......", ".....nnnnn......"],
+          [...HEAD, "...m.mmmmmm.m...", "......mmmm......", "....mm....mm....", "...mmm.....mmm.."],
+          [...HEAD, ".....mmmmmm.....", "......mmmm......", ".......mm.......", "......mmmm......"],
         ],
         ms: 120,
       },
