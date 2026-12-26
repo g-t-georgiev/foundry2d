@@ -109,6 +109,7 @@ A game connects to the studio through **asset contracts** (`@gs2d/contracts`; se
 - **Send to** (`project/handoff.ts`): a tool hands files to another one through the shared storage; an open tab of the target takes them at once over a `BroadcastChannel`, otherwise the sender opens the target with `?handoff`, which takes them when it starts.
 - **Game check** (`checkGame`, `vp run game:check -- <folder>`): a whole game against its `gs2d.json`, reading only.
 - **The running game** (`contracts/studioLink.ts`, `vite/studioLink.ts`, `project/gameLink.ts`): the game's page calls `connectStudio(import.meta.hot, …)` with what it can do (play a level, read assets again). Its messages go over Vite's own hot-reload connection to the `gs2dStudioLink` plugin in the game's dev server, which passes them on to the studio: server-sent events one way, POST requests the other, at `/__gs2d/link`. Only pages on this computer are answered (`allowsOrigin`). The hub shows the level being played, plays one on request and reports changed files; hot reload does the reloading in a game that uses it.
+- **The preview pane** (`apps/studio/src/preview.ts`): the game's dev server in a sandboxed frame beside the hub, outside the part the hub draws anew, so the game keeps its state. The desktop core answers commands from the studio's own pages only, never from the frame.
 
 ## Packing in Packer
 

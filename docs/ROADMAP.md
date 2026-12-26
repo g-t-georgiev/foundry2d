@@ -819,6 +819,9 @@ Decision 15 built, in steps that each leave the game playable. Levels are drawn 
   - **Left out for now:** listing and selecting entities, and `postMessage` for the preview pane (13.6).
 - **13.5 Reference adapters:** plain canvas (the pilot), PixiJS and Phaser, each a small package with an example game.
 - **13.6 Preview pane:** the game running inside the studio, reloading assets and levels as they are saved. Reloading itself comes from the game's dev server (12b.3, 12b.5); the pane adds seeing it next to the hub, picking a level, and working with the game's state kept.
+  - **Done** ✅ (2026-12-26): **Show the game here** opens the game's `devServer` in a frame beside the hub (`apps/studio/src/preview.ts`), once the server answers. The pane has a list of the levels in the game's LDtk projects (choosing one plays it through 13.4's link), **Reload**, **Close**, and an edge to drag. The frame stands outside the Game section, so the hub drawing itself anew doesn't restart the game.
+  - **Kept apart:** the frame is sandboxed, so the game can't lead the studio's window elsewhere, and the core refuses its page the studio's commands (a desktop test asks for a file from inside the frame).
+  - **Not checked:** macOS and Linux, where the system also asks about a frame's address and the core lets the game's through (`preview_game`).
 
 ### Phase 14: Sound tools ⚠️ (planned)
 
