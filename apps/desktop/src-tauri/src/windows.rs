@@ -6,6 +6,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Mutex;
 use std::time::Duration;
 
+use serde::Serialize;
 use tauri::webview::NewWindowResponse;
 use tauri::{AppHandle, Manager, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 use tauri_plugin_opener::OpenerExt;
@@ -146,6 +147,24 @@ fn build(app: &AppHandle, label: &str, path: &str) -> tauri::Result<WebviewWindo
     #[cfg(not(windows))]
     let builder = builder.on_download(|_, _| true);
     builder.build()
+}
+
+/// Gives a window's page an event, as a `CustomEvent` on `window`.
+pub fn tell(app: &AppHandle, label: &str, event: &str, detail: &impl Serialize) {
+    let Some(window) = app.get_webview_window(label) else {
+        return;
+    };
+    if let Ok(detail) = serde_json::to_string(detail) {
+        let _ = window.eval(format!(
+            "window.dispatchEvent(new CustomEvent('{event}', {{ detail: {detail} }}))"
+        ));
+    }
+}
+
+pub fn tell_all(app: &AppHandle, event: &str, detail: &impl Serialize) {
+    for label in app.webview_windows().keys() {
+        tell(app, label, event, detail);
+    }
 }
 
 /// Opens the hub, or brings it to the front.

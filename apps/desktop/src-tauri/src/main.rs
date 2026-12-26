@@ -1,29 +1,65 @@
-//! Game Studio 2D's desktop app (roadmap 13.1): the built site
-//! (`vp run build:site`) in windows of its own.
+//! Game Studio 2D's desktop app (roadmap 13.1, 13.2): the built site
+//! (`vp run build:site`) in windows of its own, and the files, watching and
+//! dev servers a page can't reach.
 
 // No console window next to the app on Windows.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod access;
+mod files;
+mod launch;
+mod server;
 mod target;
+mod watch;
 mod windows;
 
-use tauri::{Manager, WindowEvent};
+use std::path::{Path, PathBuf};
+
+use tauri::{App, Manager, RunEvent, WindowEvent};
+
+/// Where the studio keeps its own files; the desktop tests use another place.
+fn data_folder(app: &App) -> tauri::Result<PathBuf> {
+    #[cfg(debug_assertions)]
+    if let Some(folder) = std::env::var_os("GS2D_TEST_DATA") {
+        return Ok(folder.into());
+    }
+    app.path().app_data_dir()
+}
 
 fn main() {
     tauri::Builder::default()
         // First: a second start only shows the running studio, whose storage it would share.
-        .plugin(tauri_plugin_single_instance::init(|app, _, _| {
+        .plugin(tauri_plugin_single_instance::init(|app, args, folder| {
             let app = app.clone();
             std::thread::spawn(move || {
                 if let Err(error) = windows::open_hub(&app) {
                     eprintln!("could not open the hub: {error}");
                 }
+                launch::from_args(&app, &args, Path::new(&folder));
             });
         }))
         .plugin(tauri_plugin_window_state::Builder::default().build())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_dialog::init())
         .manage(windows::Windows::default())
+        .manage(watch::Watches::default())
+        .manage(server::Servers::default())
+        .manage(launch::Launched::default())
         .invoke_handler(tauri::generate_handler![
+            files::pick_folder,
+            files::pick_file,
+            files::pick_save,
+            files::read_file,
+            files::stat,
+            files::write_file,
+            files::list_folder,
+            files::entry_in,
+            files::open_design,
+            watch::watch_folder,
+            server::server_status,
+            server::server_start,
+            server::server_stop,
+            launch::take_launched,
             windows::close_window,
             #[cfg(debug_assertions)]
             windows::ask_to_close
@@ -34,13 +70,37 @@ fn main() {
                     api.prevent_close();
                 }
             }
-            WindowEvent::Destroyed => windows::closed(window.app_handle(), window.label()),
+            WindowEvent::Destroyed => {
+                watch::closed(window.app_handle(), window.label());
+                windows::closed(window.app_handle(), window.label());
+            }
             _ => {}
         })
         .setup(|app| {
+            let store = data_folder(app)?.join("granted.json");
+            app.manage(access::Access::load(store));
+            let args: Vec<String> = std::env::args().collect();
+            launch::from_args(
+                app.handle(),
+                &args,
+                &std::env::current_dir().unwrap_or_default(),
+            );
             // Without its first window the app would run unseen: it stops instead.
             Ok(windows::open_hub(app.handle())?)
         })
-        .run(tauri::generate_context!())
-        .expect("the studio could not start");
+        .build(tauri::generate_context!())
+        .expect("the studio could not start")
+        .run(|app, event| match event {
+            RunEvent::Exit => server::stop_all(app),
+            #[cfg(target_os = "macos")]
+            RunEvent::Opened { urls } => {
+                launch::add(
+                    app,
+                    urls.iter()
+                        .filter_map(|url| url.to_file_path().ok())
+                        .collect(),
+                );
+            }
+            _ => {}
+        });
 }
