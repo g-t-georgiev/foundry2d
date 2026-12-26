@@ -23,7 +23,8 @@ interface StoredHandoff {
   files: { name: string; type: string; data: string }[];
 }
 
-const key = (to: ToolId) => `handoff:${to}`;
+/** Work for a game waits apart: a tool open for another game must not take it. */
+const key = (to: ToolId, game: string | null) => (game ? `handoff:${to}:${game}` : `handoff:${to}`);
 const CHANNEL = "gs2d-handoff";
 /** How long the sender waits for an open tab of the target to answer, in ms. */
 const ANSWER_WAIT = 300;
@@ -48,7 +49,8 @@ export async function storeHandoff(
   storage: Storage,
   from: ToolId,
   to: ToolId,
-  files: readonly File[]
+  files: readonly File[],
+  game: string | null = null
 ): Promise<string> {
   const stored: StoredHandoff = {
     id: newId(),
@@ -57,15 +59,22 @@ export async function storeHandoff(
       files.map(async (f) => ({ name: f.name, type: f.type, data: await toBase64(f) }))
     ),
   };
-  await storage.recovery.saveRecovery(key(to), new TextEncoder().encode(JSON.stringify(stored)));
+  await storage.recovery.saveRecovery(
+    key(to, game),
+    new TextEncoder().encode(JSON.stringify(stored))
+  );
   return stored.id;
 }
 
 /** Takes what waits for `to`, once: `null` when nothing does. */
-export async function takeHandoff(storage: Storage, to: ToolId): Promise<Handoff | null> {
-  const bytes = await storage.recovery.loadRecovery(key(to));
+export async function takeHandoff(
+  storage: Storage,
+  to: ToolId,
+  game: string | null = null
+): Promise<Handoff | null> {
+  const bytes = await storage.recovery.loadRecovery(key(to, game));
   if (!bytes) return null;
-  await storage.recovery.clearRecovery(key(to));
+  await storage.recovery.clearRecovery(key(to, game));
   try {
     const stored = JSON.parse(new TextDecoder().decode(bytes)) as StoredHandoff;
     const files = stored.files.map((f) => new File([fromBase64(f.data)], f.name, { type: f.type }));
@@ -75,7 +84,9 @@ export async function takeHandoff(storage: Storage, to: ToolId): Promise<Handoff
   }
 }
 
-type Message = { kind: "offer"; to: ToolId; id: string } | { kind: "taken"; id: string };
+type Message =
+  | { kind: "offer"; to: ToolId; game: string | null; id: string }
+  | { kind: "taken"; id: string };
 
 const channel = (): BroadcastChannel | null =>
   typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel(CHANNEL);
@@ -89,9 +100,11 @@ export async function sendFiles(
   storage: Storage,
   from: ToolId,
   to: ToolId,
-  files: readonly File[]
+  files: readonly File[],
+  /** The game both work for, or `null` for detached tools. */
+  game: string | null = null
 ): Promise<"delivered" | "open"> {
-  const id = await storeHandoff(storage, from, to, files);
+  const id = await storeHandoff(storage, from, to, files, game);
   const bus = channel();
   if (!bus) return "open";
   try {
@@ -103,7 +116,7 @@ export async function sendFiles(
           resolve("delivered");
         }
       };
-      bus.postMessage({ kind: "offer", to, id } satisfies Message);
+      bus.postMessage({ kind: "offer", to, game, id } satisfies Message);
     });
   } finally {
     bus.close();
@@ -123,14 +136,15 @@ export const asksForHandoff = (search: string) => new URLSearchParams(search).ha
 export function listenForHandoffs(
   storage: Storage,
   self: ToolId,
-  receive: (handoff: Handoff) => Promise<void>
+  receive: (handoff: Handoff) => Promise<void>,
+  game: string | null = null
 ): () => void {
   const bus = channel();
   if (!bus) return () => undefined;
   bus.onmessage = (ev: MessageEvent<Message>) => {
     const message = ev.data;
-    if (message.kind !== "offer" || message.to !== self) return;
-    void takeHandoff(storage, self).then(async (handoff) => {
+    if (message.kind !== "offer" || message.to !== self || message.game !== game) return;
+    void takeHandoff(storage, self, game).then(async (handoff) => {
       if (!handoff || handoff.id !== message.id) return;
       bus.postMessage({ kind: "taken", id: handoff.id } satisfies Message);
       await receive(handoff);

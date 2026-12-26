@@ -17,3 +17,4 @@ export * from "./project/gameSession";
 export * from "./project/gameBadge";
 export * from "./project/desktopFiles";
 export * from "./project/native";
+export * from "./project/studioStorage";

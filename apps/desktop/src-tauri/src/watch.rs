@@ -17,7 +17,7 @@ use crate::windows::tell;
 /// A save is several changes; they are told as one after this much quiet.
 const QUIET: Duration = Duration::from_millis(300);
 /// Folders that change by themselves, by the thousands.
-const IGNORED: [&str; 5] = ["node_modules", ".git", "target", "dist", ".cache"];
+const IGNORED: [&str; 6] = ["node_modules", ".git", "target", "dist", ".cache", ".gs2d"];
 
 struct Watched {
     /// Stops watching when dropped.

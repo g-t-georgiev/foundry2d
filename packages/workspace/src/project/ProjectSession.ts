@@ -10,6 +10,7 @@ import {
   type FileHandleLike,
   type FileTypeSpec,
 } from "./files";
+import { gameWindows, isNative, type OpenWork } from "./native";
 
 export interface ProjectSessionOptions {
   /** Editor id used to partition the library, e.g. "pixel" or "level". */
@@ -185,6 +186,8 @@ export class ProjectSession {
   }
 
   markDirty(): void {
+    // In the desktop app the page often stays: what it sent or opened got its own window.
+    if (isNative()) this.leaving = false;
     if (!this.dirty) {
       this.dirty = true;
       this.changed();
@@ -575,8 +578,21 @@ export class ProjectSession {
       ev.returnValue = "";
     };
     window.addEventListener("beforeunload", handler);
+    // There, a link opens another window. The page would be asked to leave
+    // before the app says so: with its work kept, nothing has to be asked.
+    const onLink = (ev: MouseEvent) => {
+      if (!isNative() || !this.dirty || this.leaving || ev.defaultPrevented) return;
+      if (ev.button !== 0 || ev.ctrlKey || ev.shiftKey || ev.metaKey || ev.altKey) return;
+      const link = (ev.target as Element | null)?.closest?.("a");
+      if (!link?.href || link.target || link.hasAttribute("download")) return;
+      if (new URL(link.href).origin !== location.origin) return;
+      ev.preventDefault();
+      void this.prepareToLeave().then(() => location.assign(link.href));
+    };
+    window.addEventListener("click", onLink);
     return () => {
       delete host.gs2dKeepWork;
+      window.removeEventListener("click", onLink);
       window.removeEventListener("beforeunload", handler);
     };
   }
@@ -586,6 +602,26 @@ export class ProjectSession {
       document.title = `${this.dirty ? "• " : ""}${this.options.getName()} — ${this.options.titleSuffix}`;
     }
     this.options.onChange?.(this.state);
+    this.tellOpenWork();
+  }
+
+  private toldWork: string | null = null;
+
+  /** The desktop app opens a game's tools again with what they had open. */
+  private tellOpenWork(): void {
+    if (!this.game || !isNative()) return;
+    let work: OpenWork | null = null;
+    // Unsaved work comes back from the recovery store, with its file.
+    if (!this.dirty) {
+      if (this.handle && this.recentId) work = { recent: this.recentId };
+      else if (this.libraryId) work = { project: this.libraryId };
+    }
+    const told = JSON.stringify(work);
+    if (told === this.toldWork) return;
+    this.toldWork = told;
+    void gameWindows.toolOpened(work).catch((error: unknown) => {
+      console.warn("The app doesn't know what is open", error);
+    });
   }
 }
 

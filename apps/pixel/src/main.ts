@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
 import { registerAppUpdates } from "@gs2d/ui";
-import { installNative } from "@gs2d/workspace";
-import { assertPixelByteOrder, openStorage } from "@gs2d/core";
+import { installNative, openStudioStorage } from "@gs2d/workspace";
+import { assertPixelByteOrder } from "@gs2d/core";
 import Application from "./Application";
 import { setupHelp } from "./help";
 
@@ -26,7 +26,7 @@ const app = new Application(
     lossDialog: $<HTMLDialogElement>("#lossDialog"),
     paletteRoot: $<HTMLElement>(".palette").parentElement!,
   },
-  await openStorage()
+  await openStudioStorage()
 );
 
 setupHelp(app.ready);

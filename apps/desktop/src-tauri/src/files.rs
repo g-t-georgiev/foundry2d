@@ -15,6 +15,7 @@ use tauri_plugin_dialog::{DialogExt, FileDialogBuilder, FilePath};
 use tauri_plugin_opener::OpenerExt;
 
 use crate::access::{Access, FileError, Result};
+use crate::session::STUDIO_FOLDER;
 
 /// The files the studio opens in other programs; never a program or a script.
 const DESIGN_FILES: [&str; 3] = ["ldtk", "aseprite", "ase"];
@@ -79,10 +80,12 @@ fn dialog(window: &WebviewWindow, types: &[FileType]) -> FileDialogBuilder<tauri
     dialog
 }
 
-/// The desktop tests can't use the system's dialogs: they answer them beforehand.
+/// The desktop tests can't use the system's dialogs: the file this names holds the answer.
 #[cfg(debug_assertions)]
 fn answered() -> Option<PathBuf> {
-    std::env::var_os("GS2D_TEST_PICK").map(PathBuf::from)
+    fs::read_to_string(std::env::var_os("GS2D_TEST_PICK")?)
+        .ok()
+        .map(PathBuf::from)
 }
 #[cfg(not(debug_assertions))]
 fn answered() -> Option<PathBuf> {
@@ -163,7 +166,7 @@ pub fn write_file(access: State<Access>, request: Request<'_>) -> Result<()> {
 
 /// Writes beside the file and then takes its place, so a watcher or a crash
 /// never sees half of it.
-fn write_whole(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+pub fn write_whole(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     let mut name = path.file_name().unwrap_or_default().to_os_string();
     name.push(".gs2d-saving");
     let beside = path.with_file_name(name);
@@ -174,6 +177,22 @@ fn write_whole(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
         let _ = fs::remove_file(&beside);
     }
     written
+}
+
+/// Deletes one of the studio's own files: only inside a game's `.gs2d/`.
+#[tauri::command(async)]
+pub fn remove_own(access: State<Access>, path: String) -> Result<()> {
+    let path = access.check(&path)?;
+    let own = path
+        .parent()
+        .is_some_and(|folder| folder.iter().any(|part| part == STUDIO_FOLDER));
+    if !own || !path.is_file() {
+        return Err(FileError::new(
+            "NotAllowedError",
+            "Only the studio's own files.",
+        ));
+    }
+    fs::remove_file(&path).map_err(|e| FileError::from_io(&e, &path))
 }
 
 #[tauri::command(async)]

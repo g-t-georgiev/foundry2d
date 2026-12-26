@@ -37,7 +37,11 @@ import {
   type NativeFolder,
   type ToolId,
   activateGame,
+  addressGameId,
   closeGame,
+  gameWindows,
+  isNative,
+  withGame,
 } from "@gs2d/workspace";
 import { drawingNames, isDrawingPath } from "../../packer/src/io/drawings";
 
@@ -218,6 +222,7 @@ export class GameSection {
   /** Ends the session: tools opened for the game stop writing into it. */
   private async close(): Promise<void> {
     if (!this.game) return;
+    if (isNative()) return void (await gameWindows.close());
     const { name, id } = this.game.record;
     await closeGame(this.storage, id);
     await this.load();
@@ -228,9 +233,20 @@ export class GameSection {
   /** Makes a game opened before the active one again. */
   private async reopen(id: string): Promise<void> {
     const game = await activateGame(this.storage, id);
+    if (game && this.goTo(game)) return;
     await this.load();
     this.changed();
     if (game) this.say(`${game.record.name} is the open game again.`);
+  }
+
+  /**
+   * On the desktop a game has a window of its own: the start window turns
+   * into it, a game's window opens another. `true` when the game goes there.
+   */
+  private goTo(game: GameInfo): boolean {
+    if (!isNative() || addressGameId(location.search) === game.record.id) return false;
+    location.assign(withGame(location.href.split(/[?#]/)[0], game.record.id));
+    return true;
   }
 
   /** Asks for a gs2d.json: the file picker where there is one, a file input otherwise. */
@@ -274,6 +290,13 @@ export class GameSection {
       return;
     }
     this.bare = null;
+    if (said && game.record.id !== this.game?.record.id) {
+      this.say(
+        `The game is called ${game.record.name} now. Open its folder again to go on with it.`
+      );
+      return;
+    }
+    if (this.goTo(game)) return;
     this.game = game;
     this.render();
     this.changed();
@@ -291,6 +314,7 @@ export class GameSection {
     if (!dir) return;
     const game = await createManifest(this.storage, dir, starterManifest(dir.name));
     this.bare = null;
+    if (this.goTo(game)) return;
     this.game = game;
     this.render();
     this.changed();
@@ -299,7 +323,9 @@ export class GameSection {
 
   private async open(file: File, handle: FileHandleLike | null): Promise<void> {
     this.bare = null;
-    this.game = await rememberGame(this.storage, await file.text(), file.name, handle);
+    const game = await rememberGame(this.storage, await file.text(), file.name, handle);
+    if (this.goTo(game)) return;
+    this.game = game;
     this.render();
     this.changed();
     this.say(
@@ -329,6 +355,7 @@ export class GameSection {
     if (!this.game) return;
     const { name, id } = this.game.record;
     await forgetGame(this.storage, id);
+    if (isNative()) return void (await gameWindows.close());
     await this.load();
     this.changed();
     this.say(`Forgot ${name}.`);
@@ -497,6 +524,9 @@ export class GameSection {
     this.stopWatching = () => undefined;
     this.watched = path;
     if (!isNativeFolder(dir)) return;
+    void gameWindows.opened(dir).catch((error: unknown) => {
+      console.warn("The game's tools aren't opened again", error);
+    });
     try {
       const stop = await watchFolder(dir, (paths) => {
         if (paths.includes("gs2d.json")) void this.openFolder(dir, "Read gs2d.json again.");
@@ -578,6 +608,8 @@ export class GameSection {
     this.stopServerNews();
     this.stopServerNews = () => undefined;
     void this.watch(folderOf(this.game));
+    // Several games are open at once there: the taskbar tells them apart.
+    if (isNative() && this.game) document.title = `${this.game.record.name} — Game Studio 2D`;
     const status = el("p", { className: "hint" });
     status.setAttribute("role", "status");
     status.setAttribute("aria-live", "polite");

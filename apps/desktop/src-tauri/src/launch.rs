@@ -8,14 +8,13 @@ use tauri::{AppHandle, Manager, State};
 
 use crate::access::Access;
 use crate::files::Entry;
-use crate::target::HUB;
-use crate::windows::tell;
+use crate::windows::{tell, Windows};
 
 #[derive(Default)]
 pub struct Launched(Mutex<Vec<Entry>>);
 
 /// The files among a program's arguments (the first one is the program).
-fn files(args: &[String], folder: &Path) -> Vec<PathBuf> {
+pub fn files(args: &[String], folder: &Path) -> Vec<PathBuf> {
     args.iter()
         .skip(1)
         .filter(|arg| !arg.starts_with('-'))
@@ -24,17 +23,16 @@ fn files(args: &[String], folder: &Path) -> Vec<PathBuf> {
         .collect()
 }
 
-pub fn from_args(app: &AppHandle, args: &[String], folder: &Path) {
-    add(app, files(args, folder));
-}
-
 pub fn add(app: &AppHandle, files: Vec<PathBuf>) {
     let access = app.state::<Access>();
     let entries = files
         .iter()
         .filter_map(|path| Entry::of(&access.grant(path).ok()?).ok());
     app.state::<Launched>().0.lock().unwrap().extend(entries);
-    tell(app, HUB, "gs2d:launched", &());
+    // Any studio window takes them; one that is still loading asks by itself.
+    if let Some(label) = app.state::<Windows>().any_hub() {
+        tell(app, &label, "gs2d:launched", &());
+    }
 }
 
 #[tauri::command]

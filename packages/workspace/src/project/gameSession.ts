@@ -14,6 +14,9 @@ import {
  * for the game its address names (`?game=<id>`). A tab writes into a game
  * only while its game is the active one. A tab without `?game=` is
  * detached and keeps its state exactly as before sessions existed.
+ *
+ * In the desktop app every window has its own active game (`currentGame`),
+ * so a tab is linked, detached or unknown there, never inactive.
  */
 
 /** `href` with `?game=<id>` set (or removed for `null`), keeping its other parameters. */
@@ -39,7 +42,7 @@ export type TabGame =
 
 /** The mode of a tab with this address. */
 export async function tabGame(storage: Storage, search: string | null): Promise<TabGame> {
-  const active = await currentGame(storage);
+  const active = await currentGame(storage, search);
   const id = addressGameId(search);
   if (!id) return { mode: "detached", active };
   if (active?.record.id === id) return { mode: "linked", game: active };

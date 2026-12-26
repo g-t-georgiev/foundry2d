@@ -9,6 +9,7 @@ mod access;
 mod files;
 mod launch;
 mod server;
+mod session;
 mod target;
 mod watch;
 mod windows;
@@ -32,10 +33,14 @@ fn main() {
         .plugin(tauri_plugin_single_instance::init(|app, args, folder| {
             let app = app.clone();
             std::thread::spawn(move || {
-                if let Err(error) = windows::open_hub(&app) {
-                    eprintln!("could not open the hub: {error}");
+                let files = launch::files(&args, Path::new(&folder));
+                // Files go to a studio window that is open; without them, the start window.
+                if files.is_empty() || app.state::<windows::Windows>().any_hub().is_none() {
+                    if let Err(error) = windows::open_start(&app) {
+                        eprintln!("could not open the start window: {error}");
+                    }
                 }
-                launch::from_args(&app, &args, Path::new(&folder));
+                launch::add(&app, files);
             });
         }))
         .plugin(tauri_plugin_window_state::Builder::default().build())
@@ -45,6 +50,7 @@ fn main() {
         .manage(watch::Watches::default())
         .manage(server::Servers::default())
         .manage(launch::Launched::default())
+        .manage(session::Sessions::default())
         .invoke_handler(tauri::generate_handler![
             files::pick_folder,
             files::pick_file,
@@ -53,6 +59,7 @@ fn main() {
             files::stat,
             files::write_file,
             files::list_folder,
+            files::remove_own,
             files::entry_in,
             files::open_design,
             watch::watch_folder,
@@ -60,6 +67,9 @@ fn main() {
             server::server_start,
             server::server_stop,
             launch::take_launched,
+            session::game_opened,
+            session::tool_opened,
+            session::close_game,
             windows::close_window,
             #[cfg(debug_assertions)]
             windows::ask_to_close
@@ -80,13 +90,10 @@ fn main() {
             let store = data_folder(app)?.join("granted.json");
             app.manage(access::Access::load(store));
             let args: Vec<String> = std::env::args().collect();
-            launch::from_args(
-                app.handle(),
-                &args,
-                &std::env::current_dir().unwrap_or_default(),
-            );
+            let folder = std::env::current_dir().unwrap_or_default();
+            launch::add(app.handle(), launch::files(&args, &folder));
             // Without its first window the app would run unseen: it stops instead.
-            Ok(windows::open_hub(app.handle())?)
+            Ok(windows::open_start(app.handle())?)
         })
         .build(tauri::generate_context!())
         .expect("the studio could not start")

@@ -418,7 +418,12 @@ export class ProjectFiles<Project> {
       if (entry || handoff) forgetEntry();
       if (this.options.receiveFiles) {
         if (handoff) await this.receiveWaiting();
-        listenForHandoffs(this.session.storage, this.session.app as ToolId, (h) => this.receive(h));
+        listenForHandoffs(
+          this.session.storage,
+          this.session.app as ToolId,
+          (h) => this.receive(h),
+          this.session.game
+        );
       }
     }
   }
@@ -432,7 +437,13 @@ export class ProjectFiles<Project> {
    */
   async sendTo(to: ToolId, files: readonly File[], label: string): Promise<void> {
     try {
-      const sent = await sendFiles(this.session.storage, this.session.app as ToolId, to, files);
+      const sent = await sendFiles(
+        this.session.storage,
+        this.session.app as ToolId,
+        to,
+        files,
+        this.session.game
+      );
       if (sent === "delivered") {
         this.options.notify(`Sent to ${label}, open in another tab`);
         return;
@@ -446,7 +457,11 @@ export class ProjectFiles<Project> {
 
   /** Takes files sent before this tool started. */
   private async receiveWaiting(): Promise<void> {
-    const handoff = await takeHandoff(this.session.storage, this.session.app as ToolId);
+    const handoff = await takeHandoff(
+      this.session.storage,
+      this.session.app as ToolId,
+      this.session.game
+    );
     if (handoff) await this.receive(handoff);
   }
 

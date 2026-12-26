@@ -106,6 +106,11 @@ export class NativeFolder implements DirectoryHandleLike {
     return handleOf(await call<Entry>("entry_in", { path: this.path, name, folder, create }));
   }
 
+  /** Deletes a file: the core only does that inside a game's `.gs2d/`. */
+  async removeEntry(name: string): Promise<void> {
+    await call("remove_own", { path: (await this.getFileHandle(name)).path });
+  }
+
   resolve(handle: FileHandleLike | DirectoryHandleLike): Promise<string[] | null> {
     const { path } = handle as Partial<NativeFile>;
     if (path === undefined) return Promise.resolve(null);
@@ -217,6 +222,19 @@ export async function watchFolder(
 export const openDesign = async (folder: NativeFolder, path: string): Promise<void> => {
   const separator = folder.path.includes("\\") ? "\\" : "/";
   await call("open_design", { path: [folder.path, ...path.split("/")].join(separator) });
+};
+
+/** Saved work a tool has open: a recent file or a library project, by its id. */
+export type OpenWork = { recent: string } | { project: string };
+
+/** A game's windows (roadmap 13.3), which the desktop app opens and closes together. */
+export const gameWindows = {
+  /** This window shows a game's folder: its tools open as they were, the first time. */
+  opened: (folder: NativeFolder) => call<null>("game_opened", { path: folder.path }),
+  /** What this tool has open, to open it again with the game; `null` for unsaved work. */
+  toolOpened: (work: OpenWork | null) => call<null>("tool_opened", { work }),
+  /** Closes the game's windows, this one too, and goes back to the start window. */
+  close: () => call<null>("close_game"),
 };
 
 export interface ServerStatus {

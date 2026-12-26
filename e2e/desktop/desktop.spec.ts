@@ -31,7 +31,7 @@ async function start(...args: string[]): Promise<Page> {
       ...process.env,
       WEBVIEW2_USER_DATA_FOLDER: data,
       GS2D_TEST_DATA: join(data, "studio"),
-      GS2D_TEST_PICK: game, // what every system dialog answers
+      GS2D_TEST_PICK: join(data, "pick"),
       WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port}`,
     },
     stdio: "inherit",
@@ -49,6 +49,9 @@ async function start(...args: string[]): Promise<Page> {
   await hub.reload();
   return hub;
 }
+
+/** What the system's dialogs answer from now on. */
+const answer = (path: string) => writeFileSync(join(data, "pick"), path);
 
 const pages = () => browser.contexts().flatMap((c) => c.pages());
 
@@ -80,6 +83,7 @@ test.beforeEach(() => {
   data = mkdtempSync(join(tmpdir(), "gs2d-desktop-"));
   game = join(data, "my game");
   mkdirSync(join(game, "art"), { recursive: true });
+  answer(game);
 });
 
 test.afterEach(() => {
@@ -144,10 +148,10 @@ test("closing a window keeps its unsaved work, also after a restart", async () =
   await expect(pixel.locator("#spriteName")).toHaveValue("kept");
 });
 
-const manifest = (devServer: string) =>
+const manifest = (devServer: string, name = "Desk") =>
   JSON.stringify({
     version: 1,
-    game: "Desk",
+    game: name,
     contracts: { spritesheet: 1, animation: 1 },
     assets: { spritesheet: "assets/sprites", animation: "assets/sprites" },
     workFiles: "art",
@@ -196,8 +200,9 @@ test("a game's folder: listed, watched, exported into, and open again after a re
   await close(hub);
   await exited();
   hub = await start();
+  answer("nothing"); // it must not ask again
+  await hub.getByRole("button", { name: "Desk" }).click();
   await expect(hub.locator(".game-name")).toHaveText("Desk");
-  // Listed without asking again.
   await expect(hub.locator(".game-files .recent-name")).toHaveText(["art/hero.aseprite"]);
 });
 
@@ -274,4 +279,106 @@ test("a file the studio is started with opens in its tool, also when it runs alr
   const { ...env } = process.env;
   spawn(EXE, [second], { env: { ...env, WEBVIEW2_USER_DATA_FOLDER: data } });
   await expect(pixel.locator("#spriteName")).toHaveValue("second");
+});
+
+const at = (tool: string, id: string) => new RegExp(`/${tool}/.*game=${id}`);
+const count = (address: RegExp) => pages().filter((p) => address.test(p.url())).length;
+
+test("two games at once: each with its window, its tools and its unsaved work", async () => {
+  const other = join(data, "other");
+  mkdirSync(other);
+  writeFileSync(join(game, "gs2d.json"), manifest("http://localhost:4998"));
+  writeFileSync(join(other, "gs2d.json"), manifest("http://localhost:4998", "Other"));
+  const desk = await start();
+  await openGame(desk); // the start window becomes the game's
+  await expect.poll(() => count(/localhost\/$/)).toBe(0);
+  expect(existsSync(join(game, ".gs2d"))).toBe(false); // only looked at
+
+  answer(other);
+  await desk.locator("#openGameFolder").click();
+  const second = await windowAt(/localhost\/\?game=other/);
+  await expect(second.locator(".game-name")).toHaveText("Other");
+  await expect(desk.locator(".game-name")).toHaveText("Desk");
+
+  const pixelOf = async (hub: Page, id: string, name: string) => {
+    await hub.locator("#toolLinks").getByRole("link", { name: "Pixel" }).click();
+    const pixel = await windowAt(at("pixel", id));
+    await toolReady(pixel);
+    await pixel.locator("#spriteName").fill(name);
+    await pixel.locator("#spriteName").press("Enter");
+    return pixel;
+  };
+  const deskPixel = await pixelOf(desk, "desk", "for desk");
+  const otherPixel = await pixelOf(second, "other", "for other");
+  const recovery = (folder: string) => {
+    const file = join(folder, ".gs2d/recovery/pixel.json");
+    return existsSync(file) ? readFileSync(file, "utf8") : "";
+  };
+  await expect.poll(() => recovery(game)).toContain("for desk");
+  await expect.poll(() => recovery(other)).toContain("for other");
+  expect(readFileSync(join(game, ".gs2d/.gitignore"), "utf8")).toBe("*\n");
+
+  // Send to stays in the game, also while the other game's Packer is open.
+  await second.locator("#toolLinks").getByRole("link", { name: "Packer" }).click();
+  const otherPacker = await windowAt(at("packer", "other"));
+  await toolReady(otherPacker);
+  await runOption(deskPixel, "#sendButton", "packer");
+  const deskPacker = await windowAt(at("packer", "desk"));
+  await toolReady(deskPacker);
+  await expect(deskPacker.locator("#statMessage")).toContainText("From Pixel: Added 1 sprite");
+  await expect(otherPacker.locator("#statMessage")).not.toContainText("From Pixel");
+
+  // Home goes to the game's window; closing it closes its tools and only those.
+  // Pixel has unsaved work, which must not ask about leaving: its window stays.
+  let asked = 0;
+  otherPixel.on("dialog", (dialog) => {
+    asked++;
+    void dialog.accept();
+  });
+  await otherPixel.locator('a[href="../"]').click();
+  await expect.poll(() => second.evaluate(() => document.hasFocus())).toBe(true);
+  expect(asked).toBe(0);
+  expect(count(at("pixel", "other"))).toBe(1);
+  await second.locator("#closeGame").click();
+  await windowAt(/localhost\/$/);
+  await expect.poll(() => count(/game=other/)).toBe(0);
+  expect(count(/game=desk/)).toBe(3);
+});
+
+test("a game's tools come back with it, with what they had open", async () => {
+  writeFileSync(join(game, "gs2d.json"), manifest("http://localhost:4998"));
+  writeFileSync(join(game, "art/hero.aseprite"), readFileSync(plain));
+  let hub = await start();
+  await openGame(hub);
+  await hub.getByRole("button", { name: "Open art/hero.aseprite in Pixel" }).click();
+  await expect((await windowAt(at("pixel", "desk"))).locator("#spriteName")).toHaveValue("hero");
+  await hub.locator("#toolLinks").getByRole("link", { name: "Packer" }).click();
+  const packer = await windowAt(at("packer", "desk"));
+  await toolReady(packer);
+  await packer.locator("#projectName").fill("unsaved pack");
+  await packer.locator("#projectName").press("Enter");
+  await close(hub); // the game's window: its tools go too, and the studio ends
+  await exited();
+
+  hub = await start();
+  await expect(hub.locator("#continueList")).toContainText("unsaved pack");
+  await hub.getByRole("button", { name: "Desk" }).click();
+  const pixel = await windowAt(at("pixel", "desk"));
+  await expect(pixel.locator("#spriteName")).toHaveValue("hero");
+  await expect((await windowAt(at("packer", "desk"))).locator("#projectName")).toHaveValue(
+    "unsaved pack"
+  );
+
+  // A tool closed by itself stays closed the next time.
+  await toolReady(pixel);
+  await close(pixel);
+  await expect
+    .poll(() => readFileSync(join(game, ".gs2d/session.json"), "utf8"))
+    .not.toContain("pixel");
+
+  // A file started from the system opens for the game it is in.
+  spawn(EXE, [join(game, "art/hero.aseprite")], {
+    env: { ...process.env, WEBVIEW2_USER_DATA_FOLDER: data },
+  });
+  await expect((await windowAt(at("pixel", "desk"))).locator("#spriteName")).toHaveValue("hero");
 });

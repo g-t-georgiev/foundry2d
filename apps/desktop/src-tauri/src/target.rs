@@ -5,6 +5,8 @@ use tauri::Url;
 /// The folders of the site; the hub is its root.
 const TOOLS: [&str; 4] = ["pixel", "levels", "packer", "docs"];
 pub const HUB: &str = "hub";
+/// The tools that keep work, which a game's session brings back.
+pub const WORK_TOOLS: [&str; 3] = ["pixel", "levels", "packer"];
 
 /// One window shows one of these: two windows of a tool for the same game
 /// would keep their unsaved work in the same place.
@@ -15,6 +17,7 @@ pub struct Target {
 }
 
 impl Target {
+    /// The start window: the hub without a game.
     pub fn hub() -> Self {
         Target {
             tool: HUB,
@@ -24,16 +27,17 @@ impl Target {
 
     pub fn of(url: &Url) -> Self {
         let folder = url.path().trim_start_matches('/').split('/').next();
-        let Some(tool) = TOOLS.into_iter().find(|t| Some(*t) == folder) else {
-            return Self::hub();
-        };
+        let tool = TOOLS
+            .into_iter()
+            .find(|t| Some(*t) == folder)
+            .unwrap_or(HUB);
         let game = url
             .query_pairs()
             .find(|(key, value)| key == "game" && !value.trim().is_empty())
             .map(|(_, value)| value.trim().to_string());
         Target {
             tool,
-            game: if tool == "docs" { None } else { game },
+            game: game.filter(|_| tool != "docs"),
         }
     }
 
@@ -104,6 +108,8 @@ mod tests {
                 game: Some("arcade maze lab".into())
             }
         );
+        let studio = Target::of(&url("?game=maze"));
+        assert_eq!((studio.tool, studio.game.as_deref()), (HUB, Some("maze")));
         assert_eq!(Target::of(&url("pixel/?game=")).game, None);
         assert_eq!(Target::of(&url("docs/?game=x#pixel/tour")).game, None);
     }

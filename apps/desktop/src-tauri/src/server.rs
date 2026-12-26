@@ -277,6 +277,13 @@ pub fn server_stop(access: State<Access>, servers: State<Servers>, path: String)
     Ok(())
 }
 
+/// The game's session ends.
+pub fn stop(app: &AppHandle, folder: &Path) {
+    if let Some(server) = app.state::<Servers>().0.lock().unwrap().get_mut(folder) {
+        server.process = None;
+    }
+}
+
 /// The studio ends: so do the servers it started.
 pub fn stop_all(app: &AppHandle) {
     app.state::<Servers>().0.lock().unwrap().clear();

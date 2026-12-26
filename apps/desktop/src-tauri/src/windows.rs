@@ -11,7 +11,8 @@ use tauri::webview::NewWindowResponse;
 use tauri::{AppHandle, Manager, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 use tauri_plugin_opener::OpenerExt;
 
-use crate::target::{asks_to_open, site_path, Target};
+use crate::session;
+use crate::target::{asks_to_open, site_path, Target, HUB, WORK_TOOLS};
 
 /// How long a window may take to put its unsaved work away when it closes.
 const CLOSE_TIMEOUT: Duration = Duration::from_secs(5);
@@ -22,6 +23,30 @@ pub struct Windows {
     open: Mutex<HashMap<String, Target>>,
     /// Windows that are putting their work away before they close.
     closing: Mutex<HashSet<String>>,
+}
+
+impl Windows {
+    pub fn target(&self, label: &str) -> Option<Target> {
+        self.open.lock().unwrap().get(label).cloned()
+    }
+
+    /// The windows of the tools a game has open: their labels and tools.
+    pub fn tools_of(&self, game: &str) -> Vec<(String, &'static str)> {
+        let open = self.open.lock().unwrap();
+        open.iter()
+            .filter(|(_, t)| t.game.as_deref() == Some(game) && WORK_TOOLS.contains(&t.tool))
+            .map(|(label, t)| (label.clone(), t.tool))
+            .collect()
+    }
+
+    /// A studio window: the start window, or else a game's.
+    pub fn any_hub(&self) -> Option<String> {
+        let open = self.open.lock().unwrap();
+        open.iter()
+            .filter(|(_, t)| t.tool == HUB)
+            .min_by_key(|(label, t)| (t.game.is_some(), label.to_string()))
+            .map(|(label, _)| label.clone())
+    }
 }
 
 /// What to do about an address a window is asked for.
@@ -50,7 +75,8 @@ fn route(open: &mut HashMap<String, Target>, from: Option<&str>, target: Target)
     }
     // The same tool for another game (joining one): the window moves on with its page.
     if let Some(current) = from.and_then(|label| open.get_mut(label)) {
-        if current.tool == target.tool {
+        // Only the start window turns into a game's; a game's window stays that.
+        if current.tool == target.tool && (target.tool != HUB || current.game.is_none()) {
             *current = target;
             return Route::Stay;
         }
@@ -86,16 +112,33 @@ fn follow(app: &AppHandle, from: Option<&str>, url: &Url) -> bool {
         // Empty pages and the pages' own blobs; nothing that starts a program.
         return matches!(url.scheme(), "about" | "blob");
     }
-    let route = route(
-        &mut app.state::<Windows>().open.lock().unwrap(),
-        from,
-        Target::of(url),
-    );
+    let windows = app.state::<Windows>();
+    let mut url = url.clone();
+    if Target::of(&url) == Target::hub() {
+        match from.and_then(|label| windows.target(label)) {
+            // A tool's way home is its game's window.
+            Some(Target {
+                tool,
+                game: Some(game),
+            }) if tool != HUB => {
+                url.query_pairs_mut().append_pair("game", &game);
+            }
+            // The manual's is whichever is open.
+            Some(Target { tool: "docs", .. }) => {
+                if let Some(label) = windows.any_hub() {
+                    focus(app, &label);
+                    return false;
+                }
+            }
+            _ => {}
+        }
+    }
+    let route = route(&mut windows.open.lock().unwrap(), from, Target::of(&url));
     if route == Route::Stay {
         return true;
     }
     // Not here: making a window while another one handles an event blocks both on Windows.
-    let (app, url) = (app.clone(), url.clone());
+    let app = app.clone();
     std::thread::spawn(move || match route {
         Route::Show(label) => show(&app, &label, &url),
         Route::Open(label) => open(&app, &label, &url),
@@ -104,12 +147,32 @@ fn follow(app: &AppHandle, from: Option<&str>, url: &Url) -> bool {
     false
 }
 
+fn focus(app: &AppHandle, label: &str) {
+    if let Some(window) = app.get_webview_window(label) {
+        let _ = window.unminimize();
+        let _ = window.set_focus();
+    }
+}
+
+/// Opens a window for the address unless one is open; says whether it did.
+pub fn open_unless_there(app: &AppHandle, url: &Url) -> bool {
+    let route = route(
+        &mut app.state::<Windows>().open.lock().unwrap(),
+        None,
+        Target::of(url),
+    );
+    let Route::Open(label) = route else {
+        return false;
+    };
+    open(app, &label, url);
+    true
+}
+
 fn show(app: &AppHandle, label: &str, url: &Url) {
+    focus(app, label);
     let Some(window) = app.get_webview_window(label) else {
         return;
     };
-    let _ = window.unminimize();
-    let _ = window.set_focus();
     if asks_to_open(url) {
         // Its unsaved work first: the page asks about it once it is back.
         let address = format!("{:?}", url.as_str());
@@ -167,20 +230,15 @@ pub fn tell_all(app: &AppHandle, event: &str, detail: &impl Serialize) {
     }
 }
 
-/// Opens the hub, or brings it to the front.
-pub fn open_hub(app: &AppHandle) -> tauri::Result<()> {
+/// Opens the start window, or brings it to the front.
+pub fn open_start(app: &AppHandle) -> tauri::Result<()> {
     let route = route(
         &mut app.state::<Windows>().open.lock().unwrap(),
         None,
         Target::hub(),
     );
     match route {
-        Route::Show(label) => {
-            if let Some(window) = app.get_webview_window(&label) {
-                let _ = window.unminimize();
-                let _ = window.set_focus();
-            }
-        }
+        Route::Show(label) => focus(app, &label),
         Route::Open(label) => {
             if let Err(error) = build(app, &label, "") {
                 app.state::<Windows>().open.lock().unwrap().remove(&label);
@@ -207,6 +265,13 @@ pub fn may_close(app: &AppHandle, label: &str) -> bool {
     {
         return false; // already on its way
     }
+    if let Some(Target {
+        tool: HUB,
+        game: Some(game),
+    }) = app.state::<Windows>().target(label)
+    {
+        session::end(app, &game);
+    }
     let asked = window.eval(
         "Promise.resolve(window.gs2dKeepWork?.()).finally(() => \
          window.__TAURI_INTERNALS__.invoke('close_window'))",
@@ -224,8 +289,9 @@ pub fn may_close(app: &AppHandle, label: &str) -> bool {
 
 pub fn closed(app: &AppHandle, label: &str) {
     let windows = app.state::<Windows>();
-    windows.open.lock().unwrap().remove(label);
+    let target = windows.open.lock().unwrap().remove(label);
     windows.closing.lock().unwrap().remove(label);
+    session::closed(app, label, target);
 }
 
 #[tauri::command]
@@ -272,6 +338,18 @@ mod tests {
             route(&mut open, Some("pixel"), Target::hub()),
             Route::Show("hub".into())
         );
+    }
+
+    #[test]
+    fn the_start_window_becomes_a_games_and_the_next_game_gets_its_own() {
+        let mut open = HashMap::from([("hub".to_string(), Target::hub())]);
+        let hub = Some("hub");
+        assert_eq!(route(&mut open, hub, target(HUB, Some("a"))), Route::Stay);
+        assert_eq!(open["hub"], target(HUB, Some("a")));
+        let next = Route::Open("hub-b".into());
+        assert_eq!(route(&mut open, hub, target(HUB, Some("b"))), next);
+        let start = Route::Open("hub-2".into());
+        assert_eq!(route(&mut open, None, Target::hub()), start);
     }
 
     #[test]

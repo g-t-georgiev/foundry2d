@@ -1,7 +1,6 @@
 /// <reference types="vite/client" />
 import {
   LEGACY_DB_NAME,
-  openStorage,
   pruneUnusedAssets,
   type ProjectMeta,
   type RecentFileRecord,
@@ -18,6 +17,9 @@ import {
 import {
   ensurePermission,
   installNative,
+  isNative,
+  isNativeFolder,
+  openStudioStorage,
   sendFileToTool,
   toolForFile,
   type FileHandleLike,
@@ -76,8 +78,8 @@ async function unsavedWork(storage: Storage): Promise<Unsaved[]> {
     const tool = toolOf(app);
     const gameId = kind === "game" ? rest.join(":") : null;
     const game = gameId ? { id: gameId, name: games.get(gameId) ?? gameId } : null;
-    const bytes = tool && (await storage.recovery.loadRecovery(key));
-    if (!tool || !bytes) continue;
+    const bytes = tool && (await storage.recovery.loadRecovery(key).catch(() => null));
+    if (!tool || !bytes || !isListed(gameId)) continue;
     try {
       const snapshot = JSON.parse(new TextDecoder().decode(bytes)) as {
         fileName?: string | null;
@@ -215,7 +217,9 @@ class Library {
   }
 
   async load(): Promise<void> {
-    this.projects = (await this.storage.projects.list()).filter((p) => toolOf(p.app));
+    this.projects = (await this.storage.projects.list()).filter(
+      (p) => toolOf(p.app) && isListed(p.game)
+    );
     this.render();
   }
 
@@ -281,7 +285,9 @@ class Library {
 
 /** Recent files of every tool; opening one asks for access here, on the click. */
 async function renderRecent(storage: Storage): Promise<void> {
-  const recent = (await storage.recentFiles.list()).filter((r) => toolOf(r.app));
+  const recent = (await storage.recentFiles.list()).filter(
+    (r) => toolOf(r.app) && isListed(r.game)
+  );
   $("#recentSection").hidden = recent.length === 0;
   $("#recentList").replaceChildren(
     ...recent.map((record) => {
@@ -366,6 +372,19 @@ function bindStorage(storage: Storage, library: Library): void {
   });
 }
 
+/** The game a launched file is for: on the desktop, the one whose folder it is in. */
+async function gameOfFile(storage: Storage, file: FileHandleLike): Promise<string | null> {
+  if (!isNative()) return activeGameId;
+  for (const { id, handle } of await storage.games.list()) {
+    if (isNativeFolder(handle) && (await handle.resolve(file))) return id;
+  }
+  return null;
+}
+
+/** On the desktop a game's window lists that game's work; the start window lists everything. */
+const isListed = (game: string | null | undefined) =>
+  !isNative() || !activeGameId || game === activeGameId;
+
 /**
  * The installed studio handles every work-file type: a file it is opened
  * with goes to its tool. Files of other kinds are named in the status line.
@@ -386,9 +405,9 @@ function bindLaunchQueue(storage: Storage): void {
       $("#storageMessage").textContent = `${first.name} isn't a Game Studio 2D work file.`;
       return;
     }
-    void sendFileToTool(storage, first, tool, new URL("./", location.href), activeGameId).then(
-      (url) => location.assign(url)
-    );
+    void gameOfFile(storage, first)
+      .then((game) => sendFileToTool(storage, first, tool, new URL("./", location.href), game))
+      .then((url) => location.assign(url));
   });
 }
 
@@ -409,7 +428,7 @@ installNative({ launches: true });
 registerAppUpdates({ enabled: import.meta.env.PROD, appName: "Game Studio 2D" });
 prepareToolsOffline();
 
-const storage = await openStorage();
+const storage = await openStudioStorage();
 activeGameId = (await currentGame(storage))?.record.id ?? null;
 bindLaunchQueue(storage);
 renderToolLinks();

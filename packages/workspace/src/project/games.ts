@@ -8,6 +8,7 @@ import {
   type ToolName,
 } from "@gs2d/contracts";
 import type { GameRecord, Storage } from "@gs2d/core";
+import { isNative } from "./native";
 
 /**
  * The game the studio works for (roadmap 12.2): the last `gs2d.json`
@@ -36,10 +37,19 @@ export function readManifest(text: string): { manifest: GameManifest | null; err
 
 const info = (record: GameRecord): GameInfo => ({ record, ...readManifest(record.manifest) });
 
-/** The active game: the one opened last and not closed, or `null`. */
-export async function currentGame(storage: Storage): Promise<GameInfo | null> {
-  const latest = (await storage.games.list()).find((g) => !g.closed);
-  return latest ? info(latest) : null;
+/**
+ * The active game, or `null`. In a browser there is one: the game opened
+ * last and not closed. In the desktop app every window has its own, which
+ * its address names, so several are open at once.
+ */
+export async function currentGame(
+  storage: Storage,
+  search: string | null | undefined = globalThis.location?.search
+): Promise<GameInfo | null> {
+  const games = await storage.games.list();
+  const id = isNative() ? addressGameId(search) : null;
+  const game = isNative() ? games.find((g) => g.id === id) : games.find((g) => !g.closed);
+  return game ? info(game) : null;
 }
 
 /** The address parameter that links a tab to a game (roadmap 13.3). */
@@ -60,7 +70,7 @@ export async function linkedGame(
   storage: Storage,
   search: string | null | undefined = globalThis.location?.search
 ): Promise<GameInfo | null> {
-  const active = await currentGame(storage);
+  const active = await currentGame(storage, search);
   if (search === undefined) return active;
   const id = addressGameId(search);
   return id && active?.record.id === id ? active : null;
