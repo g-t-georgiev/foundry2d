@@ -88,13 +88,13 @@ Pixel has one `GridDocumentScene`. Levels swaps between a world scene (levels as
 
 Storage (`core/storage`) is one interface with five parts, backed by IndexedDB (database `gs2d`) or by memory when IndexedDB is unavailable:
 
-- `projects`: the library ("In this browser" on the start screen), with thumbnails and, for copies of files, the file they belong to;
+- `projects`: the library ("In the studio" on the start screen), with thumbnails and, for copies of files, the file they belong to;
 - `assets`: binary files (tileset and sprite images) stored once by their SHA-256, shared by every app;
 - `recentFiles`: File System Access handles of recently used files;
 - `recovery`: one crash-recovery snapshot per app (and files one tool sends another, see below);
-- `games`: the games' `gs2d.json` and, for a game opened as a folder, the folder's handle; the latest is the current game.
+- `games`: the games' `gs2d.json` and, for a game opened as a folder, the folder's handle.
 
-`ProjectSession` (workspace) is where the open project lives: the library entry, the bound file, the unsaved flag. Ctrl+S writes the library copy and the file; unsaved work is snapshotted a moment after each edit and restored on reload. `ProjectFiles` builds the shared file workflow on top (new from a template, open, save as, the start screen, files the installed app is launched with). Library and recovery copies keep images in the asset store; files on disk always carry their images.
+`ProjectSession` (workspace) is where the open project lives: the library entry, the bound file, the unsaved flag. Ctrl+S writes the library copy and the file; unsaved work is snapshotted a moment after each edit and restored on reload. `ProjectFiles` builds the shared file workflow on top (new from a template, open, save as, the start screen). Library and recovery copies keep images in the asset store; files on disk always carry their images.
 
 ## Work files and exports
 
@@ -104,10 +104,11 @@ Each app has a **work file** that keeps everything needed to continue (`.gs2dlev
 
 A game connects to the studio through **asset contracts** (`@gs2d/contracts`; see [Asset contracts](contracts.md)) and a **`gs2d.json`** at its root that says which contracts it reads, where each kind is written and under which name, which tools may write it, and what it requires. The rest lives in `@gs2d/workspace`:
 
-- **The open game and game sessions** (`project/games.ts`, `project/gameSession.ts`, `project/gameBadge.ts`): the hub opens a `gs2d.json` or a game's folder and keeps it in the `games` store; the first not closed is the active game. A tab works for the game its address names (`?game=<id>`) and writes into it only while it is the active one (`linkedGame`); without `?game=` it is detached. `ProjectSession`'s `game` keeps that tab's recovery (`<tool>:game:<id>`), recent files and library entries for the game, while detached tabs keep `<tool>:session` as before. The badge in each tool's toolbar shows the mode and offers **Join**, **Switch back** or **Work for**; tabs hear about changes over a `BroadcastChannel`.
+- **Game sessions** (`project/games.ts`, `project/gameSession.ts`, `project/gameBadge.ts`): the hub opens a `gs2d.json` or a game's folder and keeps it in the `games` store. A window works for the game its address names (`?game=<id>`, `currentGame`) and writes into that one only, so several games can be open at once; without `?game=` it is detached. `ProjectSession`'s `game` keeps that window's recovery (`<tool>:game:<id>`), recent files and library entries for the game, while detached windows keep `<tool>:session`. The badge in each tool's toolbar names the game; windows hear about changes over a `BroadcastChannel`.
 - **Game folders** (`project/gameFolder.ts`): with a folder, a work file saved inside it **exports on save**, writing the game-ready files where the manifest says (each tool's `gameFiles`); **Send to game** writes them now, wherever the work file is; **Save as** starts in the game's work-file folder.
 - **Send to** (`project/handoff.ts`): a tool hands files to another one through the shared storage; an open tab of the target takes them at once over a `BroadcastChannel`, otherwise the sender opens the target with `?handoff`, which takes them when it starts.
 - **Game check** (`checkGame`, `vp run game:check -- <folder>`): a whole game against its `gs2d.json`, reading only.
+- **The running game** (`contracts/studioLink.ts`, `vite/studioLink.ts`, `project/gameLink.ts`): the game's page calls `connectStudio(import.meta.hot, …)` with what it can do (play a level, read assets again). Its messages go over Vite's own hot-reload connection to the `gs2dStudioLink` plugin in the game's dev server, which passes them on to the studio: server-sent events one way, POST requests the other, at `/__gs2d/link`. Only pages on this computer are answered (`allowsOrigin`). The hub shows the level being played, plays one on request and reports changed files; hot reload does the reloading in a game that uses it.
 
 ## Packing in Packer
 
@@ -117,29 +118,24 @@ Packing runs in a module worker (`apps/packer/src/pack/`): the page sends each d
 
 ## One site
 
-The apps are served as one site (`packages/workspace/vite/site.ts`): the studio at `/`, the tools at `/pixel/`, `/levels/` and `/packer/`, the manual at `/docs/`. Being on one origin is what lets them share browser storage, so the studio can list every tool's work. In development the studio's server forwards each path to the app's own Vite server (hot reload included); a build (`vp run build:site`) puts every app in its folder with relative URLs, so the site works from any address. Links between the apps and to the manual are relative for the same reason.
-
-## Installable apps
-
-A build plugin (`packages/workspace/vite/pwa.ts`) writes each app's web manifest, icon and service worker. Only the studio's manifest has file handlers: it receives every work file and hands it to its tool (`project/tools.ts`: kept as that tool's recent file, then opened with `?recent=`); a tool that gets another tool's file passes it on the same way. The studio also registers the tools' workers, so one install works offline everywhere. The worker caches every built file for offline use; a new version waits until the user chooses to reload, so an open tab never changes version mid-edit.
+The apps are served as one site (`packages/workspace/vite/site.ts`): the studio at `/`, the tools at `/pixel/`, `/levels/` and `/packer/`, the manual at `/docs/`. The desktop app serves this site to its windows; a browser runs it only for development and the end-to-end tests. Being on one origin is what lets the pages share storage, so the studio can list every tool's work. In development the studio's server forwards each path to the app's own Vite server (hot reload included); a build (`vp run build:site`) puts every app in its folder with relative URLs, so the site works from any address. Links between the apps and to the manual are relative for the same reason.
 
 ## Desktop app
 
-`apps/desktop` is a Tauri shell (Rust) around the same built site; the tools have no code of their own for it, and still run in a browser.
+`apps/desktop` is a Tauri shell (Rust) around the same built site; the tools have no code of their own for it.
 
 - **Windows** (`src-tauri/src/windows.rs`): a page that navigates to another tool, or opens a new tab, is stopped, and that tool's window opens or comes to the front. A window stands for a tool and a game (`target.rs`, from the address's `?game=`): crash recovery is kept per tool and game, so two such windows would overwrite each other's. Addresses outside the studio open in the browser.
-- **Game sessions** (`session.rs`): the hub with `?game=` is a game's studio window. It tells the core its folder (`gameWindows.opened`), which opens the tools listed in `.gs2d/session.json`; tools report what they have open (`ProjectSession`), and the list is written again at each change until the window closes, which closes its tools. `currentGame` (`@gs2d/workspace`) takes the game from the window's address here, not from the game opened last.
+- **Game sessions** (`session.rs`): the hub with `?game=` is a game's studio window. It tells the core its folder (`gameWindows.opened`), which opens the tools listed in `.gs2d/session.json`; tools report what they have open (`ProjectSession`), and the list is written again at each change until the window closes, which closes its tools.
 - **Unsaved work of a game** (`project/studioStorage.ts`): `openStudioStorage()` puts the snapshots of games opened as folders in `.gs2d/recovery/<tool>.json`. Detached work, and work whose folder can't be written, stays in IndexedDB, which is read first. Unused images aren't removed while a game's folder can't be read, since its work may need them.
 - **Closing** waits for `window.gs2dKeepWork` (`ProjectSession`), which writes the recovery snapshot, for at most five seconds.
 - **Files** (`src-tauri/src/files.rs`, `access.rs`; the pages' side is `project/native.ts` in `@gs2d/workspace`): `installNative()` replaces the browser's pickers with the app's, which give handles of the same shape, so the tools don't know the difference. Stored handles keep only their fields, and `setHandleReviver` (`@gs2d/core`) gives them their functions back. Every command checks its path against what the user picked (`granted.json` in the app's data folder), with links resolved.
 - **Watching** (`watch.rs`): a page asks for a folder and gets `gs2d:changed` events. Only the hub uses it; Packer's live folders still look every so often, but read only the files whose date or size changed.
 - **Dev server** (`server.rs`): the command comes from the game's `package.json`, never from a page, and the user agrees to it once. On Windows it runs in a job object, so it ends with the studio even after a crash.
-- **Launching** (`launch.rs`): files the app is started with go to the hub through the same `launchQueue` as the installed web app's.
-- **No service worker** (`isDesktop` in `@gs2d/ui`): the files are on the computer, and a cached copy would outlive an update.
+- **Launching** (`launch.rs`): files the app is started with go to the hub (`onLaunchedFiles` in `native.ts`), which opens each in its tool (`project/tools.ts`: kept as that tool's recent file, then opened with `?recent=`).
 - **Storage** belongs to the app's address (`tauri.localhost` on Windows) and identifier (`io.github.g-t-georgiev.gs2d`): changing either leaves people's saved work behind.
 
 ## Tests
 
 - **Unit tests** (Vitest, `vp run -r test`) next to each package and app, in Node.
-- **End-to-end tests** (Playwright, `vp run test:e2e`) drive every app in Chromium with real mouse and keyboard input, check downloads byte by byte, and cover crash recovery, files on disk and the installed-app launch.
+- **End-to-end tests** (Playwright, `vp run test:e2e`) drive every app in Chromium with real mouse and keyboard input, check downloads byte by byte, and cover crash recovery and files on disk.
 - **Desktop tests** (`vp run test:desktop`, Windows): the built desktop app, driven over WebView2's debugging port: a window per tool, Send to between windows, unsaved work kept when they close, two games at once, a game's tools opened again, a game's folder, the dev server and files from the system. Debug builds answer the system's dialogs with the path in the file `GS2D_TEST_PICK` names.

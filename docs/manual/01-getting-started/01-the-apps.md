@@ -1,6 +1,6 @@
 # The three tools
 
-Game Studio 2D is a start page and three tools for 2D games that share one engine and one look. It works on standard files: drawings are [Aseprite](https://www.aseprite.org)'s `.aseprite` and levels are [LDtk](https://ldtk.io)'s `.ldtk`, so both programs open the same files. Each tool opens in its own browser tab (or in the studio's window, once installed).
+Game Studio 2D is a start page and three tools for 2D games that share one engine and one look. It works on standard files: drawings are [Aseprite](https://www.aseprite.org)'s `.aseprite` and levels are [LDtk](https://ldtk.io)'s `.ldtk`, so both programs open the same files. Each tool opens in a window of its own.
 
 | Tool       | Use it to…                                                                                    | Work file    |
 | ---------- | --------------------------------------------------------------------------------------------- | ------------ |
@@ -12,7 +12,7 @@ Game Studio 2D is a start page and three tools for 2D games that share one engin
 
 ## The studio
 
-The tools are parts of one site: the studio's start page at the root, and the tools at `pixel/`, `levels/` and `packer/` next to it, with the manual at `docs/`. They share what the browser keeps for them, so the start page shows the work of every tool (see [Projects, saving and files](02-projects-and-files.md)).
+The studio is one app: a start page, the tools and this manual. They share what the studio keeps, so the start page shows the work of every tool (see [Projects, saving and files](02-projects-and-files.md)).
 
 ![The studio's start page](../../images/studio.png)
 
@@ -24,32 +24,18 @@ The tools are parts of one site: the studio's start page at the root, and the to
 - **Send to** (in Pixel, next to **Export…**) hands the open sprite to Packer or to Levels as a tileset without saving a file (see [Send to](02-projects-and-files.md#send-to)).
 - With your game's folder open on the start page, every tool writes its files into the game (see [Your game's gs2d.json](04-game-manifest.md)).
 
-## What you need
-
-- A current **Chrome, Edge, Firefox or Safari**. Everything works in all of them, with two extras in Chrome and Edge: saving back to the file you opened (instead of downloading a copy), and Packer's live folders.
-- Nothing to install, and no account. Your work stays on your computer: in the browser's storage and in the files you save.
-
-## Installing the studio
-
-In Chrome and Edge, install the studio from its start page (the install icon in the address bar, or the browser menu → Install). The installed studio:
-
-- opens in its own window, with every tool in it, and works offline (its first start gets every tool ready);
-- opens work files when you double-click them on the desktop or in your file manager (`.aseprite`, `.gs2dsprite`, `.gs2dlevel`, `.gs2dpack`, and the older `.f2d*` ones), each in its tool;
-- tells you when a new version is ready, and switches only when you choose **Reload**.
-
-Each tool can still be installed on its own, but only the studio opens files from the desktop.
-
 ## The desktop app
 
-The studio is also a program of its own, without a browser around it. It has no download yet: it is built from the source (see [Contributing](../../CONTRIBUTING.md)). It has the same tools, with these differences:
+The studio is a desktop app, tested on Windows so far. It has no download yet: it is built from the source (see [Contributing](../../CONTRIBUTING.md)). There is no account, and your work stays on your computer: in the app's storage and in the files you save.
 
 - **Windows:** the start page, the manual and every tool open in windows of their own. A tool has one window for each game, and one for work outside a game; opening it again brings that window to the front. Windows remember their size and place.
-- **Several games at once:** each game has a studio window of its own, with its own tools (see [Several games in the desktop app](04-game-manifest.md#several-games-in-the-desktop-app)).
+- **Several games at once:** each game has a studio window of its own, with its own tools (see [Working for a game](04-game-manifest.md#working-for-a-game-game-sessions)).
 - **Closing:** a window closes without asking. Unsaved work is kept, and is there when you open the tool again (the start page lists it under **Continue**).
-- **Its own storage:** projects saved "in this browser" are kept in the app, apart from those in Chrome or Edge. To move one, save it as a file and open it there.
+- **Storage:** projects saved "in the studio" are kept in the app. Work saved in Chrome or Edge, from when the studio ran there, isn't part of it: save it as a file there and open the file here.
 - **Files without prompts:** a game's folder is picked once, and stays open to the studio after a restart. The app only reaches the files and folders you picked or opened with it.
 - **The game's folder is watched:** files that LDtk, Aseprite or another program save show up on the start page by themselves, and its check runs again.
-- **LDtk and Aseprite files** open in their programs without the game's dev server, which the start page can also start and stop (see [The dev server](04-game-manifest.md#the-dev-server)).
+- **LDtk and Aseprite files** open in their programs with a click.
+- **The running game:** the start page starts and stops the game's dev server, shows the level being played, and plays another one with a click (see [The dev server](04-game-manifest.md#the-dev-server)).
 - **Double-clicking** a `.gs2dsprite`, `.gs2dlevel` or `.gs2dpack` file opens it in its tool. `.aseprite` files keep opening in Aseprite; use **Open with** to pick the studio.
 - It works offline. It doesn't update itself yet.
 

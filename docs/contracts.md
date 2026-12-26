@@ -194,7 +194,7 @@ As in the engines (PixiJS's `animations`, Phaser's `generateFrameNames` with `fr
 - `workFiles`: where the tools keep their work files (`.aseprite`, `.gs2dpack`…) in the game's repository.
 - `requires`: the animation clips the game asks for (from the sheets' frame names and any animation files, see [Clips from frame names](#clips-from-frame-names-decided-2026-11-28); the game may draw the rest itself), and for levels the grids with their value names and the entity types a level may hold.
 - In `@gs2d/contracts`: `validateManifest` lists every problem; `assetPlace` and `assetPath` give where an asset goes; `assetProblems(manifest, asset, tool)` says why a tool shouldn't write it (kind not read, another tool's job, sound features, a level's missing grids, values or unknown entity types); `missingClips` lists the clips no animation gives yet.
-- In the studio: the hub keeps the current game (the browser database's `games` store, v4) and shows it checked; Pixel, Packer and Levels add the game's note to their Game Studio 2D exports, and Levels names its files by `file`. With a game folder open (12.3), work files saved inside it export on save: the tools write the game-ready files where the manifest says (see the manual's "Your game's gs2d.json").
+- In the studio: the hub keeps the games opened (the storage's `games` store) and shows them checked; Pixel, Packer and Levels add the game's note to their Game Studio 2D exports, and Levels names its files by `file`. With a game folder open (12.3), work files saved inside it export on save: the tools write the game-ready files where the manifest says (see the manual's "Your game's gs2d.json").
 
 ## Checking a game (roadmap 12.5)
 

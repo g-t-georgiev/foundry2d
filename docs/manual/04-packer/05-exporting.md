@@ -4,7 +4,7 @@
 
 - **Export (ZIP):** everything in one `name.zip`;
 - **Export (separate files):** one download per file;
-- **Send to game:** the sheets in the Game Studio 2D format, written into the current game's folder where its `gs2d.json` says (see [Your game's gs2d.json](../01-getting-started/04-game-manifest.md)).
+- **Send to game:** the sheets in the Game Studio 2D format, written into the game's folder where its `gs2d.json` says (see [Your game's gs2d.json](../01-getting-started/04-game-manifest.md)).
 
 ## What you get
 

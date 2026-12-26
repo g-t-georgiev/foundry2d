@@ -23,7 +23,7 @@ The **timeline** under the canvas shows a thumbnail per frame. Click one to edit
 A **tag** names a range of frames: a clip, such as `walk` or `player.death`. Tags show as bars over their frames, and they are the same tags Aseprite has.
 
 - **+ Tag** (Shift+T) adds one that starts at the current frame. Give it a name, its first and last frame, how it plays (forward, backward, or there and back), how often it repeats (0 is always) and a colour.
-- In a tab that works for a game, the name field suggests the clips the game asks for that aren't tagged yet.
+- In a window that works for a game, the name field suggests the clips the game asks for that aren't tagged yet.
 - **Click** a tag to change or delete it. Two tags can't have the same name.
 - Tags follow their frames as you work: a frame added after a tag's last one becomes part of it, and a tag goes when its last frame does.
 

@@ -12,11 +12,11 @@ A studio of tools for 2D games, built on one shared engine: a start page (the hu
 
 ![The studio's start page: templates and saved work of every tool](docs/images/studio.png)
 
-They run in any modern browser and keep your work there (with crash recovery), or in files on your disk. In Chrome and Edge the studio installs as one app that works offline and opens every tool's files from the desktop. A desktop app with a window per tool, and several games open at once, can be built from the source (`vp run desktop:build`, see [Contributing](docs/CONTRIBUTING.md)).
+The studio is a desktop app (Windows so far): a window per tool, several games open at once, and your work kept on your computer (with crash recovery). It has no download yet; build it from the source with `vp run desktop:build` (see [Contributing](docs/CONTRIBUTING.md)).
 
 A game connects through a `gs2d.json` at its root: open the game's folder on the start page, and the tools write their files where the game reads them (on every save of a work file kept in the game, or with **Send to game**). Tools also hand work to each other with **Send to**. See [Your game's gs2d.json](docs/manual/01-getting-started/04-game-manifest.md) and [Asset contracts](docs/contracts.md).
 
-The project was called Foundry2D until November 2026; its files (`.f2dsprite`, `.f2dlevel`, `.f2dpack`) still open, and work kept in the browser is carried over. Where it is going next (a desktop studio connected to your games) is in the [roadmap](docs/ROADMAP.md).
+The project was called Foundry2D until November 2026; its files (`.f2dsprite`, `.f2dlevel`, `.f2dpack`) still open. Where it is going next is in the [roadmap](docs/ROADMAP.md).
 
 ## Quick start
 
@@ -26,13 +26,13 @@ You need [Vite+](https://viteplus.dev/guide/) (the `vp` command) and Node.js.
 vp install
 ```
 
-Then start the studio with every tool:
+For development, the same pages run in a browser. Start the studio with every tool:
 
 ```bash
 vp run dev
 ```
 
-and open http://localhost:3000/: the studio's start page, with unsaved work to continue, each tool's templates, everything saved in the browser and recent files. The tools are at `/pixel/`, `/levels/` and `/packer/`, the manual at `/docs/`, all on one site so they share your saved work. To build the whole site into `build/site/`:
+and open http://localhost:3000/: the studio's start page, with unsaved work to continue, each tool's templates, everything saved in the studio and recent files. The tools are at `/pixel/`, `/levels/` and `/packer/`, the manual at `/docs/`, all on one site so they share your saved work. To build the whole site into `build/site/`:
 
 ```bash
 vp run build:site
