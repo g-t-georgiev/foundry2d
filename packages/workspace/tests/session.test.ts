@@ -46,6 +46,27 @@ describe("ProjectSession", () => {
     });
   });
 
+  it("keeps unsaved work when the desktop app closes the window", async () => {
+    const host = Object.assign(new EventTarget(), {
+      gs2dKeepWork: undefined as (() => Promise<void>) | undefined,
+    });
+    vi.stubGlobal("window", host);
+    try {
+      const { storage, session } = setup();
+      const dispose = session.installUnloadGuard();
+      await host.gs2dKeepWork!();
+      expect(await storage.recovery.listRecovery()).toEqual([]); // nothing unsaved
+
+      session.markDirty();
+      await host.gs2dKeepWork!(); // before the recovery delay
+      expect(await storage.recovery.listRecovery()).toHaveLength(1);
+      dispose();
+      expect(host.gs2dKeepWork).toBeUndefined();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("reopening a file keeps saving into its library copy", async () => {
     const { storage, session } = setup();
     const file = (name: string) => {

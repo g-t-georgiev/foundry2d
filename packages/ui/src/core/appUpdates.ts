@@ -1,4 +1,10 @@
 /**
+ * Whether the page runs in the desktop app (roadmap 13.1). Its files are on
+ * the computer already, and a service worker's copy would outlive an update.
+ */
+export const isDesktop = (): boolean => "__TAURI_INTERNALS__" in window;
+
+/**
  * Registers the app's service worker (written by the build, see
  * `@gs2d/workspace/vite/pwa.ts`) and offers a reload when a new
  * version has been downloaded. The new version only takes over when the
@@ -11,7 +17,7 @@ export function registerAppUpdates(options: {
   /** App name for the banner, e.g. "Pixel". */
   appName: string;
 }): void {
-  if (!options.enabled || !("serviceWorker" in navigator)) return;
+  if (!options.enabled || isDesktop() || !("serviceWorker" in navigator)) return;
   const container = navigator.serviceWorker;
   let reloading = false;
   container.addEventListener("controllerchange", () => {

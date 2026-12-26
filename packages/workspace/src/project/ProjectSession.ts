@@ -548,7 +548,6 @@ export class ProjectSession {
 
   // ------------------------------------------------------------------ window
 
-  /** Warns before closing the tab with unsaved changes. Returns a disposer. */
   /**
    * Before the tab moves on by itself (Send to, joining a game): keeps the
    * unsaved work in the recovery store, and lets the page go without the
@@ -559,7 +558,16 @@ export class ProjectSession {
     this.leaving = true;
   }
 
+  /**
+   * Warns before closing the tab with unsaved changes. Returns a disposer.
+   * The desktop app closes windows without asking the page: it calls
+   * `gs2dKeepWork` first, and the work is there when the tool opens again.
+   */
   installUnloadGuard(): () => void {
+    const host = window as { gs2dKeepWork?: () => Promise<void> };
+    host.gs2dKeepWork = async () => {
+      if (this.dirty) await this.prepareToLeave();
+    };
     const handler = (ev: BeforeUnloadEvent) => {
       if (!this.dirty || this.leaving) return;
       ev.preventDefault();
@@ -567,7 +575,10 @@ export class ProjectSession {
       ev.returnValue = "";
     };
     window.addEventListener("beforeunload", handler);
-    return () => window.removeEventListener("beforeunload", handler);
+    return () => {
+      delete host.gs2dKeepWork;
+      window.removeEventListener("beforeunload", handler);
+    };
   }
 
   private changed(): void {

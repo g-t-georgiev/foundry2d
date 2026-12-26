@@ -7,7 +7,14 @@ import {
   type RecentFileRecord,
   type Storage,
 } from "@gs2d/core";
-import { el, registerAppUpdates, setupAppHelp, type GuidedTour, type HelpButton } from "@gs2d/ui";
+import {
+  el,
+  isDesktop,
+  registerAppUpdates,
+  setupAppHelp,
+  type GuidedTour,
+  type HelpButton,
+} from "@gs2d/ui";
 import {
   ensurePermission,
   sendFileToTool,
@@ -389,7 +396,7 @@ function bindLaunchQueue(storage: Storage): void {
  * visit gets every tool ready to work without a network.
  */
 function prepareToolsOffline(): void {
-  if (!import.meta.env.PROD || !("serviceWorker" in navigator)) return;
+  if (!import.meta.env.PROD || isDesktop() || !("serviceWorker" in navigator)) return;
   for (const folder of [...TOOLS.map((t) => t.id), "docs"]) {
     void navigator.serviceWorker
       .register(`./${folder}/sw.js`, { scope: `./${folder}/` })
