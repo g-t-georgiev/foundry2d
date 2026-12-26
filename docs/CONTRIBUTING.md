@@ -19,6 +19,8 @@ Notes for working on the monorepo: setup, the commands that check a change, and 
 | `packages/atlas`     | Rectangle packing and sheet building (no DOM)                                             |
 | `packages/formats`   | Spritesheet data formats for game engines                                                 |
 | `packages/store`     | Small state store for UI preferences                                                      |
+| `packages/adapter-*` | The contracts in a game: plain canvas, PixiJS, Phaser                                     |
+| `examples`           | The same small game drawn with each adapter                                               |
 | `e2e`                | Playwright end-to-end tests for every app                                                 |
 
 ## Setup and everyday commands
@@ -49,7 +51,7 @@ vp run -r test
 vp run test:e2e
 ```
 
-The first end-to-end run on a machine needs the browser: `vp exec playwright install chromium`. The tests run the site as in development (the studio and every app on one origin, ports 4170 to 4174) and reuse running servers outside CI, so they can also be run from VS Code's Testing tab with the Playwright extension.
+The first end-to-end run on a machine needs the browser: `vp exec playwright install chromium`. The tests run the site as in development (the studio and every app on one origin, ports 4170 to 4174; the example games on 4191 to 4193, from copies in `build/`) and reuse running servers outside CI, so they can also be run from VS Code's Testing tab with the Playwright extension.
 
 ## The desktop app
 

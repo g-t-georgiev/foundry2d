@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "game": "Coins (Phaser)",
+  "contracts": {
+    "spritesheet": 1,
+    "animation": 1,
+    "level": 2
+  },
+  "assets": {
+    "spritesheet": "assets/sprites",
+    "animation": "assets/sprites",
+    "level": "assets/levels"
+  },
+  "workFiles": "art",
+  "devServer": "http://localhost:4193",
+  "requires": {
+    "animation": {
+      "clips": ["hero.idle", "hero.walk", "coin", "sign"]
+    },
+    "level": {
+      "grids": {
+        "collision": ["wall"]
+      },
+      "entities": ["Player", "Coin", "Sign"]
+    }
+  }
+}

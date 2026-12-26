@@ -1,0 +1,20 @@
+{
+  "name": "@gs2d/example-canvas",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vp dev --configLoader runner",
+    "build": "vp build --configLoader runner",
+    "tsc:check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@gs2d/adapter-canvas": "workspace:*",
+    "@gs2d/contracts": "workspace:*",
+    "@gs2d/example-game": "workspace:*"
+  },
+  "devDependencies": {
+    "typescript": "^5.4.0",
+    "vite-plus": "catalog:"
+  }
+}

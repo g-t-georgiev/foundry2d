@@ -1,0 +1,140 @@
+import { Buffer } from "node:buffer";
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import process from "node:process";
+import { expect, test, type Page } from "@playwright/test";
+import type { GameHello } from "../packages/contracts/src";
+import { readAseprite, readAsepriteLayers, writeAseprite } from "../packages/formats/src";
+import { EXAMPLES } from "./playwright.config";
+
+/*
+ * The example games of the engine adapters (roadmap 13.5): each engine
+ * draws the studio's files as they were drawn, and takes saved ones while
+ * the game runs. They run from copies in build/.
+ */
+
+type Rgb = [number, number, number];
+const GAME = { width: 320, height: 176 };
+const FLOOR: Rgb = [0x1b, 0x20, 0x30];
+const WALL: Rgb = [0x3b, 0x4a, 0x6b];
+const copyOf = (name: string) => join(process.cwd(), "build", `example-${name}`);
+
+/** What the game shows, a colour per pixel of the art. */
+async function shown(page: Page): Promise<(x: number, y: number) => Rgb> {
+  const picture = (await page.locator("canvas").screenshot()).toString("base64");
+  const text = await page.evaluate(
+    async ([picture, width, height]) => {
+      const image = new Image();
+      image.src = `data:image/png;base64,${picture}`;
+      await image.decode();
+      const canvas = new OffscreenCanvas(width, height);
+      const ctx = canvas.getContext("2d")!;
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(image, 0, 0, width, height);
+      // As text: a list of this many numbers takes long to hand over.
+      const { data } = ctx.getImageData(0, 0, width, height);
+      return Array.from(data, (v) => String.fromCharCode(v)).join("");
+    },
+    [picture, GAME.width, GAME.height] as const
+  );
+  const data = Buffer.from(text, "latin1");
+  return (x, y) => [...data.subarray((y * GAME.width + x) * 4).subarray(0, 3)] as Rgb;
+}
+
+/** Pixels that differ from a drawing's first frame, centred at a place on the floor. */
+async function differences(page: Page, file: string, cx: number, cy: number): Promise<string[]> {
+  const { width, height, frames } = await readAseprite(readFileSync(file));
+  const at = await shown(page);
+  const wrong: string[] = [];
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const i = (y * width + x) * 4;
+      const [r, g, b, a] = frames[0].data.subarray(i, i + 4);
+      const want = a ? [r, g, b] : FLOOR;
+      const got = at(cx - width / 2 + x, cy - height / 2 + y);
+      if (got.some((v, n) => Math.abs(v - want[n]) > 2)) wrong.push(`${x},${y}: ${got.join()}`);
+    }
+  }
+  return wrong;
+}
+
+/** The page the game's dev server tells the studio about. */
+async function hello(port: number): Promise<GameHello> {
+  const answer = await fetch(`http://localhost:${port}/__gs2d/link`, {
+    headers: { Origin: "http://localhost:4170" },
+  });
+  let text = "";
+  for await (const chunk of answer.body!) {
+    text += Buffer.from(chunk as Uint8Array).toString();
+    const line = text.split("\n").find((l) => l.startsWith("data: ") && l.endsWith("}"));
+    // Leaving the loop closes the connection.
+    if (line) return JSON.parse(line.slice(6)) as GameHello;
+  }
+  throw new Error("The link closed.");
+}
+
+for (const [name, port] of Object.entries(EXAMPLES)) {
+  test.describe(name, () => {
+    test.describe.configure({ mode: "serial" });
+
+    test.beforeEach(async ({ page }) => {
+      await page.goto(`http://localhost:${port}/`);
+      await expect(page.locator("canvas")).toBeVisible();
+    });
+
+    test("draws trimmed and turned sprites as they were drawn", async ({ page }) => {
+      const art = join(copyOf(name), "art");
+      // At their cells in the level "First".
+      await expect.poll(() => differences(page, join(art, "hero.aseprite"), 40, 72)).toEqual([]);
+      expect(await differences(page, join(art, "sign.aseprite"), 40, 40)).toEqual([]);
+      expect((await shown(page))(4, 4)).toEqual(WALL);
+    });
+
+    test("plays the level the studio asks for", async ({ page, request }) => {
+      await expect.poll(async () => (await hello(port)).level?.level).toBe("First");
+      const file = "assets/levels/coins.ldtk";
+      await request.post(`http://localhost:${port}/__gs2d/link`, {
+        headers: { Origin: "http://localhost:4170", "Content-Type": "text/plain" },
+        data: JSON.stringify({ type: "level", id: "1", file, level: "Second" }),
+      });
+      await expect
+        .poll(() => differences(page, join(copyOf(name), "art/hero.aseprite"), 136, 88))
+        .toEqual([]);
+      expect(await hello(port)).toMatchObject({ level: { file, level: "Second" } });
+    });
+
+    test("takes a saved drawing and a saved level while it runs", async ({ page }) => {
+      await page.evaluate(() => ((window as { stays?: boolean }).stays = true));
+      const hero = join(copyOf(name), "art/hero.aseprite");
+      await expect.poll(() => differences(page, hero, 40, 72)).toEqual([]);
+      await page.keyboard.down("ArrowDown");
+      // Away from where it started.
+      await expect.poll(async () => (await shown(page))(40, 72)).toEqual(FLOOR);
+      await page.keyboard.up("ArrowDown");
+
+      // The sign in another colour: the drawing is packed, and the game takes the sheet.
+      const sign = join(copyOf(name), "art/sign.aseprite");
+      const { drawing } = await readAsepriteLayers(readFileSync(sign));
+      for (const { cels } of drawing.frames) {
+        for (const cel of cels) {
+          for (let i = 0; cel && i < cel.length; i += 4) if (cel[i + 3]) cel[i] = 255;
+        }
+      }
+      writeFileSync(sign, await writeAseprite(drawing));
+      await expect.poll(() => differences(page, sign, 40, 40), { timeout: 15_000 }).toEqual([]);
+
+      // A wall where the floor was.
+      const file = join(copyOf(name), "assets/levels/coins.ldtk");
+      const project = JSON.parse(readFileSync(file, "utf8")) as {
+        levels: { layerInstances: { __type: string; intGridCsv: number[] }[] }[];
+      };
+      const cells = project.levels[0].layerInstances.find((l) => l.__type === "IntGrid")!;
+      cells.intGridCsv[1 * 20 + 1] = 1;
+      writeFileSync(file, JSON.stringify(project));
+      await expect.poll(async () => (await shown(page))(24, 24)).toEqual(WALL);
+
+      expect(await page.evaluate(() => (window as { stays?: boolean }).stays)).toBe(true);
+      expect((await shown(page))(40, 72)).toEqual(FLOOR);
+    });
+  });
+}

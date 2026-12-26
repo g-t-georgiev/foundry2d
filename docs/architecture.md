@@ -22,16 +22,17 @@ Game Studio 2D is a Bun monorepo: five apps (the studio's hub, Pixel, Levels, Pa
                (documents, tools, history, storage; no DOM)
 ```
 
-| Package     | Holds                                                                                                                                    | Must not                                     |
-| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
-| `core`      | Grid documents and layers, tools, commands and history, selection, camera maths, storage, ZIP, sprite files                              | touch the DOM (it runs in tests and workers) |
-| `render`    | `Renderer` and its passes: checkerboard, layer stack, grid lines, bounds, cursor, rulers                                                 | know about apps or input                     |
-| `workspace` | `Workspace` (canvas, camera, render loop, resizing), `InputController`, `Keymap`, scenes, `ProjectSession`, `ProjectFiles`               | import UI components                         |
-| `ui`        | Web components (`<layers-panel>`, `<project-browser>`, `<split-button>`, the colour picker), the theme CSS, DOM helpers                  | depend on the workspace                      |
-| `store`     | A small store: actions validated with Ajv, state updated with Immer                                                                      | hold model data                              |
-| `atlas`     | Rectangle packing (MaxRects, shelves, grids, strips), sheet building, PNG encoding, unpacking                                            | touch the DOM                                |
-| `formats`   | One writer per spritesheet data format, and readers for the common ones                                                                  | know how sheets are packed                   |
-| `contracts` | The asset contracts a game reads (sprite sheet, animation, level, sound), `gs2d.json`, their validators and JSON schemas, the game check | touch the DOM or know about the tools        |
+| Package     | Holds                                                                                                                                    | Must not                                      |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| `core`      | Grid documents and layers, tools, commands and history, selection, camera maths, storage, ZIP, sprite files                              | touch the DOM (it runs in tests and workers)  |
+| `render`    | `Renderer` and its passes: checkerboard, layer stack, grid lines, bounds, cursor, rulers                                                 | know about apps or input                      |
+| `workspace` | `Workspace` (canvas, camera, render loop, resizing), `InputController`, `Keymap`, scenes, `ProjectSession`, `ProjectFiles`               | import UI components                          |
+| `ui`        | Web components (`<layers-panel>`, `<project-browser>`, `<split-button>`, the colour picker), the theme CSS, DOM helpers                  | depend on the workspace                       |
+| `store`     | A small store: actions validated with Ajv, state updated with Immer                                                                      | hold model data                               |
+| `atlas`     | Rectangle packing (MaxRects, shelves, grids, strips), sheet building, PNG encoding, unpacking                                            | touch the DOM                                 |
+| `formats`   | One writer per spritesheet data format, and readers for the common ones                                                                  | know how sheets are packed                    |
+| `contracts` | The asset contracts a game reads (sprite sheet, animation, level, sound), `gs2d.json`, their validators and JSON schemas, the game check | touch the DOM or know about the tools         |
+| `adapter-*` | A game engine's view of the contracts: `adapter-canvas`, `adapter-pixi`, `adapter-phaser` (for games, not used by the studio)            | import anything of the studio but `contracts` |
 
 The apps are the only place where these meet. They translate panel events into commands, and model events into panel updates (the "mediator" pattern), so components and engine never know about each other.
 
@@ -109,6 +110,7 @@ A game connects to the studio through **asset contracts** (`@gs2d/contracts`; se
 - **Send to** (`project/handoff.ts`): a tool hands files to another one through the shared storage; an open tab of the target takes them at once over a `BroadcastChannel`, otherwise the sender opens the target with `?handoff`, which takes them when it starts.
 - **Game check** (`checkGame`, `vp run game:check -- <folder>`): a whole game against its `gs2d.json`, reading only.
 - **The running game** (`contracts/studioLink.ts`, `vite/studioLink.ts`, `project/gameLink.ts`): the game's page calls `connectStudio(import.meta.hot, …)` with what it can do (play a level, read assets again). Its messages go over Vite's own hot-reload connection to the `gs2dStudioLink` plugin in the game's dev server, which passes them on to the studio: server-sent events one way, POST requests the other, at `/__gs2d/link`. Only pages on this computer are answered (`allowsOrigin`). The hub shows the level being played, plays one on request and reports changed files; hot reload does the reloading in a game that uses it.
+- **Engine adapters** (`packages/adapter-*`, `contracts/engine.ts`): a sheet and its animations on a plain canvas, in PixiJS or in Phaser. `clipsOfSheet` gives every clip with its timing, `engineSheet` the sheet as TexturePacker's JSON, which both engines read. Each adapter's `replace` takes a new version of the files and lets the sprites on the screen go on. The [example games](../examples/README.md) use them.
 
 ## Packing in Packer
 

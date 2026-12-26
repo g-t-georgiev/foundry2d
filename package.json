@@ -4,7 +4,8 @@
   "workspaces": {
     "packages": [
       "packages/*",
-      "apps/*"
+      "apps/*",
+      "examples/*"
     ],
     "catalog": {
       "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8001",
@@ -33,7 +34,8 @@
     "docs": "vpx scripts/docs.ts",
     "game:check": "vpx scripts/game-check.ts",
     "game:pack": "vpx scripts/game-pack.ts",
-    "game:plugin": "vpx scripts/game-plugin.ts"
+    "game:plugin": "vpx scripts/game-plugin.ts",
+    "examples:assets": "vpx scripts/example-assets.ts"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.0",

@@ -77,6 +77,19 @@ studio.changed();
 
 Every part is optional. A game whose assets don't reload by themselves can add `reloadAssets(paths)`, which gets the files that changed in its asset folders. The dev server answers only pages on this computer, and a built game has no link.
 
+### Drawing with PixiJS, Phaser or a plain canvas
+
+The studio's source has an adapter for each: `packages/adapter-canvas`, `packages/adapter-pixi` (PixiJS 8) and `packages/adapter-phaser` (Phaser 4). They read the sheet and animation files of the **Game Studio 2D** format, with trimmed and turned sprites, pivots and each frame's time, and take saved files while the game runs. In PixiJS, for example:
+
+```ts
+const sheet = new PixiSheet(sheetJson, imageSource, animationJson);
+const hero = sheet.play("hero.walk"); // an AnimatedSprite
+sheet.change(hero, "hero.idle");
+sheet.replace(newSheetJson, newImageSource, newAnimationJson); // after a save
+```
+
+`examples/` in the source has the same small game with each of them, to start from or to try the studio with.
+
 ## Drawings in Aseprite
 
 Keep `.aseprite` files in the game's `workFiles` folder and name each tag after the clip the game asks for. A pack saved beside them packs them into the game's sheets whenever you save, without Packer open: see [Packing without Packer open](../04-packer/05-exporting.md#packing-without-packer-open).

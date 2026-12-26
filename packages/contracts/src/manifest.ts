@@ -361,6 +361,12 @@ export function levelProblems(manifest: GameManifest, level: LevelAsset): string
 /** A numbered frame: the clip's name, a separator ("/", "_", "-", ".", " " or "(n)") and the number. */
 const FRAME = /^(.+?)(?:[\s_\-./]+\(?|\s*\()(\d+)\)?$/;
 
+/** The clip a numbered sprite is a frame of, and its number; `null` for any other name. */
+export function frameOfClip(sprite: string): { clip: string; number: number } | null {
+  const frame = FRAME.exec(sprite);
+  return frame && { clip: frame[1], number: Number(frame[2]) };
+}
+
 /**
  * The clips a sheet's sprite names give, the way engines build animations
  * from frame names (Phaser's `generateFrameNames`, PixiJS's `animations`):
@@ -372,8 +378,8 @@ export function clipsOfSprites(names: Iterable<string>): Set<string> {
   const clips = new Set<string>();
   for (const name of names) {
     clips.add(name);
-    const frame = FRAME.exec(name);
-    if (frame) clips.add(frame[1]);
+    const frame = frameOfClip(name);
+    if (frame) clips.add(frame.clip);
   }
   return clips;
 }
