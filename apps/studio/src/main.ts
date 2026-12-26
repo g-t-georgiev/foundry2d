@@ -17,6 +17,7 @@ import {
 } from "@gs2d/ui";
 import {
   ensurePermission,
+  installNative,
   sendFileToTool,
   toolForFile,
   type FileHandleLike,
@@ -404,6 +405,7 @@ function prepareToolsOffline(): void {
   }
 }
 
+installNative({ launches: true });
 registerAppUpdates({ enabled: import.meta.env.PROD, appName: "Game Studio 2D" });
 prepareToolsOffline();
 

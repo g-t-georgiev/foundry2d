@@ -370,6 +370,17 @@ button.template {
   padding-left: 1.25rem;
 }
 
+.game-output {
+  max-height: 12rem;
+  overflow: auto;
+  margin: 0.25rem 0;
+  padding: 0.5rem;
+  font-size: 12px;
+  background: var(--panel);
+  border: 1px solid var(--theme-border-color);
+  border-radius: 4px;
+}
+
 .game .button-row {
   display: flex;
   flex-wrap: wrap;

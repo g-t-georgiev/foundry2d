@@ -1,7 +1,10 @@
+import { isNativeFolder, openDesign } from "./native";
+
 /**
  * Files other programs own (roadmap decision 15). The studio can't start a
  * program from the browser, so it asks the game's dev server to, through
- * the `gs2dOpenFiles` plugin (packages/workspace/vite/openFiles.ts).
+ * the `gs2dOpenFiles` plugin (packages/workspace/vite/openFiles.ts). The
+ * desktop app starts it itself.
  */
 export type DesktopTool = "LDtk" | "Aseprite";
 
@@ -15,9 +18,19 @@ export function desktopToolFor(name: string): DesktopTool | null {
 export async function openInDesktop(
   devServer: string | undefined,
   path: string,
-  tool: DesktopTool
+  tool: DesktopTool,
+  /** The game's folder; the desktop app's own kind needs no dev server. */
+  dir?: unknown
 ): Promise<{ opened: boolean; message: string }> {
   const byHand = `Or open ${path} from the game's folder yourself.`;
+  if (isNativeFolder(dir)) {
+    try {
+      await openDesign(dir, path);
+      return { opened: true, message: `Opening ${path} in ${tool}.` };
+    } catch (error) {
+      return { opened: false, message: `${(error as Error).message} ${byHand}` };
+    }
+  }
   if (!devServer) {
     return {
       opened: false,

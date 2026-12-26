@@ -20,6 +20,28 @@ export const GS2D_DB_NAME = "gs2d";
  */
 export const GS2D_DB_VERSION = 4;
 
+let revive = (handle: unknown): unknown => handle;
+
+/**
+ * IndexedDB keeps the browser's own file handles whole, but only the fields
+ * of the desktop app's (roadmap 13.2): `reviver` gives those their functions
+ * back as records are read.
+ */
+export function setHandleReviver(reviver: (handle: unknown) => unknown): void {
+  revive = reviver;
+}
+
+const withHandle = <T extends { handle: unknown }>(record: T): T => ({
+  ...record,
+  handle: revive(record.handle),
+});
+
+const withFiles = <T extends { file?: unknown; original?: unknown }>(record: T): T => ({
+  ...record,
+  ...(record.file === undefined ? {} : { file: revive(record.file) }),
+  ...(record.original === undefined ? {} : { original: revive(record.original) }),
+});
+
 const metaOf = ({ data: _data, ...meta }: ProjectRecord): ProjectMeta => meta;
 
 /** Creates or migrates the object stores, one step per version. */
@@ -83,9 +105,12 @@ export class IndexedDBStorage implements Storage {
         app === undefined
           ? await db.getAll("projects")
           : await db.getAllFromIndex("projects", "app", app);
-      return records.map(metaOf).sort((a, b) => b.updatedAt - a.updatedAt);
+      return records.map((r) => withFiles(metaOf(r))).sort((a, b) => b.updatedAt - a.updatedAt);
     },
-    get: async (id: string) => (await (await this.db).get("projects", id)) ?? null,
+    get: async (id: string) => {
+      const record = await (await this.db).get("projects", id);
+      return record ? withFiles(record) : null;
+    },
     put: async (record: ProjectRecord) => {
       await (await this.db).put("projects", record);
     },
@@ -129,7 +154,7 @@ export class IndexedDBStorage implements Storage {
         app === undefined
           ? await db.getAll("recentFiles")
           : await db.getAllFromIndex("recentFiles", "app", app);
-      return records.sort((a, b) => b.openedAt - a.openedAt);
+      return records.map(withHandle).sort((a, b) => b.openedAt - a.openedAt);
     },
     put: async (record: RecentFileRecord) => {
       await (await this.db).put("recentFiles", record);
@@ -141,7 +166,9 @@ export class IndexedDBStorage implements Storage {
 
   readonly games = {
     list: async () =>
-      (await (await this.db).getAll("games")).sort((a, b) => b.openedAt - a.openedAt),
+      (await (await this.db).getAll("games"))
+        .map(withHandle)
+        .sort((a, b) => b.openedAt - a.openedAt),
     put: async (record: GameRecord) => {
       await (await this.db).put("games", record);
     },

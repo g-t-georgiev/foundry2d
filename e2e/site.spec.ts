@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
+import { runOption } from "./helpers";
 
 /**
  * The site as a whole (roadmap 11.2, 11.3): the studio's hub at the root,
@@ -564,20 +565,6 @@ test("the hub checks a game and starts LDtk levels for it", async ({ page }) => 
   await expect(column.getByRole("status")).toContainText("Wrote levels/level_2.ldtk");
   expect(JSON.stringify((await levels())["level_2.ldtk"].defs)).toContain('"door"');
 });
-
-/** Runs one option of a tool's split button, as picking it from its menu does. */
-const runOption = (page: Page, button: string, value: string) =>
-  page.evaluate(
-    ([button, value]) => {
-      const split = document.querySelector(button) as unknown as {
-        select(value: string): void;
-        run(): void;
-      };
-      split.select(value);
-      split.run();
-    },
-    [button, value] as const
-  );
 
 test("Send to: a sprite goes from Pixel to Packer and to Levels", async ({ page }) => {
   await page.goto("./pixel/");

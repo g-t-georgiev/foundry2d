@@ -11,6 +11,8 @@ export interface DirectoryLike {
 interface FileLike {
   readonly kind: "file";
   readonly name: string;
+  /** The desktop app's files: their date and size, without reading them. */
+  readonly stamp?: string;
   getFile(): Promise<File>;
 }
 
@@ -80,6 +82,10 @@ export class LiveFolder {
             if (!isGone(error)) throw error; // a subfolder deleted while looking
           }
         } else if (isImagePath(path) || isSpritePath(path) || isDrawingPath(path)) {
+          if (entry.stamp !== undefined && this.stamps.get(path) === entry.stamp) {
+            stamps.set(path, entry.stamp);
+            continue;
+          }
           const file = await getFile(entry);
           if (file === "busy") {
             // Being written: as before for now, looked at again next time.

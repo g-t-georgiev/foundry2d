@@ -222,3 +222,17 @@ export async function expectFirstRunTour(shared: Page): Promise<void> {
   await page.keyboard.press("Escape");
   await expect(card).toBeHidden();
 }
+
+/** Runs one option of a tool's split button, as picking it from its menu does. */
+export const runOption = (page: Page, button: string, value: string) =>
+  page.evaluate(
+    ([button, value]) => {
+      const split = document.querySelector(button) as unknown as {
+        select(value: string): void;
+        run(): void;
+      };
+      split.select(value);
+      split.run();
+    },
+    [button, value] as const
+  );

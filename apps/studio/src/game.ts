@@ -15,15 +15,18 @@ import { el } from "@gs2d/ui";
 import {
   createManifest,
   currentGame,
+  devServer,
   desktopToolFor,
   ensurePermission,
   folderPermission,
   forgetGame,
+  isNativeFolder,
   listWorkFiles,
   openGameFolder,
   openInDesktop,
   readGameFiles,
   rememberGame,
+  watchFolder,
   sendFileToTool,
   starterManifest,
   toolForFile,
@@ -31,6 +34,7 @@ import {
   type DirectoryHandleLike,
   type FileHandleLike,
   type GameInfo,
+  type NativeFolder,
   type ToolId,
   activateGame,
   closeGame,
@@ -177,9 +181,13 @@ export class GameSection {
   }
 
   async load(): Promise<void> {
+    const before = this.game?.record.id;
     this.game = await currentGame(this.storage);
     this.others = (await this.storage.games.list()).filter((g) => g.id !== this.game?.record.id);
+    // The hub hears of its own changes too: what it just said about the game stays.
+    const said = this.root.querySelector("[role=status]")?.textContent;
     this.render();
+    if (said && before === this.game?.record.id) this.say(said);
   }
 
   /** Games opened before, to open again (the browser keeps them). */
@@ -257,7 +265,7 @@ export class GameSection {
     }
   }
 
-  private async openFolder(dir: DirectoryHandleLike): Promise<void> {
+  private async openFolder(dir: DirectoryHandleLike, said?: string): Promise<void> {
     const game = await openGameFolder(this.storage, dir);
     if (!game) {
       this.bare = dir;
@@ -271,7 +279,8 @@ export class GameSection {
     this.changed();
     this.say(
       game.manifest
-        ? `${game.record.name} is the current game. Work files saved in its folder export into it.`
+        ? (said ??
+            `${game.record.name} is the current game. Work files saved in its folder export into it.`)
         : "Its gs2d.json has problems; fix them and read it again."
     );
   }
@@ -355,8 +364,9 @@ export class GameSection {
       { path, data: ldtkText(starterLdtk(manifest, { level, newId, like })) },
     ]);
     this.render();
-    if (!manifest.devServer) return `Wrote ${path}; open it in LDtk.`;
-    return `Wrote ${path}. ${(await openInDesktop(manifest.devServer, path, "LDtk")).message}`;
+    if (!manifest.devServer && !isNativeFolder(dir)) return `Wrote ${path}; open it in LDtk.`;
+    const { message } = await openInDesktop(manifest.devServer, path, "LDtk", dir);
+    return `Wrote ${path}. ${message}`;
   }
 
   /** Checks the game's files against its gs2d.json, as `vp run game:check` does. */
@@ -365,7 +375,10 @@ export class GameSection {
     const dir = folderOf(game);
     if (!game || !dir) return;
     const folder = { ...game, dir };
-    list.replaceChildren(el("p", { className: "hint", textContent: "Checking…" }));
+    // Checking again after a change keeps the last result until there is a new one.
+    if (!list.hasChildNodes()) {
+      list.replaceChildren(el("p", { className: "hint", textContent: "Checking…" }));
+    }
     let report;
     try {
       const drawings = await Promise.all(
@@ -433,8 +446,9 @@ export class GameSection {
         ...files.map(({ path, handle }) => {
           const own = toolForFile(handle.name);
           const program = desktopToolFor(handle.name);
-          // A drawing opens in Aseprite where the game's dev server can start it, else in Pixel.
-          const desktop = own && !game.manifest?.devServer ? null : program;
+          // A drawing opens in Aseprite where something can start it, else in Pixel.
+          const starts = isNativeFolder(dir) || game.manifest?.devServer;
+          const desktop = own && !starts ? null : program;
           const tool = desktop ? null : own;
           const openIn = (id: ToolId) =>
             void sendFileToTool(
@@ -455,9 +469,9 @@ export class GameSection {
           );
           open.addEventListener("click", () => {
             if (!tool) {
-              this.say(`Asking the game's dev server to open ${path}…`);
-              void openInDesktop(game.manifest?.devServer, path, desktop!).then(({ message }) =>
-                this.say(message)
+              this.say(`Opening ${path}…`);
+              void openInDesktop(game.manifest?.devServer, path, desktop!, dir).then(
+                ({ message }) => this.say(message)
               );
               return;
             }
@@ -472,6 +486,80 @@ export class GameSection {
     );
   }
 
+  private stopWatching: () => void = () => undefined;
+  private watched: string | null = null;
+
+  /** The desktop app says when the folder changes: the lists and the check follow. */
+  private async watch(dir: DirectoryHandleLike | null): Promise<void> {
+    const path = isNativeFolder(dir) ? dir.path : null;
+    if (path === this.watched) return;
+    this.stopWatching();
+    this.stopWatching = () => undefined;
+    this.watched = path;
+    if (!isNativeFolder(dir)) return;
+    try {
+      const stop = await watchFolder(dir, (paths) => {
+        if (paths.includes("gs2d.json")) void this.openFolder(dir, "Read gs2d.json again.");
+        else this.refreshLists();
+      });
+      if (this.watched === path) this.stopWatching = stop;
+      else stop();
+    } catch (error) {
+      console.warn("The game's folder isn't watched", error);
+    }
+  }
+
+  private refreshLists: () => void = () => undefined;
+
+  /** Starts and stops the game's dev server (desktop app only). */
+  private async showServer(root: HTMLElement, dir: NativeFolder, url: string): Promise<void> {
+    let status;
+    try {
+      status = await devServer.status(dir);
+    } catch (error) {
+      root.replaceChildren(el("p", { className: "hint", textContent: (error as Error).message }));
+      return;
+    }
+    const { command, running, lines } = status;
+    if (!command) {
+      root.replaceChildren(
+        el("p", {
+          className: "hint",
+          textContent: `The game's package.json has no "dev" or "start" script to run.`,
+        })
+      );
+      return;
+    }
+    const act = async (action: () => Promise<unknown>) => {
+      try {
+        await action();
+      } catch (error) {
+        this.say((error as Error).message);
+      }
+    };
+    root.replaceChildren(
+      el(
+        "div",
+        { className: "button-row" },
+        running
+          ? this.button("Stop", () => act(() => devServer.stop(dir)), "stopServer")
+          : this.button(`Start (${command})`, () => act(() => devServer.start(dir)), "startServer"),
+        ...(running ? [el("a", { href: url, textContent: `Open the game at ${url}` })] : [])
+      ),
+      el("p", {
+        className: "hint",
+        textContent: running
+          ? "Running. It stops when the studio closes."
+          : lines.length
+            ? "It has stopped. The last it wrote:"
+            : "Not started from the studio.",
+      }),
+      ...(!running && lines.length
+        ? [el("pre", { className: "game-output", textContent: lines.join("\n") })]
+        : [])
+    );
+  }
+
   private say(text: string): void {
     this.root.querySelector("[role=status]")!.textContent = text;
   }
@@ -483,7 +571,13 @@ export class GameSection {
     return button;
   }
 
+  private stopServerNews: () => void = () => undefined;
+
   private render(): void {
+    this.refreshLists = () => undefined;
+    this.stopServerNews();
+    this.stopServerNews = () => undefined;
+    void this.watch(folderOf(this.game));
     const status = el("p", { className: "hint" });
     status.setAttribute("role", "status");
     status.setAttribute("aria-live", "polite");
@@ -541,8 +635,20 @@ export class GameSection {
       el("h3", { className: "game-sub", textContent: "Check" }),
       el("div", { className: "game-check-list" })
     );
+    const serverStatus = el("div", { className: "game-server" });
+    const server = el(
+      "div",
+      {},
+      el("h3", { className: "game-sub", textContent: "Dev server" }),
+      serverStatus
+    );
     const workFiles: HTMLElement[] = dir
-      ? [el("h3", { className: "game-sub", textContent: "Work files" }), workList, check]
+      ? [
+          el("h3", { className: "game-sub", textContent: "Work files" }),
+          workList,
+          check,
+          ...(isNativeFolder(dir) && manifest?.devServer ? [server] : []),
+        ]
       : manifest?.workFiles
         ? [
             el(
@@ -594,6 +700,13 @@ export class GameSection {
       ...this.otherGames(),
       status
     );
-    if (dir && manifest) void this.showWorkFiles(workList, check, false);
+    if (!dir || !manifest) return;
+    this.refreshLists = () => void this.showWorkFiles(workList, check, false);
+    this.refreshLists();
+    if (server.isConnected && isNativeFolder(dir)) {
+      const show = () => void this.showServer(serverStatus, dir, manifest.devServer!);
+      show();
+      this.stopServerNews = devServer.onChange(show);
+    }
   }
 }
