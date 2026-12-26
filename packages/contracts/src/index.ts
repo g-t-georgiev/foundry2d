@@ -18,6 +18,7 @@ export * from "./ldtk";
 export { ldtkText, nextLevelName, starterLdtk, type LdtkStarter } from "./ldtkStarter";
 export * from "./sound";
 export * from "./manifest";
+export * from "./studioLink";
 
 /** The asset kinds and the contract version the studio writes. */
 export const CONTRACTS = { spritesheet: 1, animation: 1, level: 1, sound: 1 } as const;
