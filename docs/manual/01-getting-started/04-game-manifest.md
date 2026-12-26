@@ -17,13 +17,24 @@ The start page's **Game** section shows the open game:
 
 ## Working for a game (game sessions)
 
-One game is open at a time. A tool opened from the start page while a game is open works **for that game**: its address ends in `?game=…`, and its toolbar shows the game's name next to the project's.
+In a browser, one game is open at a time (the desktop app opens [several](#several-games-in-the-desktop-app)). A tool opened from the start page while a game is open works **for that game**: its address ends in `?game=…`, and its toolbar shows the game's name next to the project's.
 
 - **Send to game** names the game (**Send to Arcade Maze Lab**), and saving into the game's folder writes the game's files (below).
 - Its unsaved work, recent files and saved projects are kept for that game: coming back to the game brings back each tool's work for it.
 - A tool opened on its own (without `?game=`) works **without a game**, exactly as before: its own unsaved work, recent files and saves, and no **Send to game**. While a game is open, it offers **Join <game>**, which reopens the tab for the game; its own unsaved work stays for when you come back without a game.
 - When the game a tab works for is no longer the open one (you closed it or opened another), the tab says so and stops writing into it. **Switch back to <game>** makes it the open game again, or **Work for <the open game>** reopens the tab for that one; its unsaved work is kept either way.
 - Opening a game's folder needs Chrome or Edge in a normal window; the browser asks again for permission to edit the folder when it has lapsed (after a restart, for example).
+
+### Several games in the desktop app
+
+In the desktop app, a game has a studio window of its own, so several can be open at once:
+
+- Opening a game turns the start window into that game's window. Opening another game from there gives it a window of its own. To get the start window back, start the studio again.
+- Each window's tools work for its game only: **Send to** reaches that game's tools, and the home button goes back to its window. Its start page lists that game's unsaved work, recent files and saved projects; the start window lists everything.
+- **Close game**, or closing the game's window, closes its tools and stops its dev server. Unsaved work is kept.
+- Opening the game again opens the tools that were open, with the files they had. A tool you closed yourself before stays closed.
+
+The studio keeps this in a hidden **`.gs2d`** folder inside the game's folder: `session.json` (the open tools) and `recovery` (unsaved work). It is made when you first open a tool for the game, and git ignores it. You can delete it while the game is closed; that also deletes its unsaved work.
 
 ## Export on save
 

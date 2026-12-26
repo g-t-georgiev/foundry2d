@@ -12,7 +12,7 @@ A studio of tools for 2D games, built on one shared engine: a start page (the hu
 
 ![The studio's start page: templates and saved work of every tool](docs/images/studio.png)
 
-They run in any modern browser and keep your work there (with crash recovery), or in files on your disk. In Chrome and Edge the studio installs as one app that works offline and opens every tool's files from the desktop. A desktop app with a window per tool can be built from the source (`vp run desktop:build`, see [Contributing](docs/CONTRIBUTING.md)).
+They run in any modern browser and keep your work there (with crash recovery), or in files on your disk. In Chrome and Edge the studio installs as one app that works offline and opens every tool's files from the desktop. A desktop app with a window per tool, and several games open at once, can be built from the source (`vp run desktop:build`, see [Contributing](docs/CONTRIBUTING.md)).
 
 A game connects through a `gs2d.json` at its root: open the game's folder on the start page, and the tools write their files where the game reads them (on every save of a work file kept in the game, or with **Send to game**). Tools also hand work to each other with **Send to**. See [Your game's gs2d.json](docs/manual/01-getting-started/04-game-manifest.md) and [Asset contracts](docs/contracts.md).
 
