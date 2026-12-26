@@ -35,6 +35,16 @@ const server = (app: SiteApp) => ({
   timeout: 60_000,
 });
 
+/** The example games (roadmap 13.5), from copies the tests may write into. */
+export const EXAMPLES = { canvas: 4191, pixi: 4192, phaser: 4193 };
+const example = ([name, port]: [string, number]) => ({
+  command: `vpx scripts/example-copy.ts ${name} && cd build/example-${name} && vp dev --configLoader runner`,
+  cwd: "..",
+  url: `http://localhost:${port}/`,
+  reuseExistingServer: !process.env.CI,
+  timeout: 60_000,
+});
+
 export default defineConfig({
   testDir: ".",
   testMatch: "**/*.spec.ts",
@@ -55,6 +65,10 @@ export default defineConfig({
     project("packer", "packer.spec.ts"),
     project("docs", "docs.spec.ts"),
     project("studio", "site.spec.ts"),
+    { name: "examples", testMatch: "examples.spec.ts" },
   ],
-  webServer: (Object.keys(SITE_APPS) as SiteApp[]).map(server),
+  webServer: [
+    ...(Object.keys(SITE_APPS) as SiteApp[]).map(server),
+    ...Object.entries(EXAMPLES).map(example),
+  ],
 });

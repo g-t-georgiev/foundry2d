@@ -1,0 +1,20 @@
+{
+  "format": "gs2d.pack",
+  "version": 1,
+  "name": "sprites",
+  "settings": {
+    "algorithm": "maxrects",
+    "allowRotation": true,
+    "padding": 2,
+    "trim": true,
+    "alias": true,
+    "dataFormat": "gs2d",
+    "imageFormat": "png",
+    "scales": [
+      1
+    ],
+    "animations": true,
+    "drawings": true
+  },
+  "sprites": []
+}
