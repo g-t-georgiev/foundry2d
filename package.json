@@ -20,6 +20,8 @@
     "dev:packer": "vp run --filter ./apps/packer dev",
     "dev:docs": "vp run --filter ./apps/docs dev",
     "dev:at": "vpx scripts/dev-at.ts",
+    "desktop:build": "vp run build:site && vp run --filter ./apps/desktop tauri build",
+    "test:desktop": "vp run build:site && vp run --filter ./apps/desktop tauri build --debug --no-bundle && playwright test -c e2e/desktop.config.ts",
     "test": "vp run -r test",
     "tsc:check": "vp run -r tsc:check",
     "lint": "vp lint .",
