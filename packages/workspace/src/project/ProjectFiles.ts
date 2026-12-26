@@ -39,6 +39,8 @@ export interface ProjectFilesOptions<Project> {
   parse(opened: OpenedProject): Project;
   /** Makes `project` the open project (replacing the current one). */
   load(project: Project): void;
+  /** After a file, or unsaved work on one, was opened: `load` ran and the session has it. */
+  fileOpened?(handle: FileHandleLike): void;
   /**
    * What a file has that the tool can't keep, from its opened JSON. Such a
    * file is opened as a copy only, and `showLosses` tells the user.
@@ -192,6 +194,7 @@ export class ProjectFiles<Project> {
     this.options.notify(losses.length ? `Opened a copy of ${name}` : `Opened ${name}`);
     this.options.startScreen.close();
     if (losses.length) this.options.showLosses?.(name, losses);
+    if (handle) this.options.fileOpened?.(handle);
   }
 
   async openRecent(id: string): Promise<void> {
@@ -435,6 +438,8 @@ export class ProjectFiles<Project> {
         this.options.load(this.options.parse(recovered));
         await this.session.adoptRecovered(recovered.snapshot);
         this.options.notify("Restored unsaved work from the last session");
+        const handle = this.session.fileHandle;
+        if (handle) this.options.fileOpened?.(handle);
       } catch (error) {
         console.warn("Ignoring unreadable recovery snapshot", error);
       }

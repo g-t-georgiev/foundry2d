@@ -141,6 +141,16 @@ export async function gameWorkFolder(storage: Storage): Promise<DirectoryHandleL
   }
 }
 
+/** The folder `handle` is in, when that is inside the current game's folder. */
+export async function folderBeside(
+  storage: Storage,
+  handle: FileHandleLike
+): Promise<DirectoryHandleLike | null> {
+  const game = await currentGameFolder(storage);
+  const path = await game?.dir.resolve(handle);
+  return game && path?.length ? folderAt(game.dir, path.slice(0, -1).join("/"), false) : null;
+}
+
 /** A work file found in the game's folder, with its path there. */
 export interface WorkFile {
   path: string;

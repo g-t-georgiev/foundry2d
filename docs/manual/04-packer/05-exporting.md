@@ -36,7 +36,7 @@ More in [Spritesheet data](../05-file-formats/03-spritesheet-data.md).
 
 A pack saved in the game's folder can keep the game's sheets up to date by itself: save a drawing in Aseprite, and the running game shows it a moment later.
 
-1. In Packer, choose the settings, tick **Pack Aseprite files beside this pack** under **Data**, and save the pack in the folder with your drawings, for example `art/arcade.gs2dpack`. Every `.aseprite` and `.ase` file in that folder and the folders below it is packed; you don't have to add them.
+1. In Packer, choose the settings, tick **Pack Aseprite files beside this pack** under **Data**, and save the pack in the folder with your drawings, for example `art/arcade.gs2dpack`. Every `.aseprite` and `.ase` file in that folder and the folders below it is packed; you don't have to add them. Opened from its game in the studio, the pack shows these drawings and follows them as you save.
 2. In the studio's folder, run `vp run game:plugin -- <game folder>`. It writes `gs2dPack.js` (and its types) into the game: one file, with nothing to install. Run it again to update it.
 3. In the game's Vite config, add `import { gs2dPack } from "./gs2dPack.js"` and put `gs2dPack()` in `plugins`.
 
