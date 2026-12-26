@@ -69,7 +69,7 @@ if (value !== 0) {
 
 ## Game Studio 2D
 
-**Export (Game Studio 2D)** writes a ZIP for games that read Game Studio 2D's contracts (see [Asset contracts](https://github.com/g-t-georgiev/foundry2d/blob/dev/docs/contracts.md)):
+**Export (Game Studio 2D)** writes a ZIP for games that read Game Studio 2D's contracts (see [Asset contracts](https://github.com/g-t-georgiev/game-studio-2d/blob/dev/docs/contracts.md)):
 
 - **`name.level.json`** (`kind: "level"`): `id` (the level's identifier), `name` (its display name, or the identifier), `tileSize`, `columns`, `rows`, `background`, and
   - `grids`: each IntGrid layer with `values`, its value names (`{ "wall": 1 }`), and `cells`, row by row. A game reads cells by name, so renumbering values never breaks it; cells with a value that has no name are written as 0.

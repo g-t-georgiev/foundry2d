@@ -154,7 +154,7 @@ function texturePacker(format: "hash" | "array") {
   return (sheet: SheetData, options: SheetWriteOptions): string => {
     checkRotation("TexturePacker JSON", sheet, "cw");
     const meta = {
-      app: "https://github.com/g-t-georgiev/foundry2d",
+      app: "https://github.com/g-t-georgiev/game-studio-2d",
       version: "1.0",
       image: options.image,
       format: "RGBA8888",

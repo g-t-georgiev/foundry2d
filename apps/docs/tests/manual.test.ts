@@ -87,7 +87,7 @@ describe("rendering", () => {
     expect(first.html).toContain('href="#two/second/a-part"');
     expect(first.html).toContain('href="#one/first/more"');
     expect(first.html).toContain(
-      'href="https://github.com/g-t-georgiev/foundry2d/blob/dev/docs/ROADMAP.md"'
+      'href="https://github.com/g-t-georgiev/game-studio-2d/blob/dev/docs/ROADMAP.md"'
     );
     expect(first.html).toContain('href="https://example.com" target="_blank"');
     expect(first.html).toContain('<img src="/a.png" alt="Picture"');

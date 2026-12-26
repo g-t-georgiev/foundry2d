@@ -38,7 +38,7 @@ export interface Manual {
 }
 
 /** Where documents outside the manual are linked to. */
-export const REPOSITORY = "https://github.com/g-t-georgiev/foundry2d/blob/dev/";
+export const REPOSITORY = "https://github.com/g-t-georgiev/game-studio-2d/blob/dev/";
 
 /** "02-pixel" → "pixel"; "Pen size" → "pen-size". */
 export const slug = (text: string) =>

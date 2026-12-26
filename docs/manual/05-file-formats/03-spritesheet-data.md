@@ -27,7 +27,7 @@ Every format is written from the same frame data, with TexturePacker's names:
 
 ## Game Studio 2D
 
-Game Studio 2D's own contracts, for games that list them in a `gs2d.json` (see [Asset contracts](https://github.com/g-t-georgiev/foundry2d/blob/dev/docs/contracts.md)). Two files:
+Game Studio 2D's own contracts, for games that list them in a `gs2d.json` (see [Asset contracts](https://github.com/g-t-georgiev/game-studio-2d/blob/dev/docs/contracts.md)). Two files:
 
 - **`name.sheet.json`** (`kind: "spritesheet"`): the image and its sprites by name, without the `.png`: `x`, `y`, `w`, `h` (upright), `rotated` when stored turned 90° clockwise, `source` (the untrimmed size and where the sprite sits in it) when trimmed, and `pivot`.
 - **`name.animation.json`** (`kind: "animation"`), when there are animations: clips of sprite names with each frame's `ms`, naming the sheet by its `id`. Ping-pong animations get `"playback": "pingpong"`; reversed ones are written in reverse order.
