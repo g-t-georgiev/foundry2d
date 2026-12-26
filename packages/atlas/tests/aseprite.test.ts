@@ -83,19 +83,24 @@ describe("readAseprite", () => {
     await expect(readAseprite(bytes)).rejects.toThrow(/tiles of the layer.*another file/);
   });
 
-  it("refuses other files, and drawings cut off or damaged anywhere", async () => {
-    await expect(readAseprite(new Uint8Array(200))).rejects.toThrow("Not an Aseprite drawing.");
-    const whole = bytesOf("layers.aseprite");
-    for (let size = 0; size < whole.length; size += 37) {
-      await expect(readAseprite(whole.slice(0, size))).rejects.toThrow(AsepriteError);
+  // Hundreds of reads: GitHub's machines need more than the usual 5 seconds.
+  it(
+    "refuses other files, and drawings cut off or damaged anywhere",
+    { timeout: 30_000 },
+    async () => {
+      await expect(readAseprite(new Uint8Array(200))).rejects.toThrow("Not an Aseprite drawing.");
+      const whole = bytesOf("layers.aseprite");
+      for (let size = 0; size < whole.length; size += 37) {
+        await expect(readAseprite(whole.slice(0, size))).rejects.toThrow(AsepriteError);
+      }
+      for (let at = 0; at < whole.length; at += 11) {
+        const damaged = whole.slice();
+        damaged[at] ^= 0xff;
+        // Some bytes are only a colour or a name; the others must give this error, never another.
+        await readAseprite(damaged).catch((e: unknown) => expect(e).toBeInstanceOf(AsepriteError));
+      }
     }
-    for (let at = 0; at < whole.length; at += 11) {
-      const damaged = whole.slice();
-      damaged[at] ^= 0xff;
-      // Some bytes are only a colour or a name; the others must give this error, never another.
-      await readAseprite(damaged).catch((e: unknown) => expect(e).toBeInstanceOf(AsepriteError));
-    }
-  });
+  );
 });
 
 describe("editing drawings", () => {
