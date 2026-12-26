@@ -1,0 +1,20 @@
+body {
+  display: grid;
+  gap: 12px;
+  place-content: center;
+  justify-items: center;
+  min-height: 100vh;
+  margin: 0;
+  color: #9aa3b2;
+  background: #121316;
+  font:
+    14px system-ui,
+    sans-serif;
+}
+
+canvas {
+  /* Drawn at the art's size, shown larger with sharp pixels. */
+  width: min(96vw, 960px) !important;
+  height: auto !important;
+  image-rendering: pixelated;
+}

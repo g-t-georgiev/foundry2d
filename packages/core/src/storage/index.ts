@@ -1,2 +1,6 @@
 export type * from "./types";
-export * from "./StorageDriver";
+export * from "./hash";
+export * from "./assets";
+export * from "./MemoryStorage";
+export * from "./IndexedDBStorage";
+export * from "./JsonRecovery";

@@ -1,0 +1,21 @@
+{
+  "name": "@gs2d/example-phaser",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vp dev --configLoader runner",
+    "build": "vp build --configLoader runner",
+    "tsc:check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@gs2d/adapter-phaser": "workspace:*",
+    "@gs2d/contracts": "workspace:*",
+    "phaser": "^4.3.0",
+    "@gs2d/example-game": "workspace:*"
+  },
+  "devDependencies": {
+    "typescript": "^5.4.0",
+    "vite-plus": "catalog:"
+  }
+}

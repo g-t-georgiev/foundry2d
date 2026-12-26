@@ -1,0 +1,248 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$ref": "#/definitions/GameManifest",
+  "definitions": {
+    "GameManifest": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": "number",
+          "const": 1
+        },
+        "game": {
+          "type": "string",
+          "description": "The game's name."
+        },
+        "contracts": {
+          "type": "object",
+          "properties": {
+            "spritesheet": {
+              "$ref": "#/definitions/ContractUse"
+            },
+            "animation": {
+              "$ref": "#/definitions/ContractUse"
+            },
+            "level": {
+              "$ref": "#/definitions/ContractUse",
+              "description": "1: `.level.json` files (this package's `level` contract); 2: LDtk projects (`.ldtk`)."
+            },
+            "sound": {
+              "$ref": "#/definitions/ContractUse%3CSoundFeature%3E",
+              "description": "With the optional features the game's sound engine plays."
+            }
+          },
+          "additionalProperties": false
+        },
+        "assets": {
+          "type": "object",
+          "properties": {
+            "spritesheet": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "$ref": "#/definitions/AssetPlace"
+                }
+              ]
+            },
+            "animation": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "$ref": "#/definitions/AssetPlace"
+                }
+              ]
+            },
+            "level": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "$ref": "#/definitions/AssetPlace"
+                }
+              ]
+            },
+            "sound": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "$ref": "#/definitions/AssetPlace"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "description": "Where each kind is written: a folder relative to the game's, or the full place."
+        },
+        "workFiles": {
+          "type": "string",
+          "description": "Where the tools keep their work files in the game's repository."
+        },
+        "devServer": {
+          "type": "string",
+          "description": "The game's dev server on this computer, e.g. \"http://localhost:3000\". The hub starts it, and plays levels in the game through it (the `gs2dStudioLink` Vite plugin)."
+        },
+        "requires": {
+          "$ref": "#/definitions/Requirements",
+          "description": "What the game needs, so a tool can say what's missing before writing."
+        }
+      },
+      "required": [
+        "version",
+        "game",
+        "contracts",
+        "assets"
+      ],
+      "additionalProperties": false,
+      "description": "`gs2d.json` at the root of a game's folder (roadmap 12.2): which contracts the game reads, where and under which names each kind of asset is written, which tools may write it, and what the game needs. The studio writes nothing the game didn't ask for."
+    },
+    "ContractUse": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "version": {
+              "type": "number"
+            },
+            "features": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "version"
+          ],
+          "additionalProperties": false
+        }
+      ],
+      "description": "A contract's version, or the version and the optional features the game supports."
+    },
+    "ContractUse<SoundFeature>": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "version": {
+              "type": "number"
+            },
+            "features": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/SoundFeature"
+              }
+            }
+          },
+          "required": [
+            "version"
+          ],
+          "additionalProperties": false
+        }
+      ],
+      "description": "A contract's version, or the version and the optional features the game supports."
+    },
+    "SoundFeature": {
+      "type": "string",
+      "enum": [
+        "harmonicWaves",
+        "envelope",
+        "noise"
+      ]
+    },
+    "AssetPlace": {
+      "type": "object",
+      "properties": {
+        "dir": {
+          "type": "string",
+          "description": "The folder, relative to the game's."
+        },
+        "file": {
+          "type": "string",
+          "description": "The file name, with `{id}` for the asset's id. Defaults to \"{id}.sheet.json\" and so on."
+        },
+        "tools": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ToolName"
+          },
+          "description": "The studio's tools that may write it. Defaults to every tool that can (none for `.ldtk`)."
+        }
+      },
+      "required": [
+        "dir"
+      ],
+      "additionalProperties": false,
+      "description": "Where and how one kind of asset is written."
+    },
+    "ToolName": {
+      "type": "string",
+      "enum": [
+        "pixel",
+        "packer",
+        "levels",
+        "sound"
+      ],
+      "description": "The studio's tools that write assets."
+    },
+    "Requirements": {
+      "type": "object",
+      "properties": {
+        "animation": {
+          "type": "object",
+          "properties": {
+            "clips": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "clips"
+          ],
+          "additionalProperties": false,
+          "description": "Clip names the game asks for (every animation file together)."
+        },
+        "level": {
+          "type": "object",
+          "properties": {
+            "grids": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "description": "Grid names and the value names each must define."
+            },
+            "entities": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Entity types a level may hold; others are refused."
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "$id": "https://gs2d.dev/schemas/gs2d.schema.json",
+  "title": "GameManifest"
+}

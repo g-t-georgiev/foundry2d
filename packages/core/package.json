@@ -1,5 +1,5 @@
 {
-  "name": "@foundry2d/core",
+  "name": "@gs2d/core",
   "version": "1.0.0",
   "type": "module",
   "main": "./src/index.ts",
@@ -8,6 +8,8 @@
     ".": "./src/index.ts"
   },
   "scripts": {
+    "test": "vp test run",
+    "test:watch": "vp test",
     "tsc:check": "tsc --noEmit"
   },
   "dependencies": {

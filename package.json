@@ -1,24 +1,55 @@
 {
-  "name": "foundry2d",
+  "name": "gs2d",
   "private": true,
+  "workspaces": {
+    "packages": [
+      "packages/*",
+      "apps/*",
+      "examples/*"
+    ],
+    "catalog": {
+      "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8001",
+      "vite-plus": "1.8.0"
+    }
+  },
   "scripts": {
-    "dev:pixel": "pnpm --dir apps/pixel-editor dev",
-    "dev:level": "pnpm --dir apps/level-designer dev",
-    "test": "turbo run test",
-    "test:store": "turbo run test --filter=@foundry2d/store",
-    "turbo:telemetry:enable": "turbo telemetry enable",
-    "turbo:telemetry:disable": "turbo telemetry disable",
-    "tsc:check": "turbo run tsc:check",
+    "dev": "vp run --parallel --filter \"./apps/*\" dev",
+    "build:site": "vpx scripts/build-site.ts",
+    "preview:site": "vp run --filter ./apps/studio preview:site",
+    "dev:pixel": "vp run --filter ./apps/pixel dev",
+    "dev:levels": "vp run --filter ./apps/levels dev",
+    "dev:packer": "vp run --filter ./apps/packer dev",
+    "dev:docs": "vp run --filter ./apps/docs dev",
+    "dev:at": "vpx scripts/dev-at.ts",
+    "desktop:build": "vp run build:site && vp run --filter ./apps/desktop tauri build",
+    "test:desktop": "vp run build:site && vp run --filter ./apps/desktop tauri build --debug --no-bundle && playwright test -c e2e/desktop.config.ts",
+    "test": "vp run -r test",
+    "tsc:check": "vp run -r tsc:check",
     "lint": "vp lint .",
     "lint:fix": "vp lint . --fix",
     "format": "vp fmt .",
     "format:check": "vp fmt --check .",
-    "prepare": "vp config"
+    "prepare": "vp config",
+    "test:e2e": "playwright test -c e2e/playwright.config.ts",
+    "docs": "vpx scripts/docs.ts",
+    "game:check": "vpx scripts/game-check.ts",
+    "game:pack": "vpx scripts/game-pack.ts",
+    "game:plugin": "vpx scripts/game-plugin.ts",
+    "examples:assets": "vpx scripts/example-assets.ts"
   },
   "devDependencies": {
-    "turbo": "^2.11.10",
+    "@playwright/test": "^1.65.0",
+    "@types/node": "^26.6.5",
+    "typedoc": "^0.28.20",
+    "typedoc-plugin-markdown": "^4.14.1",
     "typescript": "^5.4.0",
     "vite-plus": "catalog:"
   },
-  "packageManager": "pnpm@12.14.0"
+  "overrides": {
+    "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8001"
+  },
+  "trustedDependencies": [
+    "esbuild"
+  ],
+  "packageManager": "bun@1.4.5"
 }

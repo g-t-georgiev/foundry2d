@@ -1,0 +1,498 @@
+@import "@gs2d/ui/theme/tokens.css";
+@import "@gs2d/ui/theme/components.css";
+
+/* The hub scrolls like a page, unlike the tools. */
+body {
+  overflow: auto;
+  user-select: text;
+  font-size: 14px;
+  height: auto;
+  min-height: 100%;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  height: var(--theme-toolbar-height);
+  padding: 0 20px;
+  background: var(--theme-bg-panel);
+  border-bottom: 1px solid var(--theme-border-color);
+}
+
+.brand {
+  font-weight: 600;
+  font-size: 15px;
+}
+
+.tool-links {
+  display: flex;
+  gap: 4px;
+  margin-right: auto;
+}
+
+.tool-links a {
+  padding: 6px 10px;
+  color: var(--theme-text-muted);
+  text-decoration: none;
+  border-radius: 6px;
+}
+
+.tool-links a:hover {
+  color: var(--theme-text-main);
+  background: var(--theme-bg-card);
+}
+
+.hub-and-game {
+  display: flex;
+  align-items: flex-start;
+}
+
+.hub {
+  flex: 1;
+  min-width: 0;
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 24px 20px 64px;
+}
+
+.hub-section {
+  margin-top: 28px;
+}
+
+.hub-section h2 {
+  margin: 0 0 10px;
+  font-size: 17px;
+}
+
+/* A newer version of the app. */
+.update {
+  padding: 14px;
+  background: var(--theme-bg-panel);
+  border: 1px solid var(--theme-border-active);
+  border-radius: 10px;
+}
+
+.hint {
+  margin: 0 0 10px;
+  color: var(--theme-text-muted);
+}
+
+.section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-bottom: 10px;
+}
+
+.section-head h2 {
+  margin: 0;
+}
+
+.section-head .input {
+  margin-left: auto;
+  width: min(260px, 100%);
+}
+
+.filters {
+  display: flex;
+  gap: 4px;
+}
+
+.filters [aria-pressed="true"] {
+  background: var(--theme-bg-selected);
+  border-color: var(--theme-border-active);
+}
+
+/* ------------------------------------------------------------------ badges */
+
+.badge {
+  display: inline-block;
+  padding: 0 6px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 18px;
+  border-radius: 9px;
+  color: #fff;
+}
+
+.badge-pixel {
+  background: #b45309;
+}
+
+.badge-levels {
+  background: #15803d;
+}
+
+.badge-packer {
+  background: #1d4ed8;
+}
+
+/* LDtk and Aseprite, opened on the desktop. */
+.badge-desktop {
+  background: #52525b;
+}
+
+/* ------------------------------------------------------------------ new */
+
+.tool-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 12px;
+}
+
+.tool-column {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px;
+  background: var(--theme-bg-panel);
+  border: 1px solid var(--theme-border-color);
+  border-radius: 10px;
+}
+
+.tool-column h3 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.tool-column h3 a {
+  color: var(--theme-text-main);
+  text-decoration: none;
+}
+
+.tool-column h3 a:hover {
+  color: var(--theme-color-accent);
+}
+
+.tool-column .hint {
+  margin-bottom: 4px;
+}
+
+.template {
+  display: flex;
+  flex-direction: column;
+  padding: 7px 10px;
+  color: var(--theme-text-main);
+  text-decoration: none;
+  background: var(--theme-bg-card);
+  border: 1px solid var(--theme-border-color);
+  border-radius: 6px;
+}
+
+button.template {
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.template:hover {
+  background: var(--theme-bg-card-hover);
+}
+
+.template small {
+  color: var(--theme-text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ------------------------------------------------------------------ cards */
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 10px;
+}
+
+.card-wrap {
+  position: relative;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  height: 100%;
+  padding: 8px;
+  color: var(--theme-text-main);
+  text-decoration: none;
+  background: var(--theme-bg-card);
+  border: 1px solid var(--theme-border-color);
+  border-radius: 8px;
+}
+
+.card:hover {
+  background: var(--theme-bg-card-hover);
+  border-color: var(--theme-border-active);
+}
+
+.continue-card {
+  border-color: var(--theme-color-accent);
+}
+
+.card > .badge {
+  align-self: flex-start;
+}
+
+.thumb {
+  display: grid;
+  place-items: center;
+  height: 100px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: repeating-conic-gradient(#26262c 0% 25%, #1e1e23 0% 50%) 0 0 / 12px 12px;
+}
+
+.thumb img {
+  max-width: 100%;
+  max-height: 100%;
+  image-rendering: pixelated;
+}
+
+.card-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.card-meta {
+  color: var(--theme-text-muted);
+  font-size: 12px;
+}
+
+.remove {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  opacity: 0;
+}
+
+.card-wrap:hover .remove,
+.remove:focus-visible {
+  opacity: 1;
+}
+
+/* ------------------------------------------------------------------ recent */
+
+.recent {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.recent li {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.recent-open {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+  font: inherit;
+  text-align: left;
+  color: var(--theme-text-main);
+  background: var(--theme-bg-card);
+  border: 1px solid var(--theme-border-color);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.recent-open:hover {
+  background: var(--theme-bg-card-hover);
+}
+
+.recent-name {
+  flex: 1;
+}
+
+.recent time {
+  color: var(--theme-text-muted);
+  font-size: 12px;
+}
+
+.storage .button-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 600px) {
+  .tool-links {
+    display: none;
+  }
+
+  .section-head .input {
+    margin-left: 0;
+    width: 100%;
+  }
+}
+
+.game .section-head h2 {
+  margin-right: 0;
+}
+
+.game-name {
+  font-size: 1.05rem;
+}
+
+.game-places {
+  border-collapse: collapse;
+  font-size: 0.9rem;
+  margin: 0.5rem 0;
+  width: 100%;
+}
+
+.game-places th,
+.game-places td {
+  border-bottom: 1px solid var(--theme-border-color);
+  padding: 0.35rem 0.6rem 0.35rem 0;
+  text-align: left;
+  vertical-align: top;
+}
+
+.game-places thead th {
+  color: var(--theme-text-muted);
+  font-weight: 500;
+}
+
+.game-places code {
+  overflow-wrap: anywhere;
+}
+
+.game-notes {
+  color: var(--theme-text-muted);
+}
+
+.game-problems {
+  color: var(--theme-danger);
+  margin: 0.25rem 0 0.5rem;
+  padding-left: 1.25rem;
+}
+
+.game-output {
+  max-height: 12rem;
+  overflow: auto;
+  margin: 0.25rem 0;
+  padding: 0.5rem;
+  font-size: 12px;
+  background: var(--panel);
+  border: 1px solid var(--theme-border-color);
+  border-radius: 4px;
+}
+
+.game .button-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.game-sub {
+  font-size: 0.95rem;
+  margin: 0.75rem 0 0.25rem;
+}
+
+.game-work {
+  margin-bottom: 0.5rem;
+}
+
+/* Play beside an LDtk project, while the game runs. */
+.game-play {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.game-play[hidden] {
+  display: none;
+}
+
+/* ------------------------------------------------------------------ the preview pane */
+
+/* Stays in view while the hub scrolls. */
+.preview {
+  position: sticky;
+  top: var(--theme-toolbar-height);
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  height: calc(100vh - var(--theme-toolbar-height));
+  background: var(--theme-bg-panel);
+  border-left: 1px solid var(--theme-border-color);
+}
+
+.preview-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+}
+
+.preview-head h2 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: 15px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.preview-head select {
+  min-width: 0;
+  max-width: 45%;
+}
+
+.preview-status {
+  padding: 0 12px;
+}
+
+.preview-place {
+  flex: 1;
+  min-height: 0;
+}
+
+.preview iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: #000;
+  border: 0;
+}
+
+.preview.is-resizing iframe {
+  pointer-events: none;
+}
+
+.preview-edge {
+  position: absolute;
+  inset: 0 auto 0 -4px;
+  z-index: 1;
+  width: 8px;
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+.preview-edge:hover,
+.preview-edge:focus-visible,
+.is-resizing .preview-edge {
+  background: var(--theme-color-accent);
+  outline: none;
+  opacity: 0.6;
+}

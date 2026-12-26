@@ -1,0 +1,26 @@
+{
+  "name": "@apps/studio",
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vp dev",
+    "build": "tsc && vp build",
+    "preview": "vp preview",
+    "tsc:check": "tsc --noEmit",
+    "preview:site": "vp preview --outDir ../../build/site --port 4180 --strictPort"
+  },
+  "dependencies": {
+    "@gs2d/core": "workspace:*",
+    "@gs2d/render": "workspace:*",
+    "@gs2d/workspace": "workspace:*",
+    "@gs2d/ui": "workspace:*",
+    "@gs2d/store": "workspace:*",
+    "@gs2d/contracts": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^26.4.0",
+    "typescript": "^5.4.0",
+    "vite": "catalog:",
+    "vite-plus": "catalog:"
+  }
+}

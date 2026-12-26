@@ -24,16 +24,9 @@ export interface WebComponent extends HTMLElement {
 
 export interface WebComponentConstructor extends CustomElementConstructor {
   new (...args: unknown[]): HTMLElement & WebComponent;
-  /**
-   * @static
-   * Lists the attributes that will trigger `attributeChangedCallback`.
-   */
+  /** Lists the attributes that trigger `attributeChangedCallback` (a static field). */
   readonly observedAttributes?: string[];
 }
-
-export type WebComponentBaseOptions = {
-  abstract?: boolean;
-};
 
 export type TemplateFactory<T> = (props: T) => string;
 

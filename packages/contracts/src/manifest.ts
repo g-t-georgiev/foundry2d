@@ -1,0 +1,406 @@
+import { isInt, isRecord, isText, result, type ValidationResult } from "./common";
+import type { AnimationAsset } from "./animation";
+import type { LevelAsset } from "./level";
+import { SOUND_FEATURES, soundFeatures, type SoundAsset, type SoundFeature } from "./sound";
+import type { SpriteSheetAsset } from "./spritesheet";
+
+/**
+ * `gs2d.json` at the root of a game's folder (roadmap 12.2): which
+ * contracts the game reads, where and under which names each kind of asset
+ * is written, which tools may write it, and what the game needs. The studio
+ * writes nothing the game didn't ask for.
+ */
+export interface GameManifest {
+  version: 1;
+  /** The game's name. */
+  game: string;
+  contracts: Partial<{
+    spritesheet: ContractUse;
+    animation: ContractUse;
+    /** 1: `.level.json` files (this package's `level` contract); 2: LDtk projects (`.ldtk`). */
+    level: ContractUse;
+    /** With the optional features the game's sound engine plays. */
+    sound: ContractUse<SoundFeature>;
+  }>;
+  /** Where each kind is written: a folder relative to the game's, or the full place. */
+  assets: Partial<Record<ManifestKind, string | AssetPlace>>;
+  /** Where the tools keep their work files in the game's repository. */
+  workFiles?: string;
+  /**
+   * The game's dev server on this computer, e.g. "http://localhost:3000". The hub starts
+   * it, and plays levels in the game through it (the `gs2dStudioLink` Vite plugin).
+   */
+  devServer?: string;
+  /** What the game needs, so a tool can say what's missing before writing. */
+  requires?: Requirements;
+}
+
+/** The kinds a manifest names. */
+export type ManifestKind = "spritesheet" | "animation" | "level" | "sound";
+
+/** The studio's tools that write assets. */
+export type ToolName = "pixel" | "packer" | "levels" | "sound";
+
+/** A contract's version, or the version and the optional features the game supports. */
+export type ContractUse<Feature extends string = string> =
+  | number
+  | { version: number; features?: Feature[] };
+
+/** Where and how one kind of asset is written. */
+export interface AssetPlace {
+  /** The folder, relative to the game's. */
+  dir: string;
+  /** The file name, with `{id}` for the asset's id. Defaults to "{id}.sheet.json" and so on. */
+  file?: string;
+  /** The studio's tools that may write it. Defaults to every tool that can (none for `.ldtk`). */
+  tools?: ToolName[];
+}
+
+export interface Requirements {
+  /** Clip names the game asks for (every animation file together). */
+  animation?: { clips: string[] };
+  level?: {
+    /** Grid names and the value names each must define. */
+    grids?: Record<string, string[]>;
+    /** Entity types a level may hold; others are refused. */
+    entities?: string[];
+  };
+}
+
+/** A kind's place with the defaults filled in. */
+export interface ResolvedPlace {
+  dir: string;
+  file: string;
+  tools: ToolName[];
+}
+
+const KINDS = ["spritesheet", "animation", "level", "sound"] as const;
+
+/** Each kind's file name when the manifest gives none. */
+export const DEFAULT_FILES: Record<ManifestKind, string> = {
+  spritesheet: "{id}.sheet.json",
+  animation: "{id}.animation.json",
+  level: "{id}.level.json",
+  sound: "{id}.sound.json",
+};
+
+/** The `level` contract's version for LDtk projects, which LDtk writes and the game reads. */
+export const LDTK_LEVELS = 2;
+const LDTK_FILE = "{id}.ldtk";
+
+/** The versions a game may read, per kind. */
+const VERSIONS: Record<ManifestKind, readonly number[]> = {
+  spritesheet: [1],
+  animation: [1],
+  level: [1, LDTK_LEVELS],
+  sound: [1],
+};
+
+const useVersion = (use: unknown) => (isRecord(use) ? use.version : use);
+
+/** Whether the game reads its levels from LDtk projects. */
+export const readsLdtk = (manifest: GameManifest): boolean =>
+  useVersion(manifest.contracts.level) === LDTK_LEVELS;
+
+/** The tools that can write each kind (Levels writes its tilesets as sheets). */
+export const WRITERS: Record<ManifestKind, readonly ToolName[]> = {
+  spritesheet: ["pixel", "packer", "levels"],
+  animation: ["pixel", "packer"],
+  level: ["levels"],
+  sound: ["sound"],
+};
+
+const TOOL_LABELS: Record<ToolName, string> = {
+  pixel: "Pixel",
+  packer: "Packer",
+  levels: "Levels",
+  sound: "Sound",
+};
+
+const KIND_LABELS: Record<ManifestKind, string> = {
+  spritesheet: "sprite sheets",
+  animation: "animations",
+  level: "levels",
+  sound: "sounds",
+};
+
+/** A relative path inside the game's folder: no drive, no leading slash, no "..". */
+const isInsidePath = (v: unknown): v is string =>
+  isText(v) && !/^([a-z]:|[\\/])/i.test(v) && !v.split(/[\\/]/).includes("..");
+
+/** A file name with `{id}` in it and the given ending, without folders. */
+const isFilePattern = (v: unknown, ending: string): v is string =>
+  isText(v) && v.includes("{id}") && v.endsWith(ending) && !/[\\/]/.test(v);
+
+/** An address of this computer, without a path. */
+function isLocalServer(v: unknown): v is string {
+  if (!isText(v)) return false;
+  try {
+    const url = new URL(v);
+    return (
+      /^https?:$/.test(url.protocol) &&
+      ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname) &&
+      v.replace(/\/$/, "") === url.origin
+    );
+  } catch {
+    return false;
+  }
+}
+
+const isNameList = (v: unknown): v is string[] =>
+  Array.isArray(v) && v.every(isText) && new Set(v).size === v.length;
+
+function checkPlace(kind: ManifestKind, place: unknown, ldtk: boolean, errors: string[]): void {
+  const where = `assets.${kind}`;
+  if (typeof place === "string") {
+    if (!isInsidePath(place)) errors.push(`${where} must be a path inside the game's folder.`);
+    return;
+  }
+  if (!isRecord(place)) {
+    errors.push(`${where} must be a folder, or { dir, file, tools }.`);
+    return;
+  }
+  if (!isInsidePath(place.dir))
+    errors.push(`${where}.dir must be a path inside the game's folder.`);
+  const ending = ldtk ? ".ldtk" : ".json";
+  if (place.file !== undefined && !isFilePattern(place.file, ending)) {
+    errors.push(`${where}.file must be a file name with {id} in it, ending in ${ending}.`);
+  }
+  if (place.tools !== undefined) {
+    const allowed = ldtk ? [] : WRITERS[kind];
+    const bad = Array.isArray(place.tools)
+      ? place.tools.filter((t) => !allowed.includes(t as ToolName))
+      : ["(not a list)"];
+    if (bad.length) {
+      errors.push(
+        ldtk
+          ? `${where}.tools: LDtk writes the .ldtk files, not the studio's tools (${bad.join(", ")}).`
+          : `${where}.tools: ${bad.join(", ")} can't write ${KIND_LABELS[kind]} (${allowed.join(", ")} can).`
+      );
+    }
+  }
+}
+
+function checkRequirements(raw: unknown, errors: string[]): void {
+  if (raw === undefined) return;
+  if (!isRecord(raw)) {
+    errors.push("requires must be an object.");
+    return;
+  }
+  for (const key of Object.keys(raw)) {
+    if (key !== "animation" && key !== "level") {
+      errors.push(`requires.${key} isn't something a game can require (animation, level).`);
+    }
+  }
+  const { animation, level } = raw;
+  if (animation !== undefined && !(isRecord(animation) && isNameList(animation.clips))) {
+    errors.push("requires.animation.clips must be a list of different clip names.");
+  }
+  if (level === undefined) return;
+  if (!isRecord(level)) {
+    errors.push("requires.level must be an object.");
+    return;
+  }
+  if (level.grids !== undefined) {
+    const ok = isRecord(level.grids) && Object.values(level.grids).every(isNameList);
+    if (!ok) errors.push("requires.level.grids must map grid names to lists of value names.");
+  }
+  if (level.entities !== undefined && !isNameList(level.entities)) {
+    errors.push("requires.level.entities must be a list of different entity types.");
+  }
+}
+
+export function validateManifest(raw: unknown): ValidationResult {
+  if (!isRecord(raw)) return result(["gs2d.json must be a JSON object."]);
+  const errors: string[] = [];
+  if (raw.version !== 1) errors.push("version must be 1.");
+  if (!isText(raw.game)) errors.push("game must be the game's name.");
+  if (!isRecord(raw.contracts)) errors.push("contracts must list the kinds the game reads.");
+  else {
+    for (const [kind, use] of Object.entries(raw.contracts)) {
+      if (!(KINDS as readonly string[]).includes(kind)) {
+        errors.push(`contracts.${kind} isn't a kind the studio writes (${KINDS.join(", ")}).`);
+        continue;
+      }
+      const version = useVersion(use);
+      const versions = VERSIONS[kind as ManifestKind];
+      if (!isInt(version, 1))
+        errors.push(`contracts.${kind} must be a version, or { version, features }.`);
+      else if (!versions.includes(version))
+        errors.push(`contracts.${kind}: the studio knows version ${versions.join(" and ")}.`);
+      if (isRecord(use) && use.features !== undefined) {
+        const allowed: readonly string[] = kind === "sound" ? SOUND_FEATURES : [];
+        const bad = Array.isArray(use.features)
+          ? use.features.filter((f) => !allowed.includes(f as string))
+          : ["(not a list)"];
+        if (bad.length)
+          errors.push(`contracts.${kind}.features has unknown features: ${bad.join(", ")}.`);
+      }
+    }
+  }
+  if (!isRecord(raw.assets)) errors.push("assets must say where each kind goes.");
+  else {
+    for (const [kind, place] of Object.entries(raw.assets)) {
+      if (!(KINDS as readonly string[]).includes(kind)) {
+        errors.push(`assets.${kind} isn't a kind.`);
+        continue;
+      }
+      const ldtk =
+        kind === "level" &&
+        isRecord(raw.contracts) &&
+        useVersion(raw.contracts.level) === LDTK_LEVELS;
+      checkPlace(kind as ManifestKind, place, ldtk, errors);
+      if (isRecord(raw.contracts) && !(kind in raw.contracts)) {
+        errors.push(`assets.${kind} has no matching contracts.${kind}.`);
+      }
+    }
+  }
+  if (raw.workFiles !== undefined && !isInsidePath(raw.workFiles)) {
+    errors.push("workFiles must be a path inside the game's folder.");
+  }
+  if (raw.devServer !== undefined && !isLocalServer(raw.devServer)) {
+    errors.push('devServer must be an address on this computer, like "http://localhost:3000".');
+  }
+  checkRequirements(raw.requires, errors);
+  return result(errors);
+}
+
+/** Where a kind is written, with the defaults; `null` when the game doesn't read it. */
+export function assetPlace(manifest: GameManifest, kind: ManifestKind): ResolvedPlace | null {
+  const place = manifest.assets[kind];
+  if (place === undefined || manifest.contracts[kind] === undefined) return null;
+  const given = typeof place === "string" ? { dir: place } : place;
+  const ldtk = kind === "level" && readsLdtk(manifest);
+  return {
+    dir: given.dir.replace(/[\\/]+$/, ""),
+    file: given.file ?? (ldtk ? LDTK_FILE : DEFAULT_FILES[kind]),
+    tools: ldtk ? [] : (given.tools ?? [...WRITERS[kind]]),
+  };
+}
+
+/** The path, relative to the game's folder, of the asset `id` of `kind`; `null` when not read. */
+export function assetPath(manifest: GameManifest, kind: ManifestKind, id: string): string | null {
+  const place = assetPlace(manifest, kind);
+  if (!place) return null;
+  const file = place.file.replaceAll("{id}", id);
+  return place.dir ? `${place.dir}/${file}` : file;
+}
+
+/** The manifest kind of an asset (sounds keep their contract's kinds). */
+export const assetKind = (asset: { kind: string }): ManifestKind =>
+  asset.kind === "sequence" || asset.kind === "loop" ? "sound" : (asset.kind as ManifestKind);
+
+type AnyAsset = SpriteSheetAsset | AnimationAsset | LevelAsset | SoundAsset;
+
+/**
+ * Why `tool` shouldn't write `asset` into this game, or an empty list: the
+ * game doesn't read the kind, another tool writes it, a sound uses
+ * features its engine lacks, or a level misses what the game requires.
+ */
+export function assetProblems(manifest: GameManifest, asset: AnyAsset, tool?: ToolName): string[] {
+  const kind = assetKind(asset);
+  const place = assetPlace(manifest, kind);
+  if (!place) return [`${manifest.game} doesn't read ${KIND_LABELS[kind]}.`];
+  if (kind === "level" && readsLdtk(manifest)) {
+    return [`${manifest.game} reads its levels from LDtk files (.ldtk); edit them in LDtk.`];
+  }
+  const problems: string[] = [];
+  if (tool && !place.tools.includes(tool)) {
+    const who = place.tools.map((t) => TOOL_LABELS[t]).join(", ") || "no tool";
+    problems.push(
+      `${manifest.game}'s gs2d.json lets ${who} write its ${KIND_LABELS[kind]}, not ${TOOL_LABELS[tool]}.`
+    );
+  }
+  if (kind === "sound") problems.push(...soundProblems(manifest, asset as SoundAsset));
+  if (kind === "level") problems.push(...levelProblems(manifest, asset as LevelAsset));
+  return problems;
+}
+
+/**
+ * Why a tool shouldn't write a sound into this game, or an empty list: the
+ * game doesn't read sounds, or the sound uses features its engine lacks.
+ */
+export function soundProblems(manifest: GameManifest, sound: SoundAsset): string[] {
+  const use = manifest.contracts.sound;
+  if (use === undefined) return [`${manifest.game} doesn't read sounds.`];
+  const supported = new Set(typeof use === "number" ? [] : (use.features ?? []));
+  const missing = [...soundFeatures(sound)].filter((f) => !supported.has(f));
+  return missing.length
+    ? [`${manifest.game}'s sound engine doesn't play: ${missing.join(", ")}.`]
+    : [];
+}
+
+/** What a level misses of the game's `requires.level`, or holds that the game doesn't know. */
+export function levelProblems(manifest: GameManifest, level: LevelAsset): string[] {
+  const needs = manifest.requires?.level;
+  if (!needs) return [];
+  const problems: string[] = [];
+  for (const [grid, values] of Object.entries(needs.grids ?? {})) {
+    const have = level.grids[grid];
+    if (!have) {
+      problems.push(`${manifest.game} needs a "${grid}" grid.`);
+      continue;
+    }
+    const missing = values.filter((v) => !(v in have.values));
+    if (missing.length) {
+      problems.push(`The "${grid}" grid needs the values: ${missing.join(", ")}.`);
+    }
+  }
+  if (needs.entities) {
+    const known = new Set(needs.entities);
+    const unknown = [...new Set((level.entities ?? []).map((e) => e.type))].filter(
+      (t) => !known.has(t)
+    );
+    if (unknown.length) {
+      problems.push(`${manifest.game} doesn't know the entity types: ${unknown.join(", ")}.`);
+    }
+  }
+  return problems;
+}
+
+/** A numbered frame: the clip's name, a separator ("/", "_", "-", ".", " " or "(n)") and the number. */
+const FRAME = /^(.+?)(?:[\s_\-./]+\(?|\s*\()(\d+)\)?$/;
+
+/** The clip a numbered sprite is a frame of, and its number; `null` for any other name. */
+export function frameOfClip(sprite: string): { clip: string; number: number } | null {
+  const frame = FRAME.exec(sprite);
+  return frame && { clip: frame[1], number: Number(frame[2]) };
+}
+
+/**
+ * The clips a sheet's sprite names give, the way engines build animations
+ * from frame names (Phaser's `generateFrameNames`, PixiJS's `animations`):
+ * every sprite is a one-frame clip of its own name, and numbered frames
+ * (`player.move.left/0`, `walk_0001`, `run (2)`) are frames of the clip
+ * named before the number.
+ */
+export function clipsOfSprites(names: Iterable<string>): Set<string> {
+  const clips = new Set<string>();
+  for (const name of names) {
+    clips.add(name);
+    const frame = frameOfClip(name);
+    if (frame) clips.add(frame.clip);
+  }
+  return clips;
+}
+
+/**
+ * The clips of `requires.animation` the files don't give yet: neither a
+ * sheet's sprite names (see `clipsOfSprites`) nor an animation file's
+ * clips. Not a reason to refuse a file: the game may draw those itself.
+ */
+export function missingClips(
+  manifest: GameManifest,
+  assets: readonly (AnimationAsset | SpriteSheetAsset)[]
+): string[] {
+  const clips = manifest.requires?.animation?.clips ?? [];
+  const have = new Set<string>();
+  for (const asset of assets) {
+    const names =
+      asset.kind === "animation"
+        ? Object.keys(asset.clips)
+        : clipsOfSprites(Object.keys(asset.frames));
+    for (const name of names) have.add(name);
+  }
+  return clips.filter((c) => !have.has(c));
+}
