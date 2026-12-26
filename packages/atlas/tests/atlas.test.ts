@@ -217,7 +217,8 @@ describe("sheet limits", () => {
     expect(bins).toEqual([{ width: 64, height: 64 }]);
   });
 
-  it("packs 800 sprites in reasonable time", () => {
+  // Longer than its own limit, so that a slow machine fails on the limit and not on the runner's.
+  it("packs 800 sprites in reasonable time", { timeout: 30_000 }, () => {
     const started = performance.now();
     checkLayout(sizes(800, 3), { algorithm: "maxrects", allowRotation: true, padding: 2 });
     expect(performance.now() - started).toBeLessThan(10_000);
