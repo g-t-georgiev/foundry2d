@@ -44,10 +44,11 @@ export const siteServer = (app: SiteApp) => ({ port: appPort(app), strictPort: t
  * The studio's forwarding of every app's path to its own dev server (with
  * hot reload). Connections are kept open and reused: a page loads hundreds
  * of modules in development, and a new connection for each ran Windows out
- * of local ports during the end-to-end tests (EADDRINUSE).
+ * of local ports during the end-to-end tests (EADDRINUSE). Idle ones are dropped after a second: the apps' servers
+ * close theirs after five, and a request sent just then failed (ECONNRESET).
  */
 export function siteProxy(): Record<string, { target: string; ws: boolean; agent: Agent }> {
-  const agent = new Agent({ keepAlive: true });
+  const agent = new Agent({ keepAlive: true, timeout: 1000 });
   return Object.fromEntries(
     (Object.keys(SITE_APPS) as SiteApp[])
       .filter((app) => app !== "studio")
