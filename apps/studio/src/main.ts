@@ -20,6 +20,7 @@ import {
 } from "@gs2d/workspace";
 import { GameSection } from "./game";
 import { TOURS } from "./help";
+import { setUpUpdates } from "./updates";
 import { toolOf, TOOLS, toolUrl, type Tool } from "./tools";
 
 /*
@@ -401,6 +402,8 @@ const ready = Promise.all([
   renderRecent(storage),
   renderStorage(storage),
 ]);
+
+setUpUpdates($("#updateSection"), $("#aboutSection"));
 
 setupAppHelp({
   app: "studio",

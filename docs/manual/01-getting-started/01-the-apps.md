@@ -26,7 +26,7 @@ The studio is one app: a start page, the tools and this manual. They share what 
 
 ## The desktop app
 
-The studio is a desktop app, tested on Windows so far. It has no download yet: it is built from the source (see [Contributing](../../CONTRIBUTING.md)). There is no account, and your work stays on your computer: in the app's storage and in the files you save.
+The studio is a desktop app, tested on Windows so far. It has no download yet: it is built from the source (see [Contributing](../../CONTRIBUTING.md)). Under **About**, at the end of the start page, it shows its version. When there is a newer one, the start page says so, and **Update and restart** installs it: unsaved work is kept, and nothing is downloaded before you press it. There is no account, and your work stays on your computer: in the app's storage and in the files you save.
 
 - **Windows:** the start page, the manual and every tool open in windows of their own. A tool has one window for each game, and one for work outside a game; opening it again brings that window to the front. Windows remember their size and place.
 - **Several games at once:** each game has a studio window of its own, with its own tools (see [Working for a game](04-game-manifest.md#working-for-a-game-game-sessions)).
@@ -37,7 +37,7 @@ The studio is a desktop app, tested on Windows so far. It has no download yet: i
 - **LDtk and Aseprite files** open in their programs with a click.
 - **The running game:** the start page starts and stops the game's dev server, shows the level being played, and plays another one with a click (see [The dev server](04-game-manifest.md#the-dev-server)).
 - **Double-clicking** a `.gs2dsprite`, `.gs2dlevel` or `.gs2dpack` file opens it in its tool. `.aseprite` files keep opening in Aseprite; use **Open with** to pick the studio.
-- It works offline. It doesn't update itself yet.
+- It works offline. It only goes online to look for a newer version when the start page opens, and to download it when you say so.
 
 ## Getting around
 

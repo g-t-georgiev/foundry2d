@@ -15,6 +15,13 @@
 
     <div class="hub-and-game">
       <main class="hub">
+        <section
+          class="hub-section update"
+          id="updateSection"
+          aria-labelledby="updateTitle"
+          hidden
+        ></section>
+
         <section class="hub-section" id="continueSection" aria-labelledby="continueTitle" hidden>
           <h2 id="continueTitle">Continue</h2>
           <p class="hint">Unsaved work from your last session, kept safe.</p>
@@ -56,6 +63,10 @@
             <button class="btn btn-small" id="pruneAssets">Remove unused images</button>
           </div>
           <p id="storageMessage" class="hint" role="status" aria-live="polite"></p>
+        </section>
+
+        <section class="hub-section" id="aboutSection" aria-labelledby="aboutTitle" hidden>
+          <h2 id="aboutTitle">About</h2>
         </section>
       </main>
 

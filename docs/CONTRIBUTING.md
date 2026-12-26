@@ -73,6 +73,33 @@ vp run test:desktop
 
 An installer can only be made on its own system: the **Desktop installers** workflow (GitHub's Actions tab, run by hand) makes all three.
 
+### Releasing
+
+Installed apps look for a newer version in the repository's latest GitHub release, and only take an installer signed with the owner's key. Windows only so far.
+
+**Once**, the owner makes the key and chooses its password. Keep both somewhere safe, outside the repository: without them, installed apps can't be updated any more and have to be installed again by hand.
+
+```bash
+cd apps/desktop
+```
+
+```bash
+vp exec tauri signer generate --write-keys "$HOME/.tauri/gs2d.key"
+```
+
+1. Put the text of `gs2d.key.pub` into `plugins.updater.pubkey` in `apps/desktop/src-tauri/tauri.conf.json`, and commit it: this half is public.
+2. In the repository's settings on GitHub, under **Secrets and variables → Actions**, add `TAURI_SIGNING_PRIVATE_KEY` (the text of `gs2d.key`) and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.
+
+**For each version:**
+
+1. Raise `version` in `apps/desktop/package.json`, and commit and push it.
+2. Run the **Release** workflow on that branch (GitHub's Actions tab). It runs the checks and drafts a release with the signed installer and `latest.json`.
+3. Install the draft's installer and try it. Then edit the notes and publish the release, as the latest one and not as a pre-release: from then on installed apps offer it.
+
+A build without the public key, and a debug build, don't look for updates.
+
+GitHub lists a workflow under Actions only once its file is on the default branch (`dev`).
+
 ## Conventions
 
 - Model changes go through undoable commands; the stores hold UI state only.
