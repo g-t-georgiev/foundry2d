@@ -93,7 +93,11 @@ test.beforeEach(() => {
 test.afterEach(() => {
   // With its WebView2 processes, which would stay behind.
   if (app.exitCode === null) {
-    execFileSync("taskkill", ["/PID", String(app.pid), "/T", "/F"], { stdio: "ignore" });
+    try {
+      execFileSync("taskkill", ["/PID", String(app.pid), "/T", "/F"], { stdio: "ignore" });
+    } catch {
+      // Gone already: a test may end the studio itself just before.
+    }
   }
   // WebView2's processes let go of their files a moment later.
   rmSync(data, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
