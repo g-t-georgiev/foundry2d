@@ -77,7 +77,7 @@ An installer can only be made on its own system: the **Desktop installers** work
 
 Installed apps look for a newer version in the repository's latest GitHub release, and only take an installer signed with the owner's key. Windows only so far.
 
-**Once**, the owner makes the key and chooses its password. Keep both somewhere safe, outside the repository: without them, installed apps can't be updated any more and have to be installed again by hand.
+**Once**, the owner makes the key and chooses its password. Use only letters and digits in it: symbols can change on their way through the terminal. Keep both somewhere safe, outside the repository: without them, installed apps can't be updated any more and have to be installed again by hand.
 
 ```bash
 cd apps/desktop

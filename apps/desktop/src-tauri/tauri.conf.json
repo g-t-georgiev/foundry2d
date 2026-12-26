@@ -12,7 +12,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEE4Q0NFQjBCOEQ4NDRFQ0UKUldUT1RvU05DK3ZNcUtWM1hjb2k5WFRCVWoybnVKZGNqdzQ2WG9jSFBoaGhKV1Vkbk16bGwzNkQK",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEQ4QzdGMkQ0MEU4MzUzOTcKUldTWFU0TU8xUExIMkM4OVV4M1dsR2l0UmYyYWszT0E3R0VhcHRacG5xSVZ4dWcrQkR2N2hDWngK",
       "requireSignedVersion": true,
       "endpoints": [
         "https://github.com/g-t-georgiev/game-studio-2d/releases/latest/download/latest.json"
