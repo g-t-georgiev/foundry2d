@@ -43,8 +43,9 @@ jobs:
       - run: vp install
       - run: vp check
       - run: vp run -r test
-      - run: cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml
+      # The app holds the pages, so it only compiles once they are built.
       - run: vp run build:site
+      - run: cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml
       - name: Build and sign the installer
         working-directory: apps/desktop
         env:
