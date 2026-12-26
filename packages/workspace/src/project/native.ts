@@ -233,6 +233,8 @@ export const gameWindows = {
   toolOpened: (work: OpenWork | null) => call<null>("tool_opened", { work }),
   /** Closes the game's windows, this one too, and goes back to the start window. */
   close: () => call<null>("close_game"),
+  /** This window is about to show the game at its dev server in a frame. */
+  preview: (url: string) => call<null>("preview_game", { url }),
 };
 
 export interface ServerStatus {

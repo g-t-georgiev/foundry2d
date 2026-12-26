@@ -56,6 +56,18 @@ While it runs, a link opens the game in your browser. **Stop** ends it, and so d
 
 The start page can also talk to the game while it runs from its dev server. **Running game** says which level it plays, and **Play** beside an LDtk project under **Work files** starts one of its levels in the game from the beginning (with several levels, choose one first). A level the game can't play says why. This also works with a server you started yourself.
 
+### The game beside the start page
+
+**Show the game here**, under **Running game**, opens the game next to the start page. It waits until the dev server answers, so you can press it before **Start**. The game keeps running while you draw and edit in the other windows, and shows what you save as far as its own hot reload does.
+
+- **The level list** has every level of the game's LDtk projects and shows the one being played; choose another to play it. It's there for a game linked as below.
+- **Reload** starts the game again, **Close** puts it away.
+- **Drag the pane's left edge** to make it wider or narrower, or move it with the arrow keys once it has the focus. The width is remembered.
+
+Links that ask for a new window open in your browser. A game that forbids being shown in a frame (an `X-Frame-Options` header) stays empty here; open it in the browser instead.
+
+### Linking a game
+
 A game that uses Vite is linked once:
 
 1. Copy `packages/workspace/vite/studioLink.ts` from the studio into the game and add `gs2dStudioLink()` to the `plugins` in its Vite config.

@@ -386,7 +386,12 @@ async function gameChanged(): Promise<void> {
   ]);
 }
 
-const section = new GameSection(storage, $("#gameSection"), () => void gameChanged());
+const section = new GameSection(
+  storage,
+  $("#gameSection"),
+  $("#preview"),
+  () => void gameChanged()
+);
 game = section;
 onGameChange(() => void section.load().then(gameChanged));
 const ready = Promise.all([

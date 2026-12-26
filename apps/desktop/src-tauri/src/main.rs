@@ -71,6 +71,7 @@ fn main() {
             session::tool_opened,
             session::close_game,
             windows::close_window,
+            windows::preview_game,
             #[cfg(debug_assertions)]
             windows::ask_to_close
         ])

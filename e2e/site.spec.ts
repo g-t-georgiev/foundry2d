@@ -367,6 +367,11 @@ test("the hub plays LDtk levels in the running game", async ({ page }) => {
   const asked: unknown[] = [];
   const game = createServer((req, res) => {
     res.setHeader("Access-Control-Allow-Origin", req.headers.origin ?? "");
+    if (req.url === "/") {
+      res.setHeader("Content-Type", "text/html");
+      res.end("<button onclick='this.textContent++'>0</button>");
+      return;
+    }
     if (req.method === "GET") {
       res.writeHead(200, { "Content-Type": "text/event-stream" }).write(": linked\n\n");
       studios.add(res);
@@ -445,6 +450,50 @@ test("the hub plays LDtk levels in the running game", async ({ page }) => {
   await expect(section.getByRole("status")).toHaveText(
     "The game can't play Broken. It has no player."
   );
+
+  // The game beside the hub (roadmap 13.6).
+  const pane = page.locator("#preview");
+  await section.getByRole("button", { name: "Show the game here" }).click();
+  await expect(section.locator("#showGame")).toBeHidden();
+  await expect(pane.getByRole("heading")).toHaveText("Maze");
+  const counter = pane.frameLocator("iframe").getByRole("button");
+  await counter.click();
+  const levels = pane.getByLabel("Level", { exact: true });
+  await expect(levels.locator("option")).toHaveText(["First", "Broken"]);
+  await expect(levels.locator("option:checked")).toHaveText("First");
+  await levels.selectOption("Broken");
+  await expect(pane.getByRole("status")).toHaveText(
+    "The game can't play Broken. It has no player."
+  );
+  // The list goes back to what is played, and the keys to the game.
+  await expect(levels.locator("option:checked")).toHaveText("First");
+  await expect(pane.locator("iframe")).toBeFocused();
+  // The hub drawing itself anew leaves the game alone.
+  await section.getByRole("button", { name: "Read again" }).click();
+  await expect(section.getByRole("status")).toContainText("Maze is open.");
+  await expect(counter).toHaveText("1");
+
+  const width = async () => (await pane.boundingBox())!.width;
+  const edge = pane.getByRole("separator", { name: "Width of the game" });
+  const before = await width();
+  await edge.press("ArrowLeft");
+  expect(await width()).toBe(before + 24);
+  const box = (await edge.boundingBox())!;
+  await page.mouse.move(box.x + 4, 400);
+  await page.mouse.down();
+  // Over the frame, which would take the pointer.
+  await page.mouse.move(box.x + 104, 400, { steps: 4 });
+  await page.mouse.up();
+  expect(Math.abs((await width()) - (before - 76))).toBeLessThanOrEqual(2);
+  await counter.click();
+  await expect(counter).toHaveText("2");
+  await pane.getByRole("button", { name: "Reload" }).click();
+  await expect(counter).toHaveText("0");
+  await pane.getByRole("button", { name: "Close" }).click();
+  await expect(pane).toBeHidden();
+  await expect(pane.locator("iframe")).toHaveCount(0);
+  await expect(section.locator("#showGame")).toBeVisible();
+
   tell({ type: "bye", page: 1 });
   await expect(play).toBeHidden();
 

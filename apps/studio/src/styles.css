@@ -50,7 +50,14 @@ body {
   background: var(--theme-bg-card);
 }
 
+.hub-and-game {
+  display: flex;
+  align-items: flex-start;
+}
+
 .hub {
+  flex: 1;
+  min-width: 0;
   max-width: 1080px;
   margin: 0 auto;
   padding: 24px 20px 64px;
@@ -405,4 +412,79 @@ button.template {
 
 .game-play[hidden] {
   display: none;
+}
+
+/* ------------------------------------------------------------------ the preview pane */
+
+/* Stays in view while the hub scrolls. */
+.preview {
+  position: sticky;
+  top: var(--theme-toolbar-height);
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  height: calc(100vh - var(--theme-toolbar-height));
+  background: var(--theme-bg-panel);
+  border-left: 1px solid var(--theme-border-color);
+}
+
+.preview-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+}
+
+.preview-head h2 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: 15px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.preview-head select {
+  min-width: 0;
+  max-width: 45%;
+}
+
+.preview-status {
+  padding: 0 12px;
+}
+
+.preview-place {
+  flex: 1;
+  min-height: 0;
+}
+
+.preview iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: #000;
+  border: 0;
+}
+
+.preview.is-resizing iframe {
+  pointer-events: none;
+}
+
+.preview-edge {
+  position: absolute;
+  inset: 0 auto 0 -4px;
+  z-index: 1;
+  width: 8px;
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+.preview-edge:hover,
+.preview-edge:focus-visible,
+.is-resizing .preview-edge {
+  background: var(--theme-color-accent);
+  outline: none;
+  opacity: 0.6;
 }

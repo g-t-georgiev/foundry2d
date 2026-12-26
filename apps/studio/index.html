@@ -13,50 +13,54 @@
       <help-button></help-button>
     </header>
 
-    <main class="hub">
-      <section class="hub-section" id="continueSection" aria-labelledby="continueTitle" hidden>
-        <h2 id="continueTitle">Continue</h2>
-        <p class="hint">Unsaved work from your last session, kept safe.</p>
-        <div class="cards" id="continueList"></div>
-      </section>
+    <div class="hub-and-game">
+      <main class="hub">
+        <section class="hub-section" id="continueSection" aria-labelledby="continueTitle" hidden>
+          <h2 id="continueTitle">Continue</h2>
+          <p class="hint">Unsaved work from your last session, kept safe.</p>
+          <div class="cards" id="continueList"></div>
+        </section>
 
-      <section class="hub-section game" id="gameSection" aria-labelledby="gameTitle"></section>
+        <section class="hub-section game" id="gameSection" aria-labelledby="gameTitle"></section>
 
-      <section class="hub-section" id="newSection" aria-labelledby="newTitle">
-        <h2 id="newTitle">New</h2>
-        <div class="tool-columns" id="newList"></div>
-      </section>
+        <section class="hub-section" id="newSection" aria-labelledby="newTitle">
+          <h2 id="newTitle">New</h2>
+          <div class="tool-columns" id="newList"></div>
+        </section>
 
-      <section class="hub-section" id="librarySection" aria-labelledby="libraryTitle">
-        <div class="section-head">
-          <h2 id="libraryTitle">In the studio</h2>
-          <div class="filters" role="group" aria-label="Show" id="libraryFilters"></div>
-          <input
-            id="librarySearch"
-            class="input"
-            type="search"
-            placeholder="Search"
-            aria-label="Search saved projects"
-          />
-        </div>
-        <div class="cards" id="libraryList"></div>
-        <p class="hint" id="libraryEmpty" hidden></p>
-      </section>
+        <section class="hub-section" id="librarySection" aria-labelledby="libraryTitle">
+          <div class="section-head">
+            <h2 id="libraryTitle">In the studio</h2>
+            <div class="filters" role="group" aria-label="Show" id="libraryFilters"></div>
+            <input
+              id="librarySearch"
+              class="input"
+              type="search"
+              placeholder="Search"
+              aria-label="Search saved projects"
+            />
+          </div>
+          <div class="cards" id="libraryList"></div>
+          <p class="hint" id="libraryEmpty" hidden></p>
+        </section>
 
-      <section class="hub-section" id="recentSection" aria-labelledby="recentTitle" hidden>
-        <h2 id="recentTitle">Recent files</h2>
-        <ul class="recent" id="recentList"></ul>
-      </section>
+        <section class="hub-section" id="recentSection" aria-labelledby="recentTitle" hidden>
+          <h2 id="recentTitle">Recent files</h2>
+          <ul class="recent" id="recentList"></ul>
+        </section>
 
-      <section class="hub-section storage" id="storageSection" aria-labelledby="storageTitle">
-        <h2 id="storageTitle">Storage</h2>
-        <p id="storageUsage" class="hint"></p>
-        <div class="button-row">
-          <button class="btn btn-small" id="pruneAssets">Remove unused images</button>
-        </div>
-        <p id="storageMessage" class="hint" role="status" aria-live="polite"></p>
-      </section>
-    </main>
+        <section class="hub-section storage" id="storageSection" aria-labelledby="storageTitle">
+          <h2 id="storageTitle">Storage</h2>
+          <p id="storageUsage" class="hint"></p>
+          <div class="button-row">
+            <button class="btn btn-small" id="pruneAssets">Remove unused images</button>
+          </div>
+          <p id="storageMessage" class="hint" role="status" aria-live="polite"></p>
+        </section>
+      </main>
+
+      <aside class="preview" id="preview" aria-labelledby="previewTitle" hidden></aside>
+    </div>
 
     <guided-tour></guided-tour>
     <script type="module" src="/src/main.ts"></script>
