@@ -11,6 +11,7 @@ Notes for working on the monorepo: setup, the commands that check a change, and 
 | `apps/levels`        | LDtk-like level design, at `/levels/` (3002)                                              |
 | `apps/packer`        | Packs images into spritesheets with engine data, at `/packer/` (3003)                     |
 | `apps/docs`          | The manual site, built from `docs/manual`, at `/docs/` (3004)                             |
+| `apps/desktop`       | The desktop app: Tauri, showing the built site (Rust in `src-tauri`)                      |
 | `packages/core`      | Documents, layers, tools, commands, selection, storage, ZIP writer (no DOM)               |
 | `packages/render`    | Canvas render passes (layers, grid, cursor, rulers…)                                      |
 | `packages/workspace` | Canvas workspace, input, key map, project session and file workflow                       |
@@ -49,6 +50,26 @@ vp run test:e2e
 ```
 
 The first end-to-end run on a machine needs the browser: `vp exec playwright install chromium`. The tests run the site as in development (the studio and every app on one origin, ports 4170 to 4174) and reuse running servers outside CI, so they can also be run from VS Code's Testing tab with the Playwright extension.
+
+## The desktop app
+
+`apps/desktop` needs [Rust](https://rustup.rs) and, on Windows, Microsoft's C++ Build Tools (Linux: see [Tauri's prerequisites](https://v2.tauri.app/start/prerequisites/)). This builds the site, then the app and its installer into `apps/desktop/src-tauri/target/release/bundle/`:
+
+```bash
+vp run desktop:build
+```
+
+After changing it, run its tests. The first are the Rust unit tests; the second builds a debug app and drives its real windows (Windows only, storage in a temporary folder; close a running studio first, since only one runs at a time):
+
+```bash
+cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml
+```
+
+```bash
+vp run test:desktop
+```
+
+An installer can only be made on its own system: the **Desktop installers** workflow (GitHub's Actions tab, run by hand) makes all three.
 
 ## Conventions
 

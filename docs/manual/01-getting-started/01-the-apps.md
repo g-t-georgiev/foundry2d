@@ -39,6 +39,15 @@ In Chrome and Edge, install the studio from its start page (the install icon in 
 
 Each tool can still be installed on its own, but only the studio opens files from the desktop.
 
+## The desktop app
+
+The studio is also a program of its own, without a browser around it. It has no download yet: it is built from the source (see [Contributing](../../CONTRIBUTING.md)). It has the same tools, with these differences:
+
+- **Windows:** the start page, the manual and every tool open in windows of their own. A tool has one window for each game, and one for work outside a game; opening it again brings that window to the front. Windows remember their size and place.
+- **Closing:** a window closes without asking. Unsaved work is kept, and is there when you open the tool again (the start page lists it under **Continue**).
+- **Its own storage:** projects saved "in this browser" are kept in the app, apart from those in Chrome or Edge. To move one, save it as a file and open it there.
+- It works offline. It doesn't update itself yet, and doesn't open files you double-click.
+
 ## Getting around
 
 Each tool's toolbar starts with a **house** button that goes back to the studio's start page. From there, or from the links at its top, you reach every tool and the manual.

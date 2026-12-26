@@ -123,7 +123,17 @@ The apps are served as one site (`packages/workspace/vite/site.ts`): the studio 
 
 A build plugin (`packages/workspace/vite/pwa.ts`) writes each app's web manifest, icon and service worker. Only the studio's manifest has file handlers: it receives every work file and hands it to its tool (`project/tools.ts`: kept as that tool's recent file, then opened with `?recent=`); a tool that gets another tool's file passes it on the same way. The studio also registers the tools' workers, so one install works offline everywhere. The worker caches every built file for offline use; a new version waits until the user chooses to reload, so an open tab never changes version mid-edit.
 
+## Desktop app
+
+`apps/desktop` is a Tauri shell (Rust) around the same built site; the tools have no code of their own for it, and still run in a browser.
+
+- **Windows** (`src-tauri/src/windows.rs`): a page that navigates to another tool, or opens a new tab, is stopped, and that tool's window opens or comes to the front. A window stands for a tool and a game (`target.rs`, from the address's `?game=`): crash recovery is kept per tool and game, so two such windows would overwrite each other's. Addresses outside the studio open in the browser.
+- **Closing** waits for `window.gs2dKeepWork` (`ProjectSession`), which writes the recovery snapshot, for at most five seconds.
+- **No service worker** (`isDesktop` in `@gs2d/ui`): the files are on the computer, and a cached copy would outlive an update.
+- **Storage** belongs to the app's address (`tauri.localhost` on Windows) and identifier (`io.github.g-t-georgiev.gs2d`): changing either leaves people's saved work behind.
+
 ## Tests
 
 - **Unit tests** (Vitest, `vp run -r test`) next to each package and app, in Node.
 - **End-to-end tests** (Playwright, `vp run test:e2e`) drive every app in Chromium with real mouse and keyboard input, check downloads byte by byte, and cover crash recovery, files on disk and the installed-app launch.
+- **Desktop tests** (`vp run test:desktop`, Windows): the built desktop app, driven over WebView2's debugging port: a window per tool, Send to between windows, and unsaved work kept when they close.

@@ -779,11 +779,14 @@ Decision 15 built, in steps that each leave the game playable. Levels are drawn 
 
 **Risks:** LDtk's last release is from January 2024: its JSON is documented and MIT-licensed, and the reader pins the version it knows, so games wouldn't stop working if it stood still. Aseprite is a paid program (Pixel is the free way in). Neither can be embedded in the studio, so they stay separate windows, on the desktop too.
 
-### Phase 13: Desktop studio (Tauri, Rust) and live preview ⚠️ (planned)
+### Phase 13: Desktop studio (Tauri, Rust) and live preview ⚠️ (started 2026-12-26)
 
 **After 12b** (2026-12-25): not brought forward for opening files, since that works from the browser through the game's dev server. What the desktop app adds: opening LDtk and Aseprite without a dev server, game folders without pickers or repeated permissions, watching and packing with no tab open, and several games at once.
 
 - **13.1 Tauri shell:** the hub and the tools as windows of one native app; installers for Windows, macOS and Linux; updates.
+  - **Shell done** (2026-12-26): `apps/desktop`, Tauri 2 around the built site. A window per tool and game, opened by following the pages' own links, so the tools stay as they are in the browser; closing a window keeps its unsaved work; one studio runs at a time; windows remember their size and place. Tests drive the real windows on Windows.
+  - **Installers:** Windows is built and checked here. macOS and Linux come from the **Desktop installers** workflow, which has not run yet. None are signed, so Windows and macOS warn on the first start.
+  - **Left:** updates (they need a signing key and a place to publish releases, the owner's call); work files opened by double-clicking (with 13.2, which reads files natively); wording that says "in this browser".
 - **13.2 Rust core:** opening `.ldtk` and `.aseprite` files in their programs (in place of 12b's dev server plugin), game folders without browser pickers, file watching (live folders everywhere), starting and stopping the game's dev server, recent projects. The web tools reach it through a small bridge, and still run in a browser without it.
 - **13.3 Game sessions** (requested 2026-11-29): opening a game puts the studio in a **game session**, and every tool opened in it works for that game.
   - **Today (Phase 12):** the hub's **Open game folder…** makes that game the _current game_ for every tool (the last one opened). **Send to game** writes to it, export on save follows work files kept in its folder, and **Save as** starts in its work-file folder. But it is implicit: the tools don't show which game it is, **Send to** lists the game next to the other tools, nothing marks the start or the end (only **Forget**), and a tool opened outside the game can still write into it.
