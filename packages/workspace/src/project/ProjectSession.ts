@@ -37,7 +37,7 @@ export interface ProjectSessionOptions {
   thumbnail?(): string | undefined;
   onChange?(state: SessionState): void;
   /**
-   * The game this tab works for (its `?game=`, roadmap 13.3): its crash
+   * The game this window works for (its `?game=`, roadmap 13.3): its crash
    * recovery, recent files and library entries are kept for that game.
    * Unset (detached), they are kept exactly as before game sessions.
    */
@@ -107,7 +107,7 @@ export class ProjectSession {
   /** What `openFromLibrary` read, for `adoptLibrary`. */
   private opened: { id: string; original: FileHandleLike | null } | null = null;
   private dirty = false;
-  /** Set by `prepareToLeave`: the tab is moving on with its work kept. */
+  /** Set by `prepareToLeave`: the page is moving on with its work kept. */
   private leaving = false;
   private recoveryTimer: ReturnType<typeof setTimeout> | null = null;
   /** Bumped per snapshot and on clearing: a slow older snapshot must not land last. */
@@ -139,7 +139,7 @@ export class ProjectSession {
     return this.handle;
   }
 
-  /** The game this tab works for, or `null` when detached. */
+  /** The game this window works for, or `null` when detached. */
   get game(): string | null {
     return this.options.game ?? null;
   }
@@ -552,7 +552,7 @@ export class ProjectSession {
   // ------------------------------------------------------------------ window
 
   /**
-   * Before the tab moves on by itself (Send to, joining a game): keeps the
+   * Before the page moves on by itself (Send to): keeps the
    * unsaved work in the recovery store, and lets the page go without the
    * browser's "leave page?" prompt, since nothing is lost.
    */
@@ -562,7 +562,7 @@ export class ProjectSession {
   }
 
   /**
-   * Warns before closing the tab with unsaved changes. Returns a disposer.
+   * Warns before closing the page with unsaved changes. Returns a disposer.
    * The desktop app closes windows without asking the page: it calls
    * `gs2dKeepWork` first, and the work is there when the tool opens again.
    */

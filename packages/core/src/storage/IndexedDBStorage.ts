@@ -1,6 +1,5 @@
 import { openDB, type IDBPDatabase } from "idb";
 import { sha256Hex } from "./hash";
-import { migrateLegacyDatabase } from "./legacy";
 import type {
   GameRecord,
   Gs2dDBSchema,
@@ -14,8 +13,7 @@ export const GS2D_DB_NAME = "gs2d";
 /**
  * v1: `recovery`
  * v2: `projects` (index `app`), `assets`, `recentFiles` (index `app`)
- * v3: `meta` (the database is called "gs2d" since Game Studio 2D; the old
- *     "foundry2d" one is copied into it once, see `legacy.ts`)
+ * v3: `meta` (no longer read)
  * v4: `games` (the games' `gs2d.json`, roadmap 12.2)
  */
 export const GS2D_DB_VERSION = 4;
@@ -62,13 +60,7 @@ export class IndexedDBStorage implements Storage {
   private readonly db: Promise<IDBPDatabase<Gs2dDBSchema>>;
 
   constructor(name = GS2D_DB_NAME) {
-    this.db = openDB<Gs2dDBSchema>(name, GS2D_DB_VERSION, { upgrade: upgradeDatabase }).then(
-      async (db) => {
-        // Brings over the work kept under the old name, once.
-        if (name === GS2D_DB_NAME) await migrateLegacyDatabase(db);
-        return db;
-      }
-    );
+    this.db = openDB<Gs2dDBSchema>(name, GS2D_DB_VERSION, { upgrade: upgradeDatabase });
   }
 
   /** Resolves `true` if the database can be opened (fails in some private modes). */

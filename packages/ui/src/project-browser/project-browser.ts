@@ -139,7 +139,7 @@ template.innerHTML = `
         <ul class="recent" id="recent"></ul>
       </section>
       <section>
-        <h3>In this browser<span class="usage" id="usage"></span></h3>
+        <h3>In the studio<span class="usage" id="usage"></span></h3>
         <div class="grid" id="library"></div>
       </section>
     </div>
@@ -319,7 +319,7 @@ export default class ProjectBrowser extends Base implements WebComponent {
         time.textContent = formatDate(p.updatedAt);
         const remove = this.button("delete-library", p.id, "delete");
         remove.textContent = "✕";
-        remove.title = `Delete ${p.name} from this browser`;
+        remove.title = `Delete ${p.name} from the studio`;
         remove.setAttribute("aria-label", remove.title);
         const duplicate = this.button("duplicate-library", p.id, "duplicate");
         duplicate.textContent = "⧉";

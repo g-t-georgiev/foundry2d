@@ -8,11 +8,10 @@ import {
   type ToolName,
 } from "@gs2d/contracts";
 import type { GameRecord, Storage } from "@gs2d/core";
-import { isNative } from "./native";
 
 /**
- * The game the studio works for (roadmap 12.2): the last `gs2d.json`
- * opened in the hub, shared by every tool through the browser storage. A
+ * A game the studio works for (roadmap 12.2): its `gs2d.json`, opened in the
+ * hub and shared with every tool through the studio's storage. A
  * tool checks what it writes against it; 12.3 adds the game's folder.
  */
 export interface GameInfo {
@@ -37,22 +36,7 @@ export function readManifest(text: string): { manifest: GameManifest | null; err
 
 const info = (record: GameRecord): GameInfo => ({ record, ...readManifest(record.manifest) });
 
-/**
- * The active game, or `null`. In a browser there is one: the game opened
- * last and not closed. In the desktop app every window has its own, which
- * its address names, so several are open at once.
- */
-export async function currentGame(
-  storage: Storage,
-  search: string | null | undefined = globalThis.location?.search
-): Promise<GameInfo | null> {
-  const games = await storage.games.list();
-  const id = isNative() ? addressGameId(search) : null;
-  const game = isNative() ? games.find((g) => g.id === id) : games.find((g) => !g.closed);
-  return game ? info(game) : null;
-}
-
-/** The address parameter that links a tab to a game (roadmap 13.3). */
+/** The address parameter that links a window to a game (roadmap 13.3). */
 export const GAME_PARAM = "game";
 
 /** The game id an address names, or `null` for a detached tab. */
@@ -62,23 +46,24 @@ export function addressGameId(search: string | null | undefined): string | null 
 }
 
 /**
- * The game this tab may write into: the active game, when the tab's address
- * names it (`?game=<id>`). Outside a page (tests, scripts) there is no
- * address, and the active game is used.
+ * The game this window works for: the one its address names (`?game=<id>`),
+ * or `null`. Several games are open at once, each in windows of its own.
+ * Outside a page (tests, scripts) there is no address, and the game opened
+ * last is used.
  */
-export async function linkedGame(
+export async function currentGame(
   storage: Storage,
   search: string | null | undefined = globalThis.location?.search
 ): Promise<GameInfo | null> {
-  const active = await currentGame(storage, search);
-  if (search === undefined) return active;
+  const games = await storage.games.list();
   const id = addressGameId(search);
-  return id && active?.record.id === id ? active : null;
+  const game = search === undefined ? games[0] : games.find((g) => g.id === id);
+  return game ? info(game) : null;
 }
 
 const GAME_CHANNEL = "gs2d-game";
 
-/** Tells every open tab that the active game changed (opened, switched, closed or forgotten). */
+/** Tells every open window that a game changed (opened, read again or forgotten). */
 export function announceGameChange(): void {
   if (typeof BroadcastChannel === "undefined") return;
   const bus = new BroadcastChannel(GAME_CHANNEL);
@@ -86,7 +71,7 @@ export function announceGameChange(): void {
   bus.close();
 }
 
-/** Calls `listener` when another tab changes the active game. Returns a function that stops. */
+/** Calls `listener` when another window changes a game. Returns a function that stops. */
 export function onGameChange(listener: () => void): () => void {
   if (typeof BroadcastChannel === "undefined") return () => undefined;
   const bus = new BroadcastChannel(GAME_CHANNEL);
@@ -121,14 +106,13 @@ export async function rememberGame(
     manifest: text,
     handle,
     openedAt: Date.now(),
-    closed: false,
   };
   await storage.games.put(record);
   announceGameChange();
   return info(record);
 }
 
-/** Forgets a game; the one opened before it becomes current. */
+/** Forgets a game (nothing on disk changes). */
 export async function forgetGame(storage: Storage, id: string): Promise<void> {
   await storage.games.delete(id);
   announceGameChange();
@@ -164,7 +148,7 @@ export async function gameExportNote(
   assets: readonly ContractAsset[],
   tool: ToolName
 ): Promise<string | null> {
-  const game = await linkedGame(storage);
+  const game = await currentGame(storage);
   const manifest = game?.manifest;
   if (!manifest) return null;
   const notes = [...new Set(assets.flatMap((a) => assetProblems(manifest, a, tool)))];

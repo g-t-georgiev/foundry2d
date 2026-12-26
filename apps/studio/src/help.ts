@@ -25,14 +25,14 @@ export const TOURS: Tour[] = [
       },
       {
         target: "#librarySection",
-        title: "In this browser",
+        title: "In the studio",
         text: "Everything you saved with Ctrl+S, from every tool, with search. Saving to a file keeps a copy here too.",
         link: more("getting-started/projects-and-files"),
       },
       {
         target: "#storageSection",
         title: "Storage",
-        text: "How much this browser keeps for the studio, and clean-up. Unsaved work (Continue) and recent files appear above once there are some.",
+        text: "How much the studio keeps, and clean-up. Unsaved work (Continue) and recent files appear above once there are some.",
       },
       {
         target: "#toolLinks",

@@ -168,7 +168,7 @@ export default class Application {
       thumbnail: () => this.thumbnail(),
       saveStartIn: () => gameWorkFolder(storage),
       onChange: (state) => {
-        const where = state.fileName ?? (state.libraryId ? "browser library" : "not saved yet");
+        const where = state.fileName ?? (state.libraryId ? "studio library" : "not saved yet");
         $("#statFile").textContent = `${state.dirty ? "● " : ""}${where}`;
       },
     });
@@ -224,7 +224,6 @@ export default class Application {
     this.bindDrop();
     this.load({ name: DEFAULT_NAME, settings: { ...DEFAULT_SETTINGS }, images: [] });
     this.session.refresh();
-    this.files.bindLaunchQueue();
     this.ready = this.files.startup();
     this.mountGame(document.querySelector("#projectName")!, "#exportButton");
   }
@@ -715,7 +714,9 @@ export default class Application {
         const linked = tab.mode === "linked";
         option.disabled = !linked;
         option.textContent = linked ? `Send to ${tab.game.record.name}` : "Send to game";
-        option.dataset.hint = linked ? "where its gs2d.json says" : "open or join a game first";
+        option.dataset.hint = linked
+          ? "where its gs2d.json says"
+          : "open the tool from a game first";
       },
     });
   }

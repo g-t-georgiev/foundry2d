@@ -6,7 +6,6 @@ import { promisify } from "node:util";
 import { expect, test, type Download, type Page } from "@playwright/test";
 import {
   expectFirstRunTour,
-  expectLaunchedFileOpens,
   expectOneCopyPerFile,
   openApp,
   reloadAfterRecovery,
@@ -295,7 +294,7 @@ test("unsaved work survives a reload, and saved packs reopen from the start scre
   // Ctrl+S while typing commits the field and saves.
   await page.locator("#projectName").fill("heroes");
   await page.keyboard.press("Control+s");
-  await expect(page.locator("#statFile")).toHaveText("browser library");
+  await expect(page.locator("#statFile")).toHaveText("studio library");
   await page.locator('[data-command="open"]').click();
   await page
     .locator("project-browser")
@@ -689,14 +688,6 @@ test("in a live folder, a clip belongs to one drawing until that one gives it up
   expect(await names(page)).toEqual(expect.arrayContaining(["art/a", "turn/0", "turn/1"]));
   await write("b.aseprite", null);
   await expect.poll(() => names(page)).toEqual(["art/a"]);
-});
-
-test("a pack the installed app is launched with opens without the start screen", async ({
-  page,
-}) => {
-  await addSprites(page, BASIC);
-  await expectLaunchedFileOpens(page, "other.gs2dpack");
-  await expect(page.locator("#spriteCount")).toHaveText("4");
 });
 
 test("opening a file again and saving updates its copy in the browser", async ({ page }) => {

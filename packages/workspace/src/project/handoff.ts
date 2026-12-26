@@ -4,7 +4,7 @@ import type { ToolId } from "./tools";
 /*
  * Send to (roadmap 12.4): a tool hands files to another tool without the
  * user saving and opening them. The files wait in the shared browser
- * storage; a tool already open in another tab takes them at once (over a
+ * storage; a tool already open in another window takes them at once (over a
  * BroadcastChannel), otherwise the sender opens the target, which takes
  * them when it starts (`?handoff`).
  */

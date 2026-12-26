@@ -163,14 +163,11 @@ async function pick(command: string, args: Record<string, unknown>) {
   return handleOf(entry);
 }
 
-type LaunchConsumer = (params: { files: readonly FileHandleLike[] }) => void;
-
 /**
  * In the desktop app: gives the page the browser's file functions, through
  * the core. Call before opening storage. In a browser it does nothing.
- * `launches` is for the hub, which takes the files the app is started with.
  */
-export function installNative(options: { launches?: boolean } = {}): void {
+export function installNative(): void {
   if (!isNative()) return;
   setHandleReviver(reviveHandle);
   Object.assign(globalThis, {
@@ -185,20 +182,21 @@ export function installNative(options: { launches?: boolean } = {}): void {
         startIn: (o?.startIn as Partial<NativeFolder> | undefined)?.path ?? null,
       }),
   });
-  // The web view has a queue of its own, which stays empty here.
-  const launchQueue = {
-    setConsumer(consumer: LaunchConsumer) {
-      if (!options.launches) return;
-      const take = async () => {
-        for (const entry of await call<Entry[]>("take_launched")) {
-          consumer({ files: [handleOf(entry) as NativeFile] });
-        }
-      };
-      addEventListener("gs2d:launched", () => void take());
-      void take();
-    },
+}
+
+/**
+ * For the hub: calls `consumer` with every file the app is started with, now
+ * and while it runs (double-clicking a work file, "Open with").
+ */
+export function onLaunchedFiles(consumer: (file: FileHandleLike) => void): void {
+  if (!isNative()) return;
+  const take = async () => {
+    for (const entry of await call<Entry[]>("take_launched")) {
+      consumer(handleOf(entry) as NativeFile);
+    }
   };
-  Object.defineProperty(globalThis, "launchQueue", { value: launchQueue, configurable: true });
+  addEventListener("gs2d:launched", () => void take());
+  void take();
 }
 
 /**

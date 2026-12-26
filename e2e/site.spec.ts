@@ -1,5 +1,8 @@
 import { readFile } from "node:fs/promises";
+import { createServer, type ServerResponse } from "node:http";
+import type { AddressInfo } from "node:net";
 import { expect, test, type Page } from "@playwright/test";
+import { ldtkText, starterLdtk } from "../packages/contracts/src/ldtkStarter";
 import { runOption } from "./helpers";
 
 /**
@@ -73,7 +76,7 @@ test("new work starts from the hub, and saved work comes back to it", async ({ p
   await expect(page).toHaveURL(/\/levels\/$/);
   await expect(page.locator("project-browser dialog")).toBeHidden();
   await page.keyboard.press("Control+s");
-  await expect(page.locator("#statFile")).toContainText("browser");
+  await expect(page.locator("#statFile")).toContainText("studio library");
 
   await page.goto("./pixel/?new=16");
   await toolReady(page);
@@ -81,7 +84,7 @@ test("new work starts from the hub, and saved work comes back to it", async ({ p
   await page.locator("#spriteName").fill("hero");
   await page.locator("#spriteName").press("Enter");
   await page.keyboard.press("Control+s");
-  await expect(page.locator("#fileDisplay")).toContainText("browser");
+  await expect(page.locator("#fileDisplay")).toContainText("studio library");
 
   // Unsaved work in Packer.
   await page.goto("./packer/");
@@ -113,7 +116,7 @@ test("new work starts from the hub, and saved work comes back to it", async ({ p
   await cards.filter({ hasText: "hero" }).click();
   await toolReady(page);
   await expect(page.locator("#spriteName")).toHaveValue("hero");
-  await expect(page.locator("#fileDisplay")).toContainText("browser");
+  await expect(page.locator("#fileDisplay")).toContainText("studio library");
   await expect(page.locator("project-browser dialog")).toBeHidden();
 
   // Continue goes back to the unsaved pack.
@@ -127,7 +130,7 @@ test("new work starts from the hub, and saved work comes back to it", async ({ p
   await page.goto("./");
   await hubReady(page);
   await page.locator(".card-wrap", { hasText: "hero" }).hover();
-  await page.getByRole("button", { name: 'Delete "hero" from this browser' }).click();
+  await page.getByRole("button", { name: 'Delete "hero" from the studio' }).click();
   await expect(cards).toHaveText([/pacman/]);
 });
 
@@ -157,7 +160,7 @@ test("the tools share one browser storage", async ({ page }) => {
   await toolReady(page);
   await page.locator("#spriteName").fill("shared hero");
   await page.keyboard.press("Control+s");
-  await expect(page.locator("#fileDisplay")).toContainText("browser");
+  await expect(page.locator("#fileDisplay")).toContainText("studio library");
 
   await page.goto("./levels/");
   await toolReady(page);
@@ -186,66 +189,12 @@ test("the hub has its own first-run tour", async ({ page: shared }) => {
   await expect(card).toBeHidden();
 });
 
-test("storage: unused images and the copy from before Game Studio 2D can be removed", async ({
-  page,
-}) => {
-  page.on("dialog", (dialog) => void dialog.accept());
-  // An old database, as the tools wrote it before the rename.
-  await page.goto("./docs/");
-  await page.evaluate(async () => {
-    const request = indexedDB.open("foundry2d", 2);
-    request.onupgradeneeded = () => request.result.createObjectStore("projects", { keyPath: "id" });
-    await new Promise((resolve) => (request.onsuccess = resolve));
-    request.result.close();
-  });
+test("storage: what it keeps is said, and unused images can be removed", async ({ page }) => {
   await page.goto("./");
   await hubReady(page);
   await expect(page.locator("#storageUsage")).toContainText("used");
-  const legacy = page.getByRole("button", { name: "Remove the copy from before Game Studio 2D" });
-  await legacy.click();
-  await expect(page.locator("#storageMessage")).toHaveText("The old copy is removed.");
-  await expect(legacy).toBeHidden();
   await page.getByRole("button", { name: "Remove unused images" }).click();
   await expect(page.locator("#storageMessage")).toHaveText("Every stored image is in use.");
-});
-
-test("the installed studio opens any work file in its tool", async ({ page }) => {
-  // A level work file on "disk" (the browser's private file system).
-  await page.addInitScript(() => {
-    Object.assign(window, {
-      showSaveFilePicker: async () =>
-        (await navigator.storage.getDirectory()).getFileHandle("maze.gs2dlevel", { create: true }),
-    });
-    // Stands in for the launch queue: `?launch=name` hands that file over.
-    const name = new URLSearchParams(location.search).get("launch");
-    Object.defineProperty(window, "launchQueue", {
-      value: {
-        setConsumer(consumer: (params: { files: unknown[] }) => void) {
-          if (!name) return;
-          void navigator.storage
-            .getDirectory()
-            .then((root) => root.getFileHandle(name))
-            .then((handle) => consumer({ files: [handle] }));
-        },
-      },
-    });
-  });
-  await page.goto("./levels/");
-  await toolReady(page);
-  await page.keyboard.press("Control+Shift+s");
-  await expect(page.locator("#statFile")).toContainText("maze.gs2dlevel");
-
-  // Given to the studio: it goes to Levels.
-  await page.goto("./?launch=maze.gs2dlevel");
-  await expect(page).toHaveURL(/\/levels\/$/);
-  await toolReady(page);
-  await expect(page.locator("#statFile")).toContainText("maze.gs2dlevel");
-
-  // Given while Pixel is open (the app window shows a tool): Pixel passes it on.
-  await page.goto("./pixel/?launch=maze.gs2dlevel");
-  await expect(page).toHaveURL(/\/levels\/$/);
-  await toolReady(page);
-  await expect(page.locator("#statFile")).toContainText("maze.gs2dlevel");
 });
 
 test("the hub keeps the game's gs2d.json, and the tools check their exports against it", async ({
@@ -321,7 +270,7 @@ test("the hub keeps the game's gs2d.json, and the tools check their exports agai
   );
 
   // Forgotten, the hub asks for a gs2d.json again.
-  await page.goto("./");
+  await page.goto("./?game=arcade+maze+lab");
   await hubReady(page);
   await section.getByRole("button", { name: "Forget" }).click();
   await expect(section).toContainText("Open your game's folder");
@@ -393,7 +342,7 @@ test("a game's folder: its gs2d.json, its work files, and export on save", async
   expect((await read("assets/sprites/untitled.png")).length).toBeGreaterThan(0);
 
   // The hub lists the work files, and opens one in its tool.
-  await page.goto("./");
+  await page.goto("./?game=game");
   await hubReady(page);
   const files = section.locator(".game-files li");
   await expect(files).toHaveText([/art\/pacman\.gs2dlevel/, /art\/untitled\.aseprite/]);
@@ -402,7 +351,7 @@ test("a game's folder: its gs2d.json, its work files, and export on save", async
   await expect(page.locator("#projectName")).toHaveValue("pacman");
 });
 
-test("the hub opens LDtk and Aseprite files through the game's dev server", async ({ page }) => {
+test("the hub plays LDtk levels in the running game", async ({ page }) => {
   const plain = await readFile("packages/formats/tests/fixtures/aseprite/plain.aseprite");
   await page.addInitScript(() => {
     Object.assign(window, {
@@ -410,22 +359,43 @@ test("the hub opens LDtk and Aseprite files through the game's dev server", asyn
         (await navigator.storage.getDirectory()).getDirectoryHandle("ldtk-game", { create: true }),
     });
   });
-  // The dev server's plugin, which has its own tests.
-  const devServer = "http://localhost:4999";
-  let asked: unknown = null;
-  let running = false;
-  await page.route(`${devServer}/__gs2d/open`, async (route) => {
-    if (!running) return route.abort();
-    asked = route.request().postDataJSON();
-    await route.fulfill({
-      json: { opened: "levels/maze.ldtk" },
-      headers: { "Access-Control-Allow-Origin": "*" },
+  // Stands in for the game's dev server and its plugin, which have their own tests.
+  const studios = new Set<ServerResponse>();
+  const tell = (event: object) => {
+    for (const s of studios) s.write(`data: ${JSON.stringify(event)}\n\n`);
+  };
+  const asked: unknown[] = [];
+  const game = createServer((req, res) => {
+    res.setHeader("Access-Control-Allow-Origin", req.headers.origin ?? "");
+    if (req.method === "GET") {
+      res.writeHead(200, { "Content-Type": "text/event-stream" }).write(": linked\n\n");
+      studios.add(res);
+      return;
+    }
+    let body = "";
+    req.on("data", (chunk) => (body += String(chunk)));
+    req.on("end", () => {
+      const request = JSON.parse(body) as { id: string; level: string };
+      asked.push(request);
+      res.end("{}");
+      const ok = request.level !== "Broken";
+      tell({ type: "answer", page: 1, id: request.id, ok, message: ok ? "" : "It has no player." });
     });
   });
+  await new Promise<void>((done) => game.listen(0, "127.0.0.1", done));
+  const devServer = `http://127.0.0.1:${(game.address() as AddressInfo).port}`;
+  const project = ldtkText(
+    starterLdtk(
+      { version: 1, game: "Maze", contracts: { level: 2 }, assets: { level: "levels" } },
+      { level: "First", newId: () => crypto.randomUUID() }
+    )
+  );
+  const two = JSON.parse(project) as { levels: { identifier: string }[] };
+  two.levels.push({ ...two.levels[0], identifier: "Broken" });
   await page.goto("./");
   await hubReady(page);
   await page.evaluate(
-    async ({ devServer, bytes }) => {
+    async ({ devServer, bytes, ldtk }) => {
       const root = await navigator.storage.getDirectory();
       const game = await root.getDirectoryHandle("ldtk-game", { create: true });
       const put = async (dir: FileSystemDirectoryHandle, name: string, text: string) => {
@@ -448,30 +418,43 @@ test("the hub opens LDtk and Aseprite files through the game's dev server", asyn
       await drawing.close();
       // Read by the game directly, from its levels folder
       const levels = await game.getDirectoryHandle("levels", { create: true });
-      await put(levels, "maze.ldtk", "{}");
+      await put(levels, "maze.ldtk", ldtk);
     },
-    { devServer, bytes: [...plain] }
+    { devServer, bytes: [...plain], ldtk: JSON.stringify(two) }
   );
 
   const section = page.locator("#gameSection");
   await section.getByRole("button", { name: "Open game folder…" }).click();
   await expect(section.locator(".game-places")).toContainText("LDtk projects");
   const files = section.locator(".game-files li");
-  await expect(files).toHaveText([/Aseprite\s*art\/hero\.aseprite/, /LDtk\s*levels\/maze\.ldtk/]);
+  await expect(files).toHaveText([/Pixel\s*art\/hero\.aseprite/, /LDtk\s*levels\/maze\.ldtk/]);
 
-  const maze = files.filter({ hasText: "maze.ldtk" }).getByRole("button");
-  await maze.click();
-  await expect(section.getByRole("status")).toContainText("dev server doesn't answer");
-  running = true;
-  await maze.click();
-  await expect(section.getByRole("status")).toHaveText("Opening levels/maze.ldtk in LDtk.");
-  expect(asked).toEqual({ path: "levels/maze.ldtk" });
+  // Play is there while a game that plays levels runs.
+  const play = files.getByRole("button", { name: "Play levels/maze.ldtk in the game" });
+  await expect(section.locator("#runningGame")).toContainText("isn't running");
+  await expect(play).toBeHidden();
+  await expect.poll(() => studios.size).toBe(1);
+  const level = { file: "levels/maze.ldtk", level: "First" };
+  tell({ type: "hello", protocol: 1, game: "Maze", can: ["level"], level, page: 1 });
+  await expect(section.locator("#runningGame")).toHaveText("Maze plays First (levels/maze.ldtk).");
+  await play.click();
+  await expect(section.getByRole("status")).toHaveText("The game plays First.");
+  expect(asked).toMatchObject([{ type: "level", ...level }]);
+  await files.getByLabel("Level of levels/maze.ldtk").selectOption("Broken");
+  await play.click();
+  await expect(section.getByRole("status")).toHaveText(
+    "The game can't play Broken. It has no player."
+  );
+  tell({ type: "bye", page: 1 });
+  await expect(play).toBeHidden();
 
-  // Without Aseprite, Pixel opens the drawing.
-  await files.getByRole("button", { name: "Open art/hero.aseprite in Pixel" }).click();
+  // Nothing starts Aseprite from a browser: Pixel opens the drawing.
+  await files.filter({ hasText: "hero.aseprite" }).getByRole("button").click();
   await toolReady(page);
   await expect(page.locator("#spriteName")).toHaveValue("hero");
   await expect(page.locator("#fileDisplay")).toHaveText("hero.aseprite");
+  game.closeAllConnections();
+  game.close();
 });
 
 test("the hub checks a game and starts LDtk levels for it", async ({ page }) => {
@@ -541,7 +524,7 @@ test("the hub checks a game and starts LDtk levels for it", async ({ page }) => 
   const column = page.locator(".tool-column", { hasText: "LDtk" });
   await column.getByRole("button", { name: /New level file/ }).click();
   await expect(column.getByRole("status")).toHaveText(
-    "Wrote levels/level_1.ldtk; open it in LDtk."
+    "Wrote levels/level_1.ldtk. Open levels/level_1.ldtk from the game's folder yourself."
   );
   await expect(section.locator(".game-files")).toContainText("levels/level_1.ldtk");
   const first = (await levels())["level_1.ldtk"];
@@ -598,7 +581,7 @@ test("Send to: a sprite goes from Pixel to Packer and to Levels", async ({ page 
   await page.goto("./pixel/");
   await toolReady(page);
   await runOption(page, "#sendButton", "game");
-  await expect(page.locator("#messageDisplay")).toContainText("Open your game's folder");
+  await expect(page.locator("#messageDisplay")).toContainText("from your game's window");
 });
 
 test("Send to: a tool open in another tab takes what is sent at once", async ({
@@ -612,7 +595,7 @@ test("Send to: a tool open in another tab takes what is sent at once", async ({
   await toolReady(page);
   await runOption(page, "#sendButton", "packer");
   await expect(page.locator("#messageDisplay")).toContainText(
-    "Sent to Packer, open in another tab"
+    "Sent to Packer, open in another window"
   );
   await expect(page).toHaveURL(/\/pixel\/$/);
   await expect(packer.locator("#statMessage")).toContainText("From Pixel: Added 1 sprite");
@@ -720,9 +703,8 @@ test("game sessions: tabs work for the game in their address, detached work stay
   await toolReady(page);
   await expect(pixelName(page)).toHaveValue("solo");
   await expect(page.locator('#sendButton option[value="game"]')).toBeDisabled();
-  // A detached tab can join the open game; its own work stays for later.
-  await page.getByRole("button", { name: "Join maze-game" }).click();
-  await expect(page).toHaveURL(/\/pixel\/\?game=maze-game$/);
+  // Its game's work is there again under the game's address.
+  await page.goto("./pixel/?game=maze-game");
   await toolReady(page);
   await expect(pixelName(page)).toHaveValue("hero");
 
@@ -735,13 +717,19 @@ test("game sessions: tabs work for the game in their address, detached work stay
   await expect(cards.filter({ hasText: "hero" })).toContainText("for maze-game");
   await expect(cards.filter({ hasText: "solo" })).not.toContainText("for maze-game");
 
-  // Closing the game in the hub reaches the open tab, which stops writing into it.
-  await hub.locator("#gameSection").getByRole("button", { name: "Close game" }).click();
-  await expect(page.locator(".game-badge-warning")).toHaveText("maze-game isn't the open game");
-  await expect(page.locator('#sendButton option[value="game"]')).toBeDisabled();
-  await page.getByRole("button", { name: "Switch back to maze-game" }).click();
-  await expect(page.locator(".game-badge-name")).toHaveText("maze-game");
-  await hub.reload();
+  // The game's window lists only its own work; closing it leaves the start window.
+  await hub.goto("./?game=maze-game");
   await hubReady(hub);
-  await expect(hub.locator("#gameSection .game-name")).toHaveText("maze-game");
+  await expect(cards).toHaveCount(1);
+  await hub.locator("#gameSection").getByRole("button", { name: "Close game" }).click();
+  await expect(hub).toHaveURL(/\/$/);
+  await hubReady(hub);
+  await expect(hub.locator("#gameSection .game-name")).toHaveCount(0);
+  await expect(page.locator(".game-badge-name")).toHaveText("maze-game");
+
+  // Forgotten, the tool says so and stops writing into it.
+  await hub.getByRole("button", { name: "maze-game" }).click();
+  await hub.getByRole("button", { name: "Forget" }).click();
+  await expect(page.locator(".game-badge-warning")).toContainText("doesn't know");
+  await expect(page.locator('#sendButton option[value="game"]')).toBeDisabled();
 });

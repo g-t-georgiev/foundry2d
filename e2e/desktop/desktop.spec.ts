@@ -5,6 +5,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import process from "node:process";
 import { chromium, expect, test, type Browser, type Page } from "@playwright/test";
+import { createServer as createDevServer } from "vite-plus";
+import { ldtkText, starterLdtk } from "../../packages/contracts/src/ldtkStarter";
+import { gs2dStudioLink } from "../../packages/workspace/vite/studioLink";
 import { runOption } from "../helpers";
 
 const EXE = "apps/desktop/src-tauri/target/debug/gs2d-studio.exe";
@@ -46,7 +49,8 @@ async function start(...args: string[]): Promise<Page> {
       localStorage.setItem(`gs2d.tours.${app}`, JSON.stringify(["intro"]));
     }
   });
-  await hub.reload();
+  // A tool opening at the same time (a file the studio is started with) cancels a reload.
+  await expect(() => hub.reload()).toPass({ timeout: 10_000 });
   return hub;
 }
 
@@ -265,6 +269,72 @@ createServer((_, res) => res.end("the game")).listen(${port}, "localhost");`
   // Even when the studio is ended from outside.
   execFileSync("taskkill", ["/PID", String(app.pid), "/F"], { stdio: "ignore" });
   await expect.poll(answers).toBe("nothing");
+});
+
+test("a level plays in the running game, which hears about changed assets", async () => {
+  const contracts = join(process.cwd(), "packages/contracts/src/studioLink.ts");
+  writeFileSync(
+    join(game, "index.html"),
+    `<h1></h1><p></p><script type="module">
+import { connectStudio } from ${JSON.stringify(`/@fs/${contracts.replaceAll("\\", "/")}`)};
+let level = null;
+const studio = connectStudio(import.meta.hot, {
+  name: "Maze",
+  currentLevel: () => level,
+  playLevel(asked) {
+    level = asked;
+    document.querySelector("h1").textContent = asked.level;
+    studio.changed();
+  },
+  reloadAssets(paths) {
+    document.querySelector("p").textContent = paths.join();
+  },
+});
+</script>`
+  );
+  const server = await createDevServer({
+    configFile: false,
+    logLevel: "silent",
+    root: game,
+    optimizeDeps: { noDiscovery: true },
+    server: { port: 0, host: "127.0.0.1", fs: { strict: false }, watch: null },
+    plugins: [gs2dStudioLink()],
+  });
+  await server.listen();
+  const url = `http://127.0.0.1:${(server.httpServer!.address() as AddressInfo).port}`;
+  const levels = {
+    version: 1,
+    game: "Desk",
+    contracts: { level: 2 },
+    assets: { level: "levels" },
+    devServer: url,
+  } as const;
+  writeFileSync(join(game, "gs2d.json"), JSON.stringify(levels));
+  mkdirSync(join(game, "levels"));
+  const project = ldtkText(
+    starterLdtk(levels, { level: "First", newId: () => crypto.randomUUID() })
+  );
+  writeFileSync(join(game, "levels/maze.ldtk"), project);
+
+  const player = await chromium.launch();
+  try {
+    const page = await player.newPage();
+    await page.goto(url);
+    const hub = await start();
+    await openGame(hub);
+    await expect(hub.locator("#runningGame")).toHaveText("Maze is running.");
+    await hub.getByRole("button", { name: "Play levels/maze.ldtk in the game" }).click();
+    await expect(page.locator("h1")).toHaveText("First");
+    await expect(hub.locator("#runningGame")).toHaveText("Maze plays First (levels/maze.ldtk).");
+
+    writeFileSync(join(game, "levels/maze.ldtk"), `${project}\n`);
+    await expect(page.locator("p")).toHaveText("levels/maze.ldtk");
+    await page.close();
+    await expect(hub.locator("#runningGame")).toContainText("isn't running");
+  } finally {
+    await player.close();
+    await server.close();
+  }
 });
 
 test("a file the studio is started with opens in its tool, also when it runs already", async () => {

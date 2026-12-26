@@ -395,3 +395,14 @@ button.template {
 .game-work {
   margin-bottom: 0.5rem;
 }
+
+/* Play beside an LDtk project, while the game runs. */
+.game-play {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.game-play[hidden] {
+  display: none;
+}

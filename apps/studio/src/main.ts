@@ -1,23 +1,14 @@
 /// <reference types="vite/client" />
 import {
-  LEGACY_DB_NAME,
   pruneUnusedAssets,
   type ProjectMeta,
   type RecentFileRecord,
   type Storage,
 } from "@gs2d/core";
-import {
-  el,
-  isDesktop,
-  registerAppUpdates,
-  setupAppHelp,
-  type GuidedTour,
-  type HelpButton,
-} from "@gs2d/ui";
+import { el, setupAppHelp, type GuidedTour, type HelpButton } from "@gs2d/ui";
 import {
   ensurePermission,
   installNative,
-  isNative,
   isNativeFolder,
   openStudioStorage,
   sendFileToTool,
@@ -25,6 +16,7 @@ import {
   type FileHandleLike,
   currentGame,
   onGameChange,
+  onLaunchedFiles,
 } from "@gs2d/workspace";
 import { GameSection } from "./game";
 import { TOURS } from "./help";
@@ -65,7 +57,7 @@ interface Unsaved {
   game: { id: string; name: string } | null;
 }
 
-/** The active game's id: links to the tools carry it (`?game=`), so they work for it. */
+/** This window's game: links to the tools carry it (`?game=`), so they work for it. */
 let activeGameId: string | null = null;
 /** The Game section, once it is there; New asks it whether the open game reads LDtk. */
 let game: GameSection | null = null;
@@ -88,7 +80,7 @@ async function unsavedWork(storage: Storage): Promise<Unsaved[]> {
       };
       const name = typeof snapshot.data?.name === "string" ? snapshot.data.name : "untitled";
       const where =
-        snapshot.fileName ?? (snapshot.libraryId ? "saved in this browser" : "never saved");
+        snapshot.fileName ?? (snapshot.libraryId ? "saved in the studio" : "never saved");
       found.push({ tool, name, where, game });
     } catch {
       // An unreadable snapshot: the tool ignores it too.
@@ -240,7 +232,7 @@ class Library {
     empty.hidden = shown.length > 0;
     empty.textContent = this.projects.length
       ? "Nothing matches."
-      : "Nothing saved in this browser yet. Ctrl+S in a tool keeps work here.";
+      : "Nothing saved in the studio yet. Ctrl+S in a tool keeps work here.";
     $("#libraryList").replaceChildren(...shown.map((p) => this.card(p)));
   }
 
@@ -251,7 +243,7 @@ class Library {
     const remove = el("button", {
       className: "btn btn-icon btn-small remove",
       textContent: "✕",
-      title: `Delete "${project.name}" from this browser`,
+      title: `Delete "${project.name}" from the studio`,
     });
     remove.setAttribute("aria-label", remove.title);
     remove.addEventListener("click", () => void this.remove(project));
@@ -273,7 +265,7 @@ class Library {
   }
 
   private async remove(project: ProjectMeta): Promise<void> {
-    if (!confirm(`Delete "${project.name}" from this browser? Files on disk are not affected.`)) {
+    if (!confirm(`Delete "${project.name}" from the studio? Files on disk are not affected.`)) {
       return;
     }
     await this.storage.projects.delete(project.id);
@@ -321,14 +313,6 @@ async function openRecent(record: RecentFileRecord, tool: Tool): Promise<void> {
   location.href = toolUrl(tool.id, { kind: "recent", id: record.id }, record.game ?? activeGameId);
 }
 
-async function legacyDatabaseExists(): Promise<boolean> {
-  try {
-    return ((await indexedDB.databases?.()) ?? []).some((d) => d.name === LEGACY_DB_NAME);
-  } catch {
-    return false;
-  }
-}
-
 async function renderStorage(storage: Storage): Promise<void> {
   let usage = "";
   try {
@@ -341,12 +325,11 @@ async function renderStorage(storage: Storage): Promise<void> {
   }
   $("#storageUsage").textContent =
     storage.kind === "memory"
-      ? "Browser storage is unavailable (private mode?): work saved here is lost on reload. Save to files."
-      : `${usage} Projects, images, recent files and unsaved work are kept in this browser for every tool.`;
-  $("#removeLegacy").hidden = !(await legacyDatabaseExists());
+      ? "The studio's storage is unavailable: work saved here is lost on reload. Save to files."
+      : `${usage} Projects, images, recent files and unsaved work are kept by the studio for every tool.`;
 }
 
-function bindStorage(storage: Storage, library: Library): void {
+function bindStorage(storage: Storage): void {
   const message = $("#storageMessage");
   $("#pruneAssets").addEventListener("click", () => {
     void pruneUnusedAssets(storage).then(async (removed) => {
@@ -356,87 +339,42 @@ function bindStorage(storage: Storage, library: Library): void {
       await renderStorage(storage);
     });
   });
-  $("#removeLegacy").addEventListener("click", () => {
-    const sure = confirm(
-      "Remove the browser storage from before Game Studio 2D? Its work was copied into the studio when it first opened; this removes only the old copy."
-    );
-    if (!sure) return;
-    const request = indexedDB.deleteDatabase(LEGACY_DB_NAME);
-    request.onsuccess = () => {
-      message.textContent = "The old copy is removed.";
-      void renderStorage(storage).then(() => library.load());
-    };
-    request.onblocked = () => {
-      message.textContent = "Close the other tabs of the tools first, then try again.";
-    };
-  });
 }
 
-/** The game a launched file is for: on the desktop, the one whose folder it is in. */
+/** The game a launched file is for: the one whose folder it is in. */
 async function gameOfFile(storage: Storage, file: FileHandleLike): Promise<string | null> {
-  if (!isNative()) return activeGameId;
   for (const { id, handle } of await storage.games.list()) {
     if (isNativeFolder(handle) && (await handle.resolve(file))) return id;
   }
   return null;
 }
 
-/** On the desktop a game's window lists that game's work; the start window lists everything. */
-const isListed = (game: string | null | undefined) =>
-  !isNative() || !activeGameId || game === activeGameId;
+/** A game's window lists that game's work; the start window lists everything. */
+const isListed = (game: string | null | undefined) => !activeGameId || game === activeGameId;
 
-/**
- * The installed studio handles every work-file type: a file it is opened
- * with goes to its tool. Files of other kinds are named in the status line.
- */
-function bindLaunchQueue(storage: Storage): void {
-  const queue = (
-    globalThis as {
-      launchQueue?: {
-        setConsumer(consumer: (params: { files: readonly FileHandleLike[] }) => void): void;
-      };
-    }
-  ).launchQueue;
-  queue?.setConsumer((params) => {
-    const [first] = params.files;
-    if (!first) return;
-    const tool = toolForFile(first.name);
-    if (!tool) {
-      $("#storageMessage").textContent = `${first.name} isn't a Game Studio 2D work file.`;
-      return;
-    }
-    void gameOfFile(storage, first)
-      .then((game) => sendFileToTool(storage, first, tool, new URL("./", location.href), game))
-      .then((url) => location.assign(url));
-  });
-}
-
-/**
- * The tools' offline copies: the installed studio is one app, so its first
- * visit gets every tool ready to work without a network.
- */
-function prepareToolsOffline(): void {
-  if (!import.meta.env.PROD || isDesktop() || !("serviceWorker" in navigator)) return;
-  for (const folder of [...TOOLS.map((t) => t.id), "docs"]) {
-    void navigator.serviceWorker
-      .register(`./${folder}/sw.js`, { scope: `./${folder}/` })
-      .catch(() => undefined);
+/** A file the app is started with goes to its tool; other kinds are named in the status line. */
+function openLaunched(storage: Storage, file: FileHandleLike): void {
+  const tool = toolForFile(file.name);
+  if (!tool) {
+    $("#storageMessage").textContent = `${file.name} isn't a Game Studio 2D work file.`;
+    return;
   }
+  void gameOfFile(storage, file)
+    .then((game) => sendFileToTool(storage, file, tool, new URL("./", location.href), game))
+    .then((url) => location.assign(url));
 }
 
-installNative({ launches: true });
-registerAppUpdates({ enabled: import.meta.env.PROD, appName: "Game Studio 2D" });
-prepareToolsOffline();
+installNative();
 
 const storage = await openStudioStorage();
 activeGameId = (await currentGame(storage))?.record.id ?? null;
-bindLaunchQueue(storage);
+onLaunchedFiles((file) => openLaunched(storage, file));
 renderToolLinks();
 renderNew();
 const library = new Library(storage);
-bindStorage(storage, library);
+bindStorage(storage);
 
-/** The active game changed (here or in another tab): every link follows it. */
+/** A game changed (here or in another window): every link follows it. */
 async function gameChanged(): Promise<void> {
   activeGameId = (await currentGame(storage))?.record.id ?? null;
   renderToolLinks();

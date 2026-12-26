@@ -32,7 +32,7 @@ import {
   type GameFile,
   sendToGame,
   addressGameId,
-  linkedGame,
+  currentGame,
   mountGameBadge,
 } from "@gs2d/workspace";
 import { AsepriteError } from "@gs2d/formats";
@@ -247,7 +247,7 @@ export default class Application implements ApplicationContext {
       saveStartIn: () => gameWorkFolder(storage),
       onChange: (state) =>
         this.ui.updateFileState(
-          `${state.dirty ? "● " : ""}${state.fileName ?? (state.copyOf ? `copy of ${state.copyOf}` : state.libraryId ? "browser library" : "not saved yet")}`
+          `${state.dirty ? "● " : ""}${state.fileName ?? (state.copyOf ? `copy of ${state.copyOf}` : state.libraryId ? "studio library" : "not saved yet")}`
         ),
     });
     this.session.installUnloadGuard();
@@ -314,7 +314,6 @@ export default class Application implements ApplicationContext {
 
     this.showFrame(true);
     this.session.refresh();
-    this.files.bindLaunchQueue();
     this.ready = this.files.startup();
     this.mountGame(document.querySelector("#spriteName")!, "#sendButton");
   }
@@ -463,7 +462,7 @@ export default class Application implements ApplicationContext {
 
   /** The clips this tab's game asks for that have no tag here yet, to pick a name from. */
   private async missingClips(): Promise<string[]> {
-    const game = await linkedGame(this.session.storage).catch(() => null);
+    const game = await currentGame(this.session.storage).catch(() => null);
     const clips = game?.manifest?.requires?.animation?.clips ?? [];
     return clips.filter((clip) => !this.sprite.tags.some((t) => t.name === clip));
   }
@@ -812,7 +811,9 @@ export default class Application implements ApplicationContext {
         const linked = tab.mode === "linked";
         option.disabled = !linked;
         option.textContent = linked ? `Send to ${tab.game.record.name}` : "Send to game";
-        option.dataset.hint = linked ? "where its gs2d.json says" : "open or join a game first";
+        option.dataset.hint = linked
+          ? "where its gs2d.json says"
+          : "open the tool from a game first";
       },
     });
   }

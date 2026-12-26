@@ -1,4 +1,4 @@
-import { afterEach, describe, it, expect, vi } from "vite-plus/test";
+import { describe, it, expect } from "vite-plus/test";
 import { MemoryStorage } from "@gs2d/core";
 import { ProjectSession } from "../src/project/ProjectSession";
 import { ProjectFiles, type StartScreenData } from "../src/project/ProjectFiles";
@@ -96,7 +96,7 @@ describe("ProjectFiles", () => {
     const t = setup();
     t.edit([1, 2, 3]);
     await t.files.save();
-    expect(t.messages.at(-1)).toBe("Saved in this browser");
+    expect(t.messages.at(-1)).toBe("Saved in the studio");
 
     await t.files.showBrowser();
     const screen = t.screens.at(-1)!;
@@ -124,7 +124,7 @@ describe("ProjectFiles", () => {
     await t.files.openLibrary("broken");
     expect(t.messages.at(-1)).toBe("Not a doc.");
     await t.files.openLibrary("missing");
-    expect(t.messages.at(-1)).toBe("That doc is no longer in this browser.");
+    expect(t.messages.at(-1)).toBe("That doc is no longer in the studio.");
   });
 
   it("deletes from the library after confirming, then refreshes the start screen", async () => {
@@ -132,7 +132,7 @@ describe("ProjectFiles", () => {
     await t.files.save();
     const [meta] = await t.session.listLibrary();
     await t.files.deleteLibrary(meta.id);
-    expect(t.prompts.at(-1)).toMatch(/Delete "maze" from this browser\?/);
+    expect(t.prompts.at(-1)).toMatch(/Delete "maze" from the studio\?/);
     expect(t.deleted).toEqual([meta.id]);
     expect(await t.session.listLibrary()).toHaveLength(0);
     expect(t.screens.at(-1)?.library).toEqual([]);
@@ -155,69 +155,6 @@ describe("ProjectFiles", () => {
     await fresh.files.startup();
     // Saved work is on the studio's hub and in Open (Ctrl+O), not in the way (item 45).
     expect(fresh.screens).toHaveLength(0);
-  });
-});
-
-describe("files the installed app is launched with", () => {
-  type Consumer = (params: { files: unknown[] }) => void;
-  let consumer: Consumer = () => {};
-  const stubQueue = () =>
-    vi.stubGlobal("launchQueue", { setConsumer: (c: Consumer) => (consumer = c) });
-  const launch = (name: string, content = JSON.stringify({ name: "launched", cells: [7] })) =>
-    consumer({
-      files: [{ kind: "file", name, getFile: () => Promise.resolve(new File([content], name)) }],
-    });
-  afterEach(() => vi.unstubAllGlobals());
-
-  /** Storage with a saved project, so startup has something to offer. */
-  async function saved() {
-    const t = setup();
-    await t.files.save();
-    return t.storage;
-  }
-
-  it("open instead of the start screen", async () => {
-    stubQueue();
-    const t = setup({ storage: await saved() });
-    t.files.bindLaunchQueue();
-    launch("a.test.json");
-    await t.files.startup();
-    expect(t.current().name).toBe("launched");
-    expect(t.session.state).toMatchObject({ fileName: "a.test.json", dirty: false });
-    expect(t.screens).toHaveLength(0);
-    expect(t.prompts).toHaveLength(0);
-  });
-
-  it("close the start screen when they come later, unless they can't be read", async () => {
-    stubQueue();
-    const t = setup({ storage: await saved() });
-    t.files.bindLaunchQueue();
-    await t.files.startup();
-    // Opened with Ctrl+O; it never opens by itself.
-    expect(t.startScreenShown()).toBe(false);
-    await t.files.showBrowser();
-    expect(t.startScreenShown()).toBe(true);
-    launch("bad.test.json", "{}");
-    await vi.waitFor(() => expect(t.messages.at(-1)).toBe("Not a doc."));
-    expect(t.startScreenShown()).toBe(true);
-    launch("a.test.json");
-    await vi.waitFor(() => expect(t.startScreenShown()).toBe(false));
-    expect(t.current().name).toBe("launched");
-  });
-
-  it("ask before they replace restored unsaved work", async () => {
-    const before = setup();
-    before.edit([4, 5]);
-    await before.session.flushRecovery();
-    for (const confirm of [false, true]) {
-      stubQueue();
-      const t = setup({ storage: before.storage, confirm });
-      t.files.bindLaunchQueue();
-      launch("a.test.json");
-      await t.files.startup();
-      expect(t.prompts).toHaveLength(1);
-      expect(t.current().cells).toEqual(confirm ? [7] : [4, 5]);
-    }
   });
 });
 

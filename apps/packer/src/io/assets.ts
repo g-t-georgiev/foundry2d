@@ -28,7 +28,8 @@ export async function internalizeSprites(json: unknown, assets: AssetStore): Pro
   for (const sprite of spritesOf(copy)) {
     if (!isAssetRef(sprite.image)) continue;
     const dataUrl = await loadDataUrl(sprite.image, assets);
-    if (dataUrl === null) throw new PackFormatError("A sprite is missing from browser storage.");
+    if (dataUrl === null)
+      throw new PackFormatError("A sprite is missing from the studio's storage.");
     sprite.image = dataUrl;
   }
   return copy;

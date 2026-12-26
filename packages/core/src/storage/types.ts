@@ -97,12 +97,10 @@ export interface GameRecord {
   /** Where it came from: a `FileSystemFileHandle` (a folder's handle from 12.3), or null. */
   handle: unknown;
   openedAt: number;
-  /** Closed in the hub: kept in the list, but no longer the active game (roadmap 13.3). */
-  closed?: boolean;
 }
 
 export interface GameStore {
-  /** Most recently opened first; the first one not closed is the active game. */
+  /** Most recently opened first. */
   list(): Promise<GameRecord[]>;
   put(record: GameRecord): Promise<void>;
   delete(id: string): Promise<void>;

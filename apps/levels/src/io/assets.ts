@@ -36,7 +36,7 @@ export async function internalizeAssets(json: unknown, assets: AssetStore): Prom
     if (!isAssetRef(url)) continue;
     const dataUrl = await loadDataUrl(url, assets);
     if (dataUrl === null) {
-      throw new ProjectFormatError("A tileset image is missing from browser storage.");
+      throw new ProjectFormatError("A tileset image is missing from the studio's storage.");
     }
     tileset.image!.dataUrl = dataUrl;
   }

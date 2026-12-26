@@ -79,51 +79,6 @@ export async function reloadAfterRecovery(page: Page): Promise<void> {
 }
 
 /**
- * Saves the open work in the browser, then starts the app with a copy of it
- * as a file double-clicked in the OS: first at startup, then while the start
- * screen is open. Either way the file is what the user sees.
- */
-export async function expectLaunchedFileOpens(page: Page, name: string): Promise<void> {
-  const state = () => page.evaluate(() => window.foundry!.session.state);
-  const dialog = page.locator("project-browser dialog");
-  await page.keyboard.press("Control+s");
-  await expect.poll(async () => (await state()).libraryId).not.toBeNull();
-  const content = await page.evaluate(() =>
-    JSON.stringify(
-      (
-        window.foundry!.session as unknown as { options: { serialize(): unknown } }
-      ).options.serialize()
-    )
-  );
-  // Stands in for the launch queue of an installed app.
-  await page.addInitScript(
-    ({ name, content }) => {
-      const file = new File([content], name);
-      const handle = { kind: "file", name, getFile: () => Promise.resolve(file) };
-      const setConsumer = (consumer: (params: { files: unknown[] }) => void) => {
-        const launch = () => consumer({ files: [handle] });
-        Object.assign(window, { launchNow: launch });
-        if (location.search === "?launched") launch();
-      };
-      Object.defineProperty(window, "launchQueue", { value: { setConsumer } });
-    },
-    { name, content }
-  );
-
-  await page.goto("./?launched");
-  await expect.poll(async () => (await state()).fileName).toBe(name);
-  await expect(dialog).toBeHidden();
-
-  await page.goto("./");
-  await page.waitForFunction(() => window.foundry !== undefined);
-  await page.keyboard.press("Control+o");
-  await expect(dialog).toBeVisible();
-  await page.evaluate(() => (window as unknown as { launchNow(): void }).launchNow());
-  await expect.poll(async () => (await state()).fileName).toBe(name);
-  await expect(dialog).toBeHidden();
-}
-
-/**
  * Saves the open work as a file, reloads, opens that file again and saves:
  * the file's copy in the browser is updated, not added again.
  */

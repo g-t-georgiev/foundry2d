@@ -2,7 +2,6 @@ import { Buffer } from "node:buffer";
 import { expect, test, type Page } from "@playwright/test";
 import {
   expectFirstRunTour,
-  expectLaunchedFileOpens,
   expectOneCopyPerFile,
   drag,
   openApp,
@@ -465,15 +464,8 @@ test("Ctrl+S while typing the name commits it and saves", async ({ page }) => {
   await openApp(page);
   await page.locator("#projectName").fill("renamed");
   await page.keyboard.press("Control+s");
-  await expect(page.locator("#statFile")).toHaveText("browser library");
+  await expect(page.locator("#statFile")).toHaveText("studio library");
   await expect(page).toHaveTitle(/^renamed/);
-});
-
-test("a project the installed app is launched with opens without the start screen", async ({
-  page,
-}) => {
-  await openApp(page);
-  await expectLaunchedFileOpens(page, "other.gs2dlevel");
 });
 
 test("opening a file again and saving updates its copy in the browser", async ({ page }) => {
@@ -483,53 +475,4 @@ test("opening a file again and saving updates its copy in the browser", async ({
 
 test("a first-run tour shows the app, and the Help menu brings it back", async ({ page }) => {
   await expectFirstRunTour(page);
-});
-
-test("work kept in the browser before Game Studio 2D is carried over", async ({ page }) => {
-  // Any page of the site without the app, so nothing opens the databases yet.
-  await page.goto("./presets/README.md");
-  await page.evaluate(async () => {
-    const request = indexedDB.open("foundry2d", 2);
-    request.onupgradeneeded = () => {
-      const db = request.result;
-      db.createObjectStore("recovery");
-      db.createObjectStore("projects", { keyPath: "id" }).createIndex("app", "app");
-      db.createObjectStore("assets", { keyPath: "hash" });
-      db.createObjectStore("recentFiles", { keyPath: "id" }).createIndex("app", "app");
-    };
-    const db = await new Promise<IDBDatabase>((resolve, reject) => {
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error ?? new Error("open failed"));
-    });
-    const tx = db.transaction("projects", "readwrite");
-    // Under the old app id "level".
-    tx.objectStore("projects").put({
-      id: "old-1",
-      app: "level",
-      name: "old maze",
-      createdAt: 1,
-      updatedAt: 2,
-      data: {},
-    });
-    await new Promise((resolve) => (tx.oncomplete = resolve));
-    db.close();
-  });
-  await openApp(page);
-  const browser = page.locator("project-browser");
-  await page.keyboard.press("Control+o");
-  await expect(browser.locator("dialog")).toBeVisible();
-  await expect(browser.getByRole("button", { name: /^old maze/ })).toBeVisible();
-  // Copied once: the old database stays as it was, the new one has the project.
-  const counts = await page.evaluate(async () => {
-    const count = (name: string) =>
-      new Promise<number>((resolve) => {
-        const request = indexedDB.open(name);
-        request.onsuccess = () => {
-          const req = request.result.transaction("projects").objectStore("projects").count();
-          req.onsuccess = () => resolve(req.result);
-        };
-      });
-    return [await count("foundry2d"), await count("gs2d")];
-  });
-  expect(counts).toEqual([1, 1]);
 });

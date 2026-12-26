@@ -20,7 +20,7 @@ import {
   ProjectFiles,
   ProjectSession,
   Workspace,
-  linkedGame,
+  currentGame,
   downloadBlob,
   editorBlock,
   gameExportNote,
@@ -266,7 +266,7 @@ export default class Application {
       thumbnail: () => renderProjectThumbnail(this.project),
       saveStartIn: () => gameWorkFolder(storage),
       onChange: (state) => {
-        const where = state.fileName ?? (state.libraryId ? "browser library" : "not saved yet");
+        const where = state.fileName ?? (state.libraryId ? "studio library" : "not saved yet");
         $("#statFile").textContent = `${state.dirty ? "● " : ""}${where}`;
       },
     });
@@ -345,7 +345,6 @@ export default class Application {
     // Only refresh the title here: resetIdentity() would discard the recovery
     // snapshot that startup() is about to restore.
     this.session.refresh();
-    this.files.bindLaunchQueue();
     this.ready = this.files.startup();
     this.mountGame(document.querySelector("#projectName")!, "#exportButton");
   }
@@ -817,7 +816,7 @@ export default class Application {
     const encoder = new TextEncoder();
     const json = (value: unknown) => encoder.encode(contractJson(value));
     const base = this.exportBaseName(level);
-    const game = (await linkedGame(this.session.storage))?.manifest ?? null;
+    const game = (await currentGame(this.session.storage))?.manifest ?? null;
     // Files are named as the current game's gs2d.json says, when there is one.
     const fileName = (kind: "level" | "spritesheet", id: string, fallback: string) => {
       const place = game && assetPlace(game, kind);
@@ -1450,7 +1449,9 @@ export default class Application {
         const linked = tab.mode === "linked";
         option.disabled = !linked;
         option.textContent = linked ? `Send to ${tab.game.record.name}` : "Send to game";
-        option.dataset.hint = linked ? "where its gs2d.json says" : "open or join a game first";
+        option.dataset.hint = linked
+          ? "where its gs2d.json says"
+          : "open the tool from a game first";
       },
     });
   }

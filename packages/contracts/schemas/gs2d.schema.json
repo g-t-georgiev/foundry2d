@@ -86,7 +86,7 @@
         },
         "devServer": {
           "type": "string",
-          "description": "The game's dev server on this computer, e.g. \"http://localhost:3000\". The hub asks it to open design files in their desktop programs (the `gs2dOpenFiles` Vite plugin)."
+          "description": "The game's dev server on this computer, e.g. \"http://localhost:3000\". The hub starts it, and plays levels in the game through it (the `gs2dStudioLink` Vite plugin)."
         },
         "requires": {
           "$ref": "#/definitions/Requirements",

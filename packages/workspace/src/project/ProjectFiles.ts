@@ -10,7 +10,7 @@ import {
   type Handoff,
 } from "./handoff";
 import { withGame } from "./gameSession";
-import { sendFileToTool, toolForFile, type ToolId } from "./tools";
+import type { ToolId } from "./tools";
 
 /** What the start screen shows (structurally the `<project-browser>` data). */
 export interface StartScreenData {
@@ -68,7 +68,7 @@ export interface ProjectFilesOptions<Project> {
   receiveFiles?(handoff: Handoff): Promise<string>;
   /** Extra clean-up after a library project is deleted (e.g. pruning assets). */
   afterDelete?(id: string): Promise<void>;
-  /** Renames the open project (used by "Save a copy in this browser"). */
+  /** Renames the open project (used by "Save a copy in the studio"). */
   setName?(name: string): void;
   /** Asks for a name (default `window.prompt`); `null` cancels. */
   promptName?(message: string, initial: string): string | null;
@@ -144,7 +144,6 @@ async function storageUsage(): Promise<string | undefined> {
 export class ProjectFiles<Project> {
   /** Set once `startup` is done; files launched before that wait for it. */
   private started = false;
-  private launched: FileHandleLike | null = null;
 
   constructor(private readonly options: ProjectFilesOptions<Project>) {}
 
@@ -191,58 +190,8 @@ export class ProjectFiles<Project> {
     await this.session.adoptFile(opened.name, handle, { copyOnly: losses.length > 0 });
     const name = handle?.name ?? opened.name;
     this.options.notify(losses.length ? `Opened a copy of ${name}` : `Opened ${name}`);
-    // Nobody picked a launched file there, so the start screen may still be open.
     this.options.startScreen.close();
     if (losses.length) this.options.showLosses?.(name, losses);
-  }
-
-  /** Opens a file handed over by the OS (an installed app's file handler). */
-  async openHandle(handle: FileHandleLike): Promise<void> {
-    if (!this.confirmDiscard(this.openAction)) return;
-    await this.attempt(async () => {
-      const opened = await this.session.readHandle(handle);
-      await this.adopt(opened, opened.handle);
-    });
-  }
-
-  /**
-   * Opens the files the OS launches an installed app with (double-clicking a
-   * work file, "Open with"). Uses the Launch Handler API where the browser
-   * has it (Chromium on desktop); elsewhere this does nothing. Call before
-   * `startup()`, which opens a file launched by then instead of showing the
-   * start screen.
-   */
-  bindLaunchQueue(): void {
-    const queue = (
-      globalThis as {
-        launchQueue?: {
-          setConsumer(consumer: (params: { files: readonly FileHandleLike[] }) => void): void;
-        };
-      }
-    ).launchQueue;
-    queue?.setConsumer((params) => {
-      const [first] = params.files;
-      if (!first) return;
-      // The installed studio may show this tool when another tool's file arrives.
-      const tool = toolForFile(first.name);
-      if (tool && tool !== this.session.app) {
-        void this.sendToTool(first, tool);
-        return;
-      }
-      if (this.started) void this.openHandle(first);
-      else this.launched = first;
-    });
-  }
-
-  /** Opens another tool's file in that tool (the tools are folders of one site). */
-  private async sendToTool(handle: FileHandleLike, tool: Parameters<typeof sendFileToTool>[2]) {
-    const url = await sendFileToTool(
-      this.session.storage,
-      handle,
-      tool,
-      new URL("../", location.href)
-    );
-    location.assign(url);
   }
 
   async openRecent(id: string): Promise<void> {
@@ -262,7 +211,7 @@ export class ProjectFiles<Project> {
     await this.attempt(async () => {
       const opened = await this.session.openFromLibrary(id);
       if (!opened) {
-        this.options.notify(`That ${this.options.noun.one} is no longer in this browser.`, 4000);
+        this.options.notify(`That ${this.options.noun.one} is no longer in the studio.`, 4000);
         return;
       }
       this.options.load(this.options.parse(opened));
@@ -271,11 +220,11 @@ export class ProjectFiles<Project> {
     });
   }
 
-  /** Removes a project from the browser library (files on disk are untouched). */
+  /** Removes a project from the studio library (files on disk are untouched). */
   async deleteLibrary(id: string): Promise<void> {
     const projects = await this.session.listLibrary();
     const name = projects.find((p) => p.id === id)?.name ?? `this ${this.options.noun.one}`;
-    if (!this.confirm(`Delete "${name}" from this browser? Files on disk are not affected.`)) {
+    if (!this.confirm(`Delete "${name}" from the studio? Files on disk are not affected.`)) {
       return;
     }
     await this.session.deleteFromLibrary(id);
@@ -309,16 +258,16 @@ export class ProjectFiles<Project> {
 
   // ------------------------------------------------------------------ save
 
-  /** Ctrl+S: saves to the browser library and, if bound, back to the file. */
+  /** Ctrl+S: saves to the studio library and, if bound, back to the file. */
   async save(): Promise<void> {
     try {
       await this.session.save();
       const { fileName, copyOf } = this.session.state;
       const saved = fileName
-        ? `Saved to ${fileName} and the browser library`
+        ? `Saved to ${fileName} and the studio library`
         : copyOf
-          ? `Saved in this browser; ${copyOf} stays as it was`
-          : "Saved in this browser";
+          ? `Saved in the studio; ${copyOf} stays as it was`
+          : "Saved in the studio";
       this.options.notify(saved);
       await this.exportToGame(saved);
     } catch (error) {
@@ -327,20 +276,20 @@ export class ProjectFiles<Project> {
   }
 
   /**
-   * "Save as" into the browser library: asks for a name, then saves the open
+   * "Save as" into the studio library: asks for a name, then saves the open
    * project as a new library entry and continues working on that copy (the
    * original entry or file stays as it was).
    */
   async saveCopyInBrowser(currentName: string): Promise<void> {
     const ask = this.options.promptName ?? ((message, initial) => window.prompt(message, initial));
-    const name = ask("Save a copy in this browser as:", `${currentName} copy`)?.trim();
+    const name = ask("Save a copy in the studio as:", `${currentName} copy`)?.trim();
     if (!name) return;
     this.options.setName?.(name);
     this.session.detachForCopy();
     this.session.markDirty();
     try {
       await this.session.save();
-      this.options.notify(`Saved a copy as "${name}" in this browser`);
+      this.options.notify(`Saved a copy as "${name}" in the studio`);
     } catch (error) {
       this.reportSaveError(error);
     }
@@ -392,7 +341,7 @@ export class ProjectFiles<Project> {
       usage,
       warning:
         this.session.storage.kind === "memory"
-          ? `Browser storage is unavailable (private mode?). ${noun.title} saved here are lost on reload; use Save as file.`
+          ? `The studio's storage is unavailable. ${noun.title} saved here are lost on reload; use Save as file.`
           : undefined,
     });
   }
@@ -400,8 +349,7 @@ export class ProjectFiles<Project> {
   /**
    * Restores unsaved work from the last session; otherwise the tool starts
    * with a new blank project. Work started before storage answered is never
-   * replaced. A file the app was launched with, or what the address asks for
-   * (`entry`, see `readEntry`), comes last, asking first when there is
+   * replaced. What the address asks for (`entry`, see `readEntry`) comes last, asking first when there is
    * unsaved work. The start screen never opens by itself (roadmap item 45):
    * saved work is on the studio's hub and in Open (Ctrl+O).
    */
@@ -411,10 +359,7 @@ export class ProjectFiles<Project> {
       await this.restoreUnsaved();
     } finally {
       this.started = true;
-      const launched = this.launched;
-      this.launched = null;
-      if (launched) await this.openHandle(launched);
-      else if (entry) await this.openEntry(entry);
+      if (entry) await this.openEntry(entry);
       if (entry || handoff) forgetEntry();
       if (this.options.receiveFiles) {
         if (handoff) await this.receiveWaiting();
@@ -445,7 +390,7 @@ export class ProjectFiles<Project> {
         this.session.game
       );
       if (sent === "delivered") {
-        this.options.notify(`Sent to ${label}, open in another tab`);
+        this.options.notify(`Sent to ${label}, open in another window`);
         return;
       }
       await this.session.prepareToLeave();

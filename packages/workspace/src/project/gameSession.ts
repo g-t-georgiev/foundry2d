@@ -1,22 +1,10 @@
 import type { Storage } from "@gs2d/core";
-import {
-  GAME_PARAM,
-  addressGameId,
-  announceGameChange,
-  currentGame,
-  readManifest,
-  type GameInfo,
-} from "./games";
+import { GAME_PARAM, addressGameId, announceGameChange, currentGame, type GameInfo } from "./games";
 
 /*
- * Game sessions (roadmap 13.3), in the browser: one game is active at a
- * time (the one opened last in the hub, until it's closed), and a tab works
- * for the game its address names (`?game=<id>`). A tab writes into a game
- * only while its game is the active one. A tab without `?game=` is
- * detached and keeps its state exactly as before sessions existed.
- *
- * In the desktop app every window has its own active game (`currentGame`),
- * so a tab is linked, detached or unknown there, never inactive.
+ * Game sessions (roadmap 13.3): a window works for the game its address
+ * names (`?game=<id>`), and writes into that one only. A window without
+ * `?game=` is detached and keeps its state apart from every game's.
  */
 
 /** `href` with `?game=<id>` set (or removed for `null`), keeping its other parameters. */
@@ -29,42 +17,27 @@ export function withGame(href: string, id: string | null): string {
   return url.href;
 }
 
-/** What a tab is to the game session. */
-export type TabGame =
-  /** No `?game=`: the tab works on its own; `active` is the game it could join. */
-  | { mode: "detached"; active: GameInfo | null }
-  /** Its game is the active one: it may write into it. */
+/** What a window is to the game sessions. */
+export type WindowGame =
+  /** No `?game=`: it works on its own. */
+  | { mode: "detached" }
+  /** It works for this game and may write into it. */
   | { mode: "linked"; game: GameInfo }
-  /** Its game was opened in this browser but isn't the active one any more. */
-  | { mode: "inactive"; id: string; name: string; active: GameInfo | null }
-  /** Its address names a game this browser doesn't know. */
-  | { mode: "unknown"; id: string; active: GameInfo | null };
+  /** Its address names a game the studio doesn't know (any more). */
+  | { mode: "unknown"; id: string };
 
-/** The mode of a tab with this address. */
-export async function tabGame(storage: Storage, search: string | null): Promise<TabGame> {
-  const active = await currentGame(storage, search);
+/** The mode of a window with this address. */
+export async function windowGame(storage: Storage, search: string): Promise<WindowGame> {
   const id = addressGameId(search);
-  if (!id) return { mode: "detached", active };
-  if (active?.record.id === id) return { mode: "linked", game: active };
-  const record = (await storage.games.list()).find((g) => g.id === id);
-  if (!record) return { mode: "unknown", id, active };
-  return { mode: "inactive", id, name: record.name, active };
+  if (!id) return { mode: "detached" };
+  const game = await currentGame(storage, search);
+  return game ? { mode: "linked", game } : { mode: "unknown", id };
 }
 
-/** Makes a game opened before the active one again (it must still be in this browser). */
-export async function activateGame(storage: Storage, id: string): Promise<GameInfo | null> {
-  const record = (await storage.games.list()).find((g) => g.id === id);
-  if (!record) return null;
-  const next = { ...record, closed: false, openedAt: Date.now() };
-  await storage.games.put(next);
-  announceGameChange();
-  return { record: next, ...readManifest(next.manifest) };
-}
-
-/** Ends the session: the game stays in the list, but no tab writes into it until it's opened again. */
-export async function closeGame(storage: Storage, id: string): Promise<void> {
+/** Puts a game opened before at the top of the list again. */
+export async function reopenGame(storage: Storage, id: string): Promise<void> {
   const record = (await storage.games.list()).find((g) => g.id === id);
   if (!record) return;
-  await storage.games.put({ ...record, closed: true });
+  await storage.games.put({ ...record, openedAt: Date.now() });
   announceGameChange();
 }

@@ -3,7 +3,6 @@ import { readAsepriteLayers } from "../packages/formats/src";
 import { expect, test, type Download, type Page } from "@playwright/test";
 import {
   expectFirstRunTour,
-  expectLaunchedFileOpens,
   expectOneCopyPerFile,
   drag,
   openApp,
@@ -88,7 +87,7 @@ test("selects and moves pixels in one undo step", async ({ page }) => {
   expect(await pixel(page, 10, 5)).toBe(0);
 });
 
-test("saves to the browser library and lists it on the start screen", async ({ page }) => {
+test("saves to the studio library and lists it on the start screen", async ({ page }) => {
   const p = await at(page, 3, 3);
   await page.mouse.click(p.x, p.y);
   await page.keyboard.press("Control+s");
@@ -126,10 +125,10 @@ test("saves a copy in the browser and duplicates it from the start screen", asyn
   await page.keyboard.press("Control+s");
   await expect(page.locator("#messageDisplay")).toContainText("Saved");
 
-  // Save as ▾ → "Save a copy in this browser…" (the name prompt is accepted as suggested).
+  // Save as ▾ → "Save a copy in the studio…" (the name prompt is accepted as suggested).
   const saveAs = page.locator("#saveAsButton");
   await saveAs.getByRole("button", { name: "More options" }).click();
-  await saveAs.getByRole("menuitemradio", { name: /Save a copy in this browser/ }).click();
+  await saveAs.getByRole("menuitemradio", { name: /Save a copy in the studio/ }).click();
   await expect(page.locator("#messageDisplay")).toContainText('Saved a copy as "untitled copy"');
 
   await page.locator('[data-command="open"]').click();
@@ -590,14 +589,8 @@ test("tags name ranges of frames as clips: added, changed, played and undone", a
 test("Ctrl+S while typing the name commits it and saves", async ({ page }) => {
   await page.locator("#spriteName").fill("renamed");
   await page.keyboard.press("Control+s");
-  await expect(page.locator("#fileDisplay")).toHaveText("browser library");
+  await expect(page.locator("#fileDisplay")).toHaveText("studio library");
   await expect(page).toHaveTitle(/^renamed/);
-});
-
-test("a sprite the installed app is launched with opens without the start screen", async ({
-  page,
-}) => {
-  await expectLaunchedFileOpens(page, "other.gs2dsprite");
 });
 
 test("opening a file again and saving updates its copy in the browser", async ({ page }) => {

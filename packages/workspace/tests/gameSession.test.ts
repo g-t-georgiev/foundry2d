@@ -1,14 +1,12 @@
 import { MemoryStorage, type Storage } from "@gs2d/core";
 import { describe, expect, it } from "vite-plus/test";
 import {
-  activateGame,
   addressGameId,
-  closeGame,
   currentGame,
-  linkedGame,
   rememberGame,
+  reopenGame,
   starterManifest,
-  tabGame,
+  windowGame,
   withGame,
 } from "../src";
 import { ProjectSession } from "../src/project/ProjectSession";
@@ -42,38 +40,25 @@ describe("game sessions", () => {
     );
   });
 
-  it("tells a tab's mode from its address and the active game", async () => {
+  it("a window works for the game its address names, several at once", async () => {
     const storage = new MemoryStorage();
-    expect(await tabGame(storage, "")).toEqual({ mode: "detached", active: null });
+    expect(await windowGame(storage, "")).toEqual({ mode: "detached" });
     const maze = await remember(storage, "Maze");
     const other = await remember(storage, "Other");
+    for (const id of [maze, other]) {
+      const linked = { mode: "linked", game: { record: { id } } };
+      expect(await windowGame(storage, `?game=${id}`)).toMatchObject(linked);
+      expect(await currentGame(storage, `?game=${id}`)).toMatchObject({ record: { id } });
+    }
+    expect(await windowGame(storage, "")).toEqual({ mode: "detached" });
+    expect(await currentGame(storage, "")).toBeNull();
+    expect(await windowGame(storage, "?game=nope")).toEqual({ mode: "unknown", id: "nope" });
 
-    expect(await tabGame(storage, "?game=other")).toMatchObject({ mode: "linked" });
-    expect(await tabGame(storage, "?game=maze")).toMatchObject({
-      mode: "inactive",
-      id: maze,
-      name: "Maze",
-    });
-    expect(await tabGame(storage, "?game=nope")).toMatchObject({ mode: "unknown", id: "nope" });
-    expect((await tabGame(storage, "")) as { active: unknown }).toMatchObject({
-      mode: "detached",
-      active: { record: { id: other } },
-    });
-
-    // Only a linked tab may write into the game; outside a page, the active game.
-    expect(await linkedGame(storage, "?game=other")).toMatchObject({ record: { id: other } });
-    expect(await linkedGame(storage, "?game=maze")).toBeNull();
-    expect(await linkedGame(storage, "")).toBeNull();
-    expect(await linkedGame(storage, undefined)).toMatchObject({ record: { id: other } });
-
-    // Switching back, and closing.
-    await activateGame(storage, maze);
-    expect(await tabGame(storage, "?game=maze")).toMatchObject({ mode: "linked" });
-    await closeGame(storage, maze);
-    expect(await currentGame(storage)).toMatchObject({ record: { id: other } });
-    await closeGame(storage, other);
-    expect(await currentGame(storage)).toBeNull();
-    expect(await tabGame(storage, "?game=other")).toMatchObject({ mode: "inactive", active: null });
+    // Outside a page there is no address: the game opened last.
+    expect(await currentGame(storage, undefined)).toMatchObject({ record: { id: other } });
+    await new Promise((r) => setTimeout(r, 2));
+    await reopenGame(storage, maze);
+    expect((await storage.games.list()).map((g) => g.id)).toEqual([maze, other]);
   });
 
   it("keeps each game's recovery and recent files apart, and detached work as before", async () => {

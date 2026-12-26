@@ -27,8 +27,8 @@ export interface GameManifest {
   /** Where the tools keep their work files in the game's repository. */
   workFiles?: string;
   /**
-   * The game's dev server on this computer, e.g. "http://localhost:3000". The hub asks it to
-   * open design files in their desktop programs (the `gs2dOpenFiles` Vite plugin).
+   * The game's dev server on this computer, e.g. "http://localhost:3000". The hub starts
+   * it, and plays levels in the game through it (the `gs2dStudioLink` Vite plugin).
    */
   devServer?: string;
   /** What the game needs, so a tool can say what's missing before writing. */
