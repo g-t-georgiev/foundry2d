@@ -6,7 +6,7 @@ A game tells the studio what it reads with a **`gs2d.json`** file at the root of
 
 The start page's **Game** section shows the open game:
 
-- **Open game folder…** (Chrome and Edge) picks your game's folder and reads the `gs2d.json` at its root. A folder without one offers **Create gs2d.json here**, which writes a starter to edit.
+- **Open game folder…** (Chrome, Edge and the desktop app) picks your game's folder and reads the `gs2d.json` at its root. A folder without one offers **Create gs2d.json here**, which writes a starter to edit.
 - **Open gs2d.json…** picks just the file, where folders can't be opened: the tools then check their exports, but nothing is written into the game.
 - **Download a starter gs2d.json** gives a file to put in your game's folder and edit.
 - With a game open, a table shows what it reads, the contract version, where each kind is written (`{id}` is the asset's id) and by which tools, followed by what the game needs. The studio keeps it in this browser for every tool, even when it has problems, which are then listed one by one.
@@ -41,13 +41,19 @@ A game can read its levels straight from [LDtk](https://ldtk.io) projects. Say `
 
 **New level file**, under **New** on the start page while such a game is open, writes a starting project into that folder (`level_1.ldtk`, then the next free number) with one empty level. It copies the layers, values, entities, fields and enums of the game's first LDtk project. A game without one gets the grids and entity types `requires` names, on 16 pixel cells; set sizes, colours and fields in LDtk. A game that only gave its `gs2d.json` gets the file as a download.
 
-To open LDtk and Aseprite files with a click, the studio asks your game's dev server, since a browser can't start programs:
+The desktop app opens LDtk and Aseprite files with a click by itself. In a browser, the studio asks your game's dev server, since a browser can't start programs:
 
 1. Copy `packages/workspace/vite/openFiles.ts` from the studio into your game and add `gs2dOpenFiles()` to the `plugins` in its Vite config.
 2. Put the dev server's address in `gs2d.json`: `"devServer": "http://localhost:3000"`.
 3. Start the dev server. It opens only `.ldtk`, `.aseprite` and `.ase` files inside the game's folder, for pages on this computer.
 
 Without this, open the files from the game's folder yourself. Keep **Save levels to separate files** off in LDtk's project settings. For entities that stand between two cells, use a layer of their own with an offset of half a cell, so LDtk's grid lock lands between the cells.
+
+## The dev server
+
+In the desktop app, a game with a `devServer` in its `gs2d.json` gets a **Dev server** section on the start page. **Start** runs the `dev` script of the game's `package.json`, or `start` without one, with the package manager the game uses (its `packageManager` field, or its lock file). The first time, the app shows the command and asks, since it runs the game's own code: only agree for a game you trust.
+
+While it runs, a link opens the game in your browser. **Stop** ends it, and so does closing the studio. When it stops, the last lines it wrote are shown. A server you started in a terminal isn't shown, and starting a second one may fail because its port is taken.
 
 ## Drawings in Aseprite
 

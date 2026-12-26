@@ -46,7 +46,11 @@ The studio is also a program of its own, without a browser around it. It has no 
 - **Windows:** the start page, the manual and every tool open in windows of their own. A tool has one window for each game, and one for work outside a game; opening it again brings that window to the front. Windows remember their size and place.
 - **Closing:** a window closes without asking. Unsaved work is kept, and is there when you open the tool again (the start page lists it under **Continue**).
 - **Its own storage:** projects saved "in this browser" are kept in the app, apart from those in Chrome or Edge. To move one, save it as a file and open it there.
-- It works offline. It doesn't update itself yet, and doesn't open files you double-click.
+- **Files without prompts:** a game's folder is picked once, and stays open to the studio after a restart. The app only reaches the files and folders you picked or opened with it.
+- **The game's folder is watched:** files that LDtk, Aseprite or another program save show up on the start page by themselves, and its check runs again.
+- **LDtk and Aseprite files** open in their programs without the game's dev server, which the start page can also start and stop (see [The dev server](04-game-manifest.md#the-dev-server)).
+- **Double-clicking** a `.gs2dsprite`, `.gs2dlevel` or `.gs2dpack` file opens it in its tool. `.aseprite` files keep opening in Aseprite; use **Open with** to pick the studio.
+- It works offline. It doesn't update itself yet.
 
 ## Getting around
 

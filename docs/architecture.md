@@ -129,6 +129,10 @@ A build plugin (`packages/workspace/vite/pwa.ts`) writes each app's web manifest
 
 - **Windows** (`src-tauri/src/windows.rs`): a page that navigates to another tool, or opens a new tab, is stopped, and that tool's window opens or comes to the front. A window stands for a tool and a game (`target.rs`, from the address's `?game=`): crash recovery is kept per tool and game, so two such windows would overwrite each other's. Addresses outside the studio open in the browser.
 - **Closing** waits for `window.gs2dKeepWork` (`ProjectSession`), which writes the recovery snapshot, for at most five seconds.
+- **Files** (`src-tauri/src/files.rs`, `access.rs`; the pages' side is `project/native.ts` in `@gs2d/workspace`): `installNative()` replaces the browser's pickers with the app's, which give handles of the same shape, so the tools don't know the difference. Stored handles keep only their fields, and `setHandleReviver` (`@gs2d/core`) gives them their functions back. Every command checks its path against what the user picked (`granted.json` in the app's data folder), with links resolved.
+- **Watching** (`watch.rs`): a page asks for a folder and gets `gs2d:changed` events. Only the hub uses it; Packer's live folders still look every so often, but read only the files whose date or size changed.
+- **Dev server** (`server.rs`): the command comes from the game's `package.json`, never from a page, and the user agrees to it once. On Windows it runs in a job object, so it ends with the studio even after a crash.
+- **Launching** (`launch.rs`): files the app is started with go to the hub through the same `launchQueue` as the installed web app's.
 - **No service worker** (`isDesktop` in `@gs2d/ui`): the files are on the computer, and a cached copy would outlive an update.
 - **Storage** belongs to the app's address (`tauri.localhost` on Windows) and identifier (`io.github.g-t-georgiev.gs2d`): changing either leaves people's saved work behind.
 
@@ -136,4 +140,4 @@ A build plugin (`packages/workspace/vite/pwa.ts`) writes each app's web manifest
 
 - **Unit tests** (Vitest, `vp run -r test`) next to each package and app, in Node.
 - **End-to-end tests** (Playwright, `vp run test:e2e`) drive every app in Chromium with real mouse and keyboard input, check downloads byte by byte, and cover crash recovery, files on disk and the installed-app launch.
-- **Desktop tests** (`vp run test:desktop`, Windows): the built desktop app, driven over WebView2's debugging port: a window per tool, Send to between windows, and unsaved work kept when they close.
+- **Desktop tests** (`vp run test:desktop`, Windows): the built desktop app, driven over WebView2's debugging port: a window per tool, Send to between windows, unsaved work kept when they close, a game's folder, the dev server and files from the system. Debug builds answer the system's dialogs from `GS2D_TEST_PICK`.

@@ -38,7 +38,7 @@ The image is found by the name the data gives it, or by the data file's own name
 
 ## Live folders
 
-**Live folder** (Chrome and Edge) watches a folder: its images, Aseprite drawings and Pixel sprites are added, and kept up to date as you save them in other programs, rename or delete them. Each change is one undo step.
+**Live folder** (Chrome, Edge and the desktop app) watches a folder: its images, Aseprite drawings and Pixel sprites are added, and kept up to date as you save them in other programs, rename or delete them. Each change is one undo step.
 
 - The watched folders are listed under the buttons; **✕** stops watching one, and its sprites stay.
 - Watching ends when you open another pack, and when the folder can't be read any more (moved or deleted).
