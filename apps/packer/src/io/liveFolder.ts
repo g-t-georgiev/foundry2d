@@ -58,7 +58,11 @@ export interface FolderChanges {
 export class LiveFolder {
   private stamps = new Map<string, string>();
 
-  constructor(private readonly handle: DirectoryLike) {}
+  /** `drawingsOnly`: Aseprite's drawings alone, as packing without a window finds them. */
+  constructor(
+    private readonly handle: DirectoryLike,
+    private readonly drawingsOnly = false
+  ) {}
 
   get name(): string {
     return this.handle.name;
@@ -75,13 +79,18 @@ export class LiveFolder {
     const walk = async (folder: DirectoryLike, prefix: string): Promise<void> => {
       for await (const entry of folder.values()) {
         const path = `${prefix}/${entry.name}`;
+        const skipped = entry.name.startsWith(".") || entry.name === "node_modules";
+        if (this.drawingsOnly && skipped) continue;
         if (entry.kind === "directory") {
           try {
             await walk(entry, path);
           } catch (error) {
             if (!isGone(error)) throw error; // a subfolder deleted while looking
           }
-        } else if (isImagePath(path) || isSpritePath(path) || isDrawingPath(path)) {
+        } else if (
+          isDrawingPath(path) ||
+          (!this.drawingsOnly && (isImagePath(path) || isSpritePath(path)))
+        ) {
           if (entry.stamp !== undefined && this.stamps.get(path) === entry.stamp) {
             stamps.set(path, entry.stamp);
             continue;

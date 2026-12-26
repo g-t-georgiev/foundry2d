@@ -412,6 +412,55 @@ import.meta.hot.accept("/levels/note.js", (next) => show(next.default));
   }
 });
 
+test("a pack of the drawings beside it shows them, from a button that says Packer", async () => {
+  const drawing = (name: string) =>
+    readFileSync(join("packages/formats/tests/fixtures/aseprite", `${name}.aseprite`));
+  writeFileSync(
+    join(game, "gs2d.json"),
+    JSON.stringify({
+      version: 1,
+      game: "Maze",
+      contracts: { spritesheet: 1, level: 2 },
+      assets: { spritesheet: "sprites", level: "levels" },
+      workFiles: "art",
+    })
+  );
+  mkdirSync(join(game, "levels"));
+  writeFileSync(join(game, "levels/maze.ldtk"), "{}");
+  writeFileSync(join(game, "art/hero.aseprite"), drawing("gray"));
+  const pack = JSON.stringify({
+    format: "gs2d.pack",
+    version: 1,
+    name: "sprites",
+    settings: { dataFormat: "gs2d", drawings: true },
+    sprites: [],
+  });
+  writeFileSync(join(game, "art/sprites.gs2dpack"), pack);
+  const hub = await start();
+  await hub.getByRole("button", { name: "Open game folder…" }).click();
+  for (const [file, program] of [
+    ["art/hero.aseprite", "Aseprite"],
+    ["art/hero.aseprite", "Pixel"],
+    ["levels/maze.ldtk", "LDtk"],
+  ]) {
+    await expect(hub.getByRole("button", { name: `Open ${file} in ${program}` })).toBeVisible();
+  }
+  await hub.getByRole("button", { name: "Open art/sprites.gs2dpack in Packer" }).click();
+  const packer = await windowAt(/\/packer\//);
+  await toolReady(packer);
+  await expect(packer.locator("#spriteCount")).toHaveText("1");
+  await expect(packer.locator("#liveFolders")).toContainText("art");
+  // Showing them is no edit: nothing to save, nothing to undo.
+  await expect(packer.locator("#statFile")).toHaveText("sprites.gs2dpack");
+  await expect(packer.locator('[data-command="undo"]')).toBeDisabled();
+
+  // Saved again in another program, the drawing's new clips come in.
+  writeFileSync(join(game, "art/hero.aseprite"), drawing("layers"));
+  await expect(packer.locator("#spriteCount")).toHaveText("6");
+  await expect(packer.locator("#statFile")).toHaveText("sprites.gs2dpack");
+  expect(readFileSync(join(game, "art/sprites.gs2dpack"), "utf8")).toBe(pack);
+});
+
 test("the hub offers a newer version, and refuses one the owner didn't sign", async () => {
   let version = "0.0.1";
   let downloads = 0;

@@ -346,7 +346,7 @@ test("a game's folder: its gs2d.json, its work files, and export on save", async
   await hubReady(page);
   const files = section.locator(".game-files li");
   await expect(files).toHaveText([/art\/pacman\.gs2dlevel/, /art\/untitled\.aseprite/]);
-  await files.filter({ hasText: "gs2dlevel" }).getByRole("button").click();
+  await files.filter({ hasText: "gs2dlevel" }).locator(".recent-open").click();
   await toolReady(page);
   await expect(page.locator("#projectName")).toHaveValue("pacman");
 });
@@ -498,7 +498,7 @@ test("the hub plays LDtk levels in the running game", async ({ page }) => {
   await expect(play).toBeHidden();
 
   // Nothing starts Aseprite from a browser: Pixel opens the drawing.
-  await files.filter({ hasText: "hero.aseprite" }).getByRole("button").click();
+  await files.filter({ hasText: "hero.aseprite" }).locator(".recent-open").click();
   await toolReady(page);
   await expect(page.locator("#spriteName")).toHaveValue("hero");
   await expect(page.locator("#fileDisplay")).toHaveText("hero.aseprite");

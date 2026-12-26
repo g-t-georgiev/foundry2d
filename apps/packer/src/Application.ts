@@ -14,9 +14,11 @@ import {
   ProjectSession,
   Workspace,
   exportOnSave,
+  folderBeside,
   gameWorkFolder,
   type GameFile,
   sendToGame,
+  type FileHandleLike,
   type Handoff,
   addressGameId,
   mountGameBadge,
@@ -71,6 +73,8 @@ interface Watched {
   names: Map<string, string[]>;
   /** Drawings that wait for another one to give up a clip. */
   clashes: Set<string>;
+  /** The drawings beside a pack that asks for them: read anew each time, so never unsaved work. */
+  beside?: true;
 }
 
 /** How often live folders are checked, in ms. */
@@ -183,6 +187,7 @@ export default class Application {
         return { ...work, name: work.name || opened.name };
       },
       load: (work) => this.load(work),
+      fileOpened: (handle) => void this.watchDrawingsBeside(handle),
       templates: () => TEMPLATES.map(({ id, label, description }) => ({ id, label, description })),
       createFromTemplate: (id) => {
         const template = TEMPLATES.find((t) => t.id === id) ?? TEMPLATES[0];
@@ -277,6 +282,36 @@ export default class Application {
     await this.scanFolders();
   }
 
+  /** A pack with "Pack Aseprite files beside this pack" shows them, as its game gets them. */
+  private async watchDrawingsBeside(handle: FileHandleLike): Promise<void> {
+    if (!this.project.settings.drawings) return;
+    let folder: DirectoryLike | null;
+    try {
+      folder = await folderBeside(this.session.storage, handle);
+    } catch {
+      folder = null; // the game's folder is gone, or may not be read
+    }
+    // Another pack opened meanwhile.
+    if (this.session.fileHandle !== handle) return;
+    if (!folder) {
+      if (this.project.sprites.length === 0) {
+        this.notify(
+          "Open this pack from its game in the studio to see the drawings beside it.",
+          8000
+        );
+      }
+      return;
+    }
+    this.watched.push({
+      folder: new LiveFolder(folder, true),
+      names: new Map(),
+      clashes: new Set(),
+      beside: true,
+    });
+    this.renderWatched();
+    await this.scanFolders();
+  }
+
   private stopWatching(entry: Watched): void {
     this.watched = this.watched.filter((w) => w !== entry);
     this.renderWatched();
@@ -335,7 +370,18 @@ export default class Application {
     }
     for (const path of names.keys()) entry.clashes.delete(path);
     for (const path of clashes) entry.clashes.add(path);
-    const text = summary(this.project.sync(images, lost), failed, notes);
+    const { project } = this;
+    if (entry.beside) {
+      // Kept in the pack from a drawing that has lost it since.
+      lost.push(
+        ...project.sprites.filter((s) => s.drawing && !given.has(s.name)).map((s) => s.name)
+      );
+    }
+    const untouched = !project.history.canUndo;
+    this.loading = entry.beside === true;
+    const text = summary(project.sync(images, lost), failed, notes);
+    this.loading = false;
+    if (entry.beside && untouched) project.history.clear();
     const slow = failed.length + notes.length > 0;
     if (text) this.notify(`${entry.folder.name}: ${text}`, slow ? 8000 : 4000);
   }

@@ -104,7 +104,7 @@ body {
 
 .filters {
   display: flex;
-  gap: 4px;
+  gap: 8px;
 }
 
 .filters [aria-pressed="true"] {
@@ -294,7 +294,7 @@ button.template {
 
 .recent li {
   display: flex;
-  gap: 6px;
+  gap: 8px;
   align-items: center;
 }
 
@@ -400,6 +400,15 @@ button.template {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
+}
+
+/* Rows of buttons keep clear of each other and of the text under them. */
+.game > .button-row {
+  margin-top: 1.25rem;
+}
+
+.game .button-row + .hint {
+  margin-top: 0.5rem;
 }
 
 .game-sub {

@@ -480,19 +480,25 @@ export class GameSection {
             }),
             el("span", { className: "recent-name", textContent: path })
           );
-          open.addEventListener("click", () => {
-            if (!tool) {
-              this.say(`Opening ${path}…`);
-              void openInDesktop(dir, path, desktop!).then((message) => this.say(message));
-              return;
-            }
-            openIn(tool);
-          });
-          if (program === "LDtk") return el("li", {}, open, this.playControls(path, handle));
-          if (!desktop || !own) return el("li", {}, open);
-          const other = this.button(`Open in ${TOOL_NAMES[own]}`, () => openIn(own));
-          other.setAttribute("aria-label", `Open ${path} in ${TOOL_NAMES[own]}`);
-          return el("li", {}, open, other);
+          const openDesktop = () => {
+            this.say(`Opening ${path}…`);
+            void openInDesktop(dir, path, desktop!).then((message) => this.say(message));
+          };
+          open.addEventListener("click", () => (tool ? openIn(tool) : openDesktop()));
+          // Every program that opens it has a button that says so; the row itself opens the first.
+          const button = (name: string, action: () => void) => {
+            const made = this.button(`Open in ${name}`, action);
+            made.setAttribute("aria-label", `Open ${path} in ${name}`);
+            return made;
+          };
+          return el(
+            "li",
+            {},
+            open,
+            ...(program === "LDtk" ? [this.playControls(path, handle)] : []),
+            ...(desktop ? [button(desktop, openDesktop)] : []),
+            ...(own ? [button(TOOL_NAMES[own], () => openIn(own))] : [])
+          );
         })
       )
     );
