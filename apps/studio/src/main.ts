@@ -19,15 +19,18 @@ import {
   onGameChange,
   onUnsavedChanged,
 } from "@gs2d/workspace";
-import { GameSection } from "./game";
+import type { UnsavedWork } from "./files";
+import { GameView } from "./game";
 import { TOURS } from "./help";
+import type { MenuEntry } from "./menu";
 import { setUpUpdates } from "./updates";
 import { toolOf, TOOLS, toolUrl, type Tool } from "./tools";
 
 /*
- * The hub (roadmap 11.3): the studio's start page and the entry point of
- * every tool. It reads the browser storage the tools share (they are on
- * one origin, 11.2) and opens a tool with what to open in its address.
+ * The hub (roadmap 11.3): the start page, or an open game's workbench, and
+ * the entry point of every tool. It reads the browser storage the tools share
+ * (they are on one origin, 11.2) and opens a tool with what to open in its
+ * address.
  */
 
 const $ = <T extends HTMLElement = HTMLElement>(selector: string) =>
@@ -67,8 +70,6 @@ interface Unsaved {
 
 /** This window's game: links to the tools carry it (`?game=`), so they work for it. */
 let activeGameId: string | null = null;
-/** The Game section, once it is there; New asks it whether the open game reads LDtk. */
-let game: GameSection | null = null;
 
 async function unsavedWork(storage: Storage): Promise<Unsaved[]> {
   const found: Unsaved[] = [];
@@ -107,6 +108,59 @@ function renderToolLinks(): void {
   );
 }
 
+/** Says something for a moment, over whatever page shows. */
+let sayTimer: ReturnType<typeof setTimeout> | undefined;
+function say(text: string): void {
+  const message = $("#message");
+  message.textContent = text;
+  message.classList.toggle("is-shown", text !== "");
+  clearTimeout(sayTimer);
+  // Longer texts stay longer; the text itself stays for those who read the page aloud.
+  sayTimer = setTimeout(() => message.classList.remove("is-shown"), 4000 + text.length * 60);
+}
+
+// ------------------------------------------------------------------ the pages
+
+type PageName = "home" | "library" | "settings";
+let shownPage: PageName = "home";
+
+/** Shows a page: the start page or the game's workbench, saved projects, or settings. */
+function showPage(page: PageName = shownPage): void {
+  shownPage = page;
+  $("#start").hidden = page !== "home" || view.isOpen;
+  $("#workbench").hidden = page !== "home" || !view.isOpen;
+  $("#library").hidden = page !== "library";
+  $("#settings").hidden = page !== "settings";
+  $("#libraryButton").setAttribute("aria-current", page === "library" ? "page" : "false");
+  $("#settingsButton").setAttribute("aria-current", page === "settings" ? "page" : "false");
+  $(".brand").hidden = view.isOpen;
+  // A game's window has its files in the workbench: its recent ones stand with the saved work.
+  $(view.isOpen ? "#libraryRecent" : "#startRecent").append($("#recentSection"));
+}
+
+function setUpPages(): void {
+  const toggle = (page: PageName) => () => showPage(shownPage === page ? "home" : page);
+  $("#libraryButton").addEventListener("click", toggle("library"));
+  $("#settingsButton").addEventListener("click", toggle("settings"));
+  $("#updateButton").addEventListener("click", () => showPage("settings"));
+  // Until now a click on them would have been lost.
+  for (const id of ["#libraryButton", "#settingsButton"]) {
+    $<HTMLButtonElement>(id).disabled = false;
+  }
+  for (const back of document.querySelectorAll("[data-home]")) {
+    back.addEventListener("click", () => showPage("home"));
+  }
+  // In a narrow window the workbench shows its files or the game.
+  const workbench = $("#workbench");
+  const parts = [...workbench.querySelectorAll<HTMLElement>("[data-show]")];
+  for (const part of parts) {
+    part.addEventListener("click", () => {
+      workbench.dataset.shown = part.dataset.show;
+      for (const other of parts) other.setAttribute("aria-pressed", String(other === part));
+    });
+  }
+}
+
 let shownUnsaved = "";
 
 /** Lists the unsaved work there is now; the cards stay as they are when nothing changed. */
@@ -116,31 +170,46 @@ async function renderContinue(storage: Storage): Promise<void> {
   const shown = JSON.stringify([activeGameId, items]);
   if (shown === shownUnsaved) return;
   shownUnsaved = shown;
-  $("#continueSection").hidden = items.length === 0;
+  const works = items.map((item): UnsavedWork & { of: Tool; for: string | null } => {
+    const { key, aside, tool, name, where, game } = item;
+    const request = aside ? ({ kind: "aside", id: aside } as const) : undefined;
+    return {
+      key,
+      name,
+      where,
+      tool: tool.name,
+      of: tool,
+      for: game?.name ?? null,
+      href: toolUrl(tool.id, request, game?.id ?? null),
+      remove: () => {
+        if (!confirm(`Remove the unsaved work in "${name}"? It can't be brought back.`)) return;
+        void storage.recovery.clearRecovery(key).then(() => renderContinue(storage));
+      },
+    };
+  });
+  view.setUnsaved(works);
+  $("#continueSection").hidden = works.length === 0;
   $("#continueList").replaceChildren(
-    ...items.map(({ key, aside, tool, name, where, game }) => {
-      const request = aside ? ({ kind: "aside", id: aside } as const) : undefined;
+    ...works.map((work) => {
+      const { name, where } = work;
       const remove = el("button", {
         className: "btn btn-icon btn-small remove",
         textContent: "✕",
         title: `Remove the unsaved work in "${name}"`,
       });
       remove.setAttribute("aria-label", remove.title);
-      remove.addEventListener("click", () => {
-        if (!confirm(`Remove the unsaved work in "${name}"? It can't be brought back.`)) return;
-        void storage.recovery.clearRecovery(key).then(() => renderContinue(storage));
-      });
+      remove.addEventListener("click", work.remove);
       return el(
         "div",
         { className: "card-wrap" },
         el(
           "a",
-          { className: "card continue-card", href: toolUrl(tool.id, request, game?.id ?? null) },
-          badge(tool),
+          { className: "card continue-card", href: work.href },
+          badge(work.of),
           el("strong", { className: "card-name", textContent: name }),
           el("span", {
             className: "card-meta",
-            textContent: `Unsaved changes · ${where}${game ? ` · for ${game.name}` : ""}`,
+            textContent: `Unsaved changes · ${where}${work.for ? ` · for ${work.for}` : ""}`,
           })
         ),
         remove
@@ -149,77 +218,16 @@ async function renderContinue(storage: Storage): Promise<void> {
   );
 }
 
-/** New levels: LDtk projects of the open game (roadmap 12b.6), when it reads them. */
-function ldtkColumn(section: GameSection | null): HTMLElement {
-  if (!section?.readsLdtk) {
-    return el(
-      "div",
-      { className: "tool-column" },
-      el("h3", { textContent: "LDtk" }),
-      el("p", {
-        className: "hint",
-        textContent:
-          "Levels are made in LDtk. Open a game that reads them, and a level file with its layers and entities starts here.",
-      })
-    );
-  }
-  const status = el("p", { className: "hint" });
-  status.setAttribute("role", "status");
-  const create = el(
-    "button",
-    { className: "template", id: "newLdtk" },
-    el("span", { textContent: "New level file" }),
-    el("small", { textContent: "The game's layers, values and entities, and an empty level" })
-  );
-  create.addEventListener("click", () => {
-    create.disabled = true;
-    void section
-      .newLdtkLevel()
-      .catch((error: Error) => error.message)
-      .then((message) => {
-        status.textContent = message;
-        create.disabled = false;
-      });
-  });
-  return el(
-    "div",
-    { className: "tool-column" },
-    el("h3", { textContent: "LDtk" }),
-    el("p", { className: "hint", textContent: "Levels the open game reads as they are saved." }),
-    create,
-    status
-  );
-}
-
-function renderNew(): void {
-  $("#newList").replaceChildren(
-    ldtkColumn(game),
-    ...TOOLS.filter((tool) => !tool.frozen).map((tool) =>
-      el(
-        "div",
-        { className: "tool-column" },
-        el(
-          "h3",
-          {},
-          el("a", { href: toolUrl(tool.id, undefined, activeGameId), textContent: tool.name })
-        ),
-        el("p", { className: "hint", textContent: tool.blurb }),
-        ...tool.templates.map((t) =>
-          el(
-            "a",
-            {
-              className: "template",
-              href: toolUrl(tool.id, { kind: "new", id: t.id }, activeGameId),
-              title: t.description,
-            },
-            el("span", { textContent: t.label }),
-            el("small", { textContent: t.description })
-          )
-        )
-      )
-    )
-  );
-}
+/** What the tools start: sprite sizes, and packs set up for an engine. */
+const newWork = (): MenuEntry[] =>
+  TOOLS.filter((tool) => !tool.frozen).flatMap((tool) => [
+    { heading: tool.name },
+    ...tool.templates.map((t) => ({
+      label: t.label,
+      hint: t.description,
+      href: toolUrl(tool.id, { kind: "new", id: t.id }, activeGameId),
+    })),
+  ]);
 
 /** Saved projects of every tool, filtered by tool and searched by name. */
 class Library {
@@ -341,7 +349,6 @@ async function renderRecent(storage: Storage): Promise<void> {
       const other = el("button", { className: "btn btn-small", textContent: `Open in ${program}` });
       other.setAttribute("aria-label", `Open ${record.name} in ${program}`);
       other.addEventListener("click", () => {
-        const say = (message: string) => ($("#recentMessage").textContent = message);
         say(`Opening ${record.name} in ${program}.`);
         void openDesignFile(handle).catch((error: Error) => say(error.message));
       });
@@ -406,42 +413,55 @@ const storage = await openStudioStorage();
 activeGameId = (await currentGame(storage))?.record.id ?? null;
 sayUnopened();
 renderToolLinks();
-renderNew();
 const library = new Library(storage);
 bindStorage(storage);
 
 /** A game changed (here or in another window): every link follows it. */
 async function gameChanged(): Promise<void> {
   activeGameId = (await currentGame(storage))?.record.id ?? null;
+  shownPage = "home";
   renderToolLinks();
-  renderNew();
+  showPage();
   await Promise.all([renderContinue(storage), library.load(), renderRecent(storage)]);
 }
 
-const section = new GameSection(
+const view = new GameView(
   storage,
-  $("#gameSection"),
-  $("#preview"),
-  () => void gameChanged()
+  {
+    menu: $("#gameMenu"),
+    games: $("#startGames"),
+    files: $("#files"),
+    stageBar: $("#stageBar"),
+    preview: $("#preview"),
+    gallery: $("#gallery"),
+    reports: $("#reports"),
+    details: $("#details"),
+  },
+  { say, changed: () => void gameChanged(), newWork }
 );
-game = section;
-onGameChange(() => void section.load().then(gameChanged));
+setUpPages();
+const openFile = el("button", { className: "btn", textContent: "Open a file…" });
+openFile.addEventListener("click", () => void view.openFile());
+$("#startNewButtons").append(view.newMenu(), openFile);
+
+onGameChange(() => void view.load().then(gameChanged));
 // The tools' windows keep, save and bring back work while this one is open.
 onUnsavedChanged(() => void renderContinue(storage));
 addEventListener("focus", () => void renderContinue(storage)); // names may have changed
 const ready = Promise.all([
-  section.load().then(renderNew),
+  view.load().then(() => showPage()),
   renderContinue(storage),
   library.load(),
   renderRecent(storage),
   renderStorage(storage),
 ]);
 
-setUpUpdates($("#updateSection"), $("#aboutSection"));
+setUpUpdates($("#updateSection"), $("#aboutSection"), $<HTMLButtonElement>("#updateButton"));
 
 setupAppHelp({
   app: "studio",
-  tours: TOURS,
+  // The start page's on the first visit, and the workbench's with the first game.
+  tours: TOURS.filter((t) => (t.id === "workbench") === (activeGameId !== null)),
   tourElement: document.querySelector<GuidedTour>("guided-tour")!,
   helpButton: document.querySelector<HelpButton>("help-button")!,
   manual: { home: "./docs/", shortcuts: "./docs/#getting-started/canvas" },
@@ -454,4 +474,4 @@ addEventListener("pageshow", (ev) => {
 });
 
 // Exposed for debugging and tests.
-Object.assign(window, { studio: { storage, ready, game: section } });
+Object.assign(window, { studio: { storage, ready, game: view } });

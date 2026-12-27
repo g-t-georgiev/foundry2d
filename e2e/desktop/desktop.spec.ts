@@ -59,7 +59,7 @@ async function start(): Promise<Page> {
 
 const skipTours = () => {
   for (const app of ["studio", "pixel", "levels", "packer", "docs"]) {
-    localStorage.setItem(`gs2d.tours.${app}`, JSON.stringify(["intro"]));
+    localStorage.setItem(`gs2d.tours.${app}`, JSON.stringify(["intro", "workbench"]));
   }
 };
 
@@ -91,6 +91,21 @@ const close = (page: Page) =>
     };
     void tauri.invoke("ask_to_close");
   });
+
+/** Opens a file of the game from its window, in a program. */
+const openFile = async (hub: Page, path: string, program: string) => {
+  await hub.locator(`.tree-file[data-id="${path}"]`).click();
+  await hub.getByRole("button", { name: `Open ${path} in ${program}` }).click();
+};
+
+/** Something of the open game's menu. */
+const fromMenu = async (hub: Page, name: string) => {
+  await hub.locator(".game-button").click();
+  await hub.getByRole("menuitem", { name }).click();
+};
+
+/** The unsaved work the game's window lists. */
+const unsavedIn = (hub: Page) => hub.locator("#unsavedFiles .tree-item");
 
 const exited = () =>
   expect.poll(() => app.exitCode !== null, { message: "the studio exits" }).toBe(true);
@@ -166,7 +181,7 @@ test("opening something else keeps the unsaved work, which Continue brings back"
     void dialog.accept();
   };
   browser.contexts()[0].on("dialog", listen);
-  await hub.getByRole("button", { name: "Open art/hero.aseprite in Pixel" }).click();
+  await openFile(hub, "art/hero.aseprite", "Pixel");
   pixel = await windowAt(at("pixel", "desk"));
   await toolReady(pixel);
   await expect(pixel.locator("#spriteName")).toHaveValue("hero");
@@ -175,27 +190,31 @@ test("opening something else keeps the unsaved work, which Continue brings back"
 
   expect(asked).toEqual([]);
   browser.contexts()[0].off("dialog", listen);
-  await hub.locator("#continueList .card", { hasText: "never saved" }).click();
+  await unsavedIn(hub).filter({ hasText: "never saved" }).click();
+  await hub.getByRole("link", { name: "Continue in Pixel" }).click();
   pixel = await windowAt(at("pixel", "desk"));
   await toolReady(pixel);
   await expect(pixel.locator("#spriteName")).toHaveValue("never saved");
 
   // A drawing among the recent files can go to Aseprite too.
   await hub.reload();
-  await hub.getByRole("button", { name: "Open hero.aseprite in Aseprite" }).click();
-  await expect(hub.locator("#recentMessage")).toHaveText("Opening hero.aseprite in Aseprite.");
+  await hub.getByRole("button", { name: "Saved in the studio" }).click();
+  await hub.getByRole("button", { name: "Open hero.aseprite in Aseprite", exact: true }).click();
+  await expect(hub.locator("#message")).toHaveText("Opening hero.aseprite in Aseprite.");
 
-  // Its card is the only one, and goes when it is removed.
+  // It is the only one, and goes when it is removed.
+  await hub.locator("#library [data-home]").click();
   await close(pixel);
   await expect.poll(() => pages().filter((p) => p.url().includes("/pixel/")).length).toBe(0);
-  await expect(hub.locator("#continueList .card")).toHaveCount(1);
+  await expect(unsavedIn(hub)).toHaveCount(1);
   const remove = hub.getByRole("button", { name: 'Remove the unsaved work in "never saved"' });
+  await unsavedIn(hub).click();
   hub.once("dialog", (dialog) => void dialog.dismiss());
   await remove.click();
-  await expect(hub.locator("#continueList .card")).toHaveCount(1); // a no is a no
+  await expect(unsavedIn(hub)).toHaveCount(1); // a no is a no
   hub.once("dialog", (dialog) => void dialog.accept());
   await remove.click();
-  await expect(hub.locator("#continueSection")).toBeHidden();
+  await expect(unsavedIn(hub)).toHaveCount(0);
 });
 
 test("closing a window keeps its unsaved work, also after a restart", async () => {
@@ -241,16 +260,16 @@ test("a game's folder: listed, watched, exported into, and open again after a re
   writeFileSync(join(game, "gs2d.json"), manifest("http://localhost:4998"));
   let hub = await start();
   await openGame(hub);
-  const files = hub.locator(".game-files .recent-name");
-  await expect(hub.locator("#gameSection")).toContainText("No work files yet");
+  const files = hub.locator(".tree-file");
+  await expect(hub.locator("#files")).toContainText("No work files yet");
 
   // A file another program saves shows up by itself.
   writeFileSync(join(game, "art/hero.aseprite"), readFileSync(plain));
-  await expect(files).toHaveText(["art/hero.aseprite"]);
-  await files.first().click(); // Aseprite opens it, with no dev server
-  await expect(hub.locator("#gameSection [role=status]")).toContainText("Opening art/hero");
+  await expect(files).toHaveText(["hero.aseprite"]);
+  await files.first().dblclick(); // Aseprite opens it, with no dev server
+  await expect(hub.locator("#message")).toContainText("Opening art/hero");
 
-  await hub.getByRole("button", { name: "Open art/hero.aseprite in Pixel" }).click();
+  await openFile(hub, "art/hero.aseprite", "Pixel");
   const pixel = await windowAt(/\/pixel\/.*game=desk/);
   await toolReady(pixel);
   await expect(pixel.locator("#spriteName")).toHaveValue("hero");
@@ -266,16 +285,16 @@ test("a game's folder: listed, watched, exported into, and open again after a re
 
   // Its gs2d.json is read again when it changes.
   writeFileSync(join(game, "gs2d.json"), manifest("http://localhost:4997"));
-  await expect(hub.locator("#gameSection [role=status]")).toContainText("Read gs2d.json again");
+  await expect(hub.locator("#message")).toContainText("Read gs2d.json again");
 
   await close(pixel);
   await close(hub);
   await exited();
   hub = await start();
   answer("nothing"); // it must not ask again
-  await hub.getByRole("button", { name: "Desk" }).click();
+  await hub.getByRole("button", { name: "Desk", exact: true }).click();
   await expect(hub.locator(".game-name")).toHaveText("Desk");
-  await expect(hub.locator(".game-files .recent-name")).toHaveText(["art/hero.aseprite"]);
+  await expect(hub.locator(".tree-file")).toHaveText(["hero.aseprite"]);
 });
 
 test("a game that is renamed keeps its work, its open tools and its place in the list", async () => {
@@ -290,20 +309,21 @@ test("a game that is renamed keeps its work, its open tools and its place in the
   await packer.locator("#projectName").press("Enter");
 
   writeFileSync(join(game, "gs2d.json"), manifest(url, "Nombit"));
-  await expect(hub.locator("#gameSection [role=status]")).toContainText("called Nombit now");
+  await expect(hub.locator("#message")).toContainText("called Nombit now");
   await expect(hub.locator(".game-name")).toHaveText("Nombit");
   await close(packer);
   await expect.poll(() => count(/\/packer\//)).toBe(0);
-  await expect(hub.locator("#continueList .card")).toContainText("my pack");
+  await expect(unsavedIn(hub)).toContainText("my pack");
   await close(hub);
   await exited();
 
   hub = await start();
-  await expect(hub.locator(".game-others .recent-name")).toHaveText(["Nombit"]);
+  await expect(hub.locator(".game-others strong")).toHaveText(["Nombit"]);
   await expect(hub.locator("#continueList .card")).toContainText("for Nombit");
   await hub.locator("#openGameFolder").click();
   await expect(hub.locator(".game-name")).toHaveText("Nombit");
-  await hub.locator("#continueList .card", { hasText: "my pack" }).click();
+  await unsavedIn(hub).filter({ hasText: "my pack" }).click();
+  await hub.getByRole("link", { name: "Continue in Packer" }).click();
   const again = await windowAt(/\/packer\//);
   await toolReady(again);
   await expect(again.locator("#projectName")).toHaveValue("my pack");
@@ -357,9 +377,15 @@ createServer((_, res) => res.end("the game")).listen(${port}, "localhost");`
     );
   const hub = await start();
   await openGame(hub);
-  await hub.getByRole("button", { name: "Start (npm run start)" }).click();
+  await expect(hub.locator("#startServer")).toHaveAttribute("title", "npm run start");
+  await hub.locator("#startServer").click();
   await expect.poll(answers, { timeout: 20_000 }).toBe("the game");
+  // It shows by itself, and what the server says is listed.
+  await expect(hub.frameLocator("#preview iframe").locator("body")).toHaveText("the game");
+  await hub.getByRole("tab", { name: "Dev server" }).click();
+  await expect(hub.locator(".game-output")).toContainText("game ready");
   await hub.locator("#stopServer").click();
+  await expect(hub.locator("#preview")).toBeHidden();
   await expect(hub.locator(".game-output")).toContainText("game ready");
   await expect.poll(answers).toBe("nothing");
 
@@ -435,7 +461,8 @@ test("a level plays in the running game, which hears about changed assets", asyn
     const hub = await start();
     await openGame(hub);
     await expect(hub.locator("#runningGame")).toHaveText("Maze is running.");
-    await hub.getByRole("button", { name: "Play levels/maze.ldtk in the game" }).click();
+    await hub.locator(".tree-file", { hasText: "maze.ldtk" }).click();
+    await hub.getByRole("button", { name: "Play First of levels/maze.ldtk in the game" }).click();
     await expect(page.locator("h1")).toHaveText("First");
     await expect(hub.locator("#runningGame")).toHaveText("Maze plays First (levels/maze.ldtk).");
 
@@ -443,8 +470,10 @@ test("a level plays in the running game, which hears about changed assets", asyn
     writeFileSync(join(game, "levels/maze.ldtk"), `${project}\n`);
     await expect(page.locator("p")).toContainText("levels/maze.ldtk");
     expect(await frames()).toBeGreaterThan(played); // it plays on
+    await expect(hub.locator("#changesList li").first()).toContainText("levels/maze.ldtk");
+    await expect(hub.locator("#changesList li").first()).toContainText("Sent to the game");
     await page.close();
-    await expect(hub.locator("#runningGame")).toContainText("isn't running");
+    await expect(hub.locator("#runningGame")).not.toContainText("Maze");
   } finally {
     await stop();
   }
@@ -504,7 +533,7 @@ import.meta.hot.accept("/levels/note.js", (next) => show(next.default));
   try {
     const hub = await start();
     await openGame(hub);
-    await hub.getByRole("button", { name: "Show the game here" }).click();
+    await hub.getByRole("button", { name: "Show the game" }).click();
     const shown = hub.frameLocator("#preview iframe");
     await shown.getByRole("button").click();
     await expect(shown.getByRole("button")).toHaveText("1");
@@ -570,9 +599,10 @@ test("a pack of the drawings beside it shows them, from a button that says Packe
     ["art/hero.aseprite", "Pixel"],
     ["levels/maze.ldtk", "LDtk"],
   ]) {
+    await hub.locator(`.tree-file[data-id="${file}"]`).click();
     await expect(hub.getByRole("button", { name: `Open ${file} in ${program}` })).toBeVisible();
   }
-  await hub.getByRole("button", { name: "Open art/sprites.gs2dpack in Packer" }).click();
+  await openFile(hub, "art/sprites.gs2dpack", "Packer");
   const packer = await windowAt(/\/packer\//);
   await toolReady(packer);
   await expect(packer.locator("#spriteCount")).toHaveText("1");
@@ -606,6 +636,7 @@ test("the hub offers a newer version, and refuses one the owner didn't sign", as
   process.env.GS2D_TEST_UPDATE = `http://127.0.0.1:${port}/latest.json`;
   try {
     const hub = await start();
+    await hub.getByRole("button", { name: "Settings" }).click();
     await expect(hub.locator("#appVersion")).toHaveText(/^Game Studio 2D \d+\.\d+\.\d+$/);
     const check = hub.getByRole("button", { name: "Check for updates" });
     await check.click();
@@ -614,6 +645,9 @@ test("the hub offers a newer version, and refuses one the owner didn't sign", as
 
     version = "99.0.0";
     await check.click();
+    // Every page of the hub says so.
+    await hub.locator("#settings [data-home]").click();
+    await hub.getByRole("button", { name: "Update to 99.0.0" }).click();
     const offer = hub.locator("#updateSection");
     await expect(offer.getByRole("heading")).toHaveText("Version 99.0.0 is here");
     // Nothing is fetched before the user says so.
@@ -840,7 +874,7 @@ test("two games at once: each with its window, its tools and its unsaved work", 
   expect(existsSync(join(game, ".gs2d"))).toBe(false); // only looked at
 
   answer(other);
-  await desk.locator("#openGameFolder").click();
+  await fromMenu(desk, "Open game folder…");
   const second = await windowAt(/localhost\/\?game=other/);
   await expect(second.locator(".game-name")).toHaveText("Other");
   await expect(desk.locator(".game-name")).toHaveText("Desk");
@@ -884,7 +918,7 @@ test("two games at once: each with its window, its tools and its unsaved work", 
   await expect.poll(() => second.evaluate(() => document.hasFocus())).toBe(true);
   expect(asked).toBe(0);
   expect(count(at("pixel", "other"))).toBe(1);
-  await second.locator("#closeGame").click();
+  await fromMenu(second, "Close game");
   await windowAt(/localhost\/$/);
   await expect.poll(() => count(/game=other/)).toBe(0);
   expect(count(/game=desk/)).toBe(3);
@@ -895,7 +929,7 @@ test("a game's tools come back with it, with what they had open", async () => {
   writeFileSync(join(game, "art/hero.aseprite"), readFileSync(plain));
   let hub = await start();
   await openGame(hub);
-  await hub.getByRole("button", { name: "Open art/hero.aseprite in Pixel" }).click();
+  await openFile(hub, "art/hero.aseprite", "Pixel");
   await expect((await windowAt(at("pixel", "desk"))).locator("#spriteName")).toHaveValue("hero");
   await hub.locator("#toolLinks").getByRole("link", { name: "Packer" }).click();
   const packer = await windowAt(at("packer", "desk"));
@@ -907,7 +941,7 @@ test("a game's tools come back with it, with what they had open", async () => {
 
   hub = await start();
   await expect(hub.locator("#continueList")).toContainText("unsaved pack");
-  await hub.getByRole("button", { name: "Desk" }).click();
+  await hub.getByRole("button", { name: "Desk", exact: true }).click();
   const pixel = await windowAt(at("pixel", "desk"));
   await expect(pixel.locator("#spriteName")).toHaveValue("hero");
   await expect((await windowAt(at("packer", "desk"))).locator("#projectName")).toHaveValue(

@@ -22,20 +22,20 @@ The studio is one app: a start page, the tools and this manual. They share what 
 - **Packer** reads Pixel sprites frame by frame, so a character drawn there joins the rest of a game's art on one sheet.
 - Pixel has its own spritesheet export for a single sprite; Packer is for a whole folder of images.
 - **Send to** (in Pixel, next to **Export…**) hands the open sprite to Packer or to Levels as a tileset without saving a file (see [Send to](02-projects-and-files.md#send-to)).
-- With your game's folder open on the start page, every tool writes its files into the game (see [Your game's gs2d.json](04-game-manifest.md)).
+- With your game's folder open in the studio, every tool writes its files into the game (see [Your game's gs2d.json](04-game-manifest.md)).
 
 ## The desktop app
 
-The studio is a desktop app, tested on Windows so far. It has no download yet: it is built from the source (see [Contributing](../../CONTRIBUTING.md)). Under **About**, at the end of the start page, it shows its version. When there is a newer one, the start page says so, and **Update and restart** installs it: unsaved work is kept, and nothing is downloaded before you press it. There is no account, and your work stays on your computer: in the app's storage and in the files you save.
+The studio is a desktop app, tested on Windows so far. It has no download yet: it is built from the source (see [Contributing](../../CONTRIBUTING.md)). **Settings** shows its version. When there is a newer one, the bar at the top has an **Update to** button, and **Update and restart** under **Settings** installs it: unsaved work is kept, and nothing is downloaded before you press it. There is no account, and your work stays on your computer: in the app's storage and in the files you save.
 
 - **Windows:** the start page, the manual and every tool open in windows of their own. A tool has one window for each game, and one for work outside a game; opening it again brings that window to the front. Windows remember their size and place.
 - **Several games at once:** each game has a studio window of its own, with its own tools (see [Working for a game](04-game-manifest.md#working-for-a-game-game-sessions)).
-- **Closing:** a window closes without asking. Unsaved work is kept, and is there when you open the tool again (the start page lists it under **Continue**).
+- **Closing:** a window closes without asking. Unsaved work is kept, and is there when you open the tool again (the studio lists it under **Unsaved work**).
 - **Storage:** projects saved "in the studio" are kept in the app. Work saved in Chrome or Edge, from when the studio ran there, isn't part of it: save it as a file there and open the file here.
 - **Files without prompts:** a game's folder is picked once, and stays open to the studio after a restart. The app only reaches the files and folders you picked or opened with it.
-- **The game's folder is watched:** files that LDtk, Aseprite or another program save show up on the start page by themselves, and its check runs again.
-- **LDtk and Aseprite files** open in their programs with a click.
-- **The running game:** the start page starts and stops the game's dev server, shows the level being played, and plays another one with a click (see [The dev server](04-game-manifest.md#the-dev-server)).
+- **The game's folder is watched:** files that LDtk, Aseprite or another program save show up in the game's window by themselves, under **Changes** too, and its check runs again.
+- **LDtk and Aseprite files** open in their programs from the game's window.
+- **The running game:** the game's window starts and stops the game's dev server, shows the game running, and plays any of its levels with a click (see [The dev server](04-game-manifest.md#the-dev-server)).
 - **Double-clicking** a `.gs2dsprite`, `.gs2dlevel` or `.gs2dpack` file opens it in its tool, without the start page; the link in the tool's top left corner opens that. A file in a game's folder opens for that game. `.aseprite` files keep opening in Aseprite; use **Open with** to pick the studio.
 - It works offline. It only goes online to look for a newer version when the start page opens, and to download it when you say so.
 

@@ -8,73 +8,101 @@
   </head>
   <body>
     <header class="topbar">
+      <svg class="logo" viewBox="9 9 46 46" aria-hidden="true">
+        <rect x="10" y="10" width="24" height="20" fill="#3b82f6" />
+        <rect x="36" y="10" width="18" height="28" fill="#facc15" />
+        <rect x="10" y="32" width="14" height="22" fill="#ef4444" />
+        <rect x="26" y="32" width="8" height="10" fill="#22c55e" />
+        <rect x="26" y="44" width="28" height="10" fill="#a855f7" />
+        <rect x="36" y="40" width="18" height="2" fill="#38bdf8" />
+      </svg>
       <span class="brand">Game Studio 2D</span>
+      <div id="gameMenu" hidden></div>
       <nav class="tool-links" aria-label="Tools" id="toolLinks"></nav>
+      <button class="btn update-button" id="updateButton" hidden></button>
+      <button class="bar-button" id="libraryButton" disabled>Saved in the studio</button>
+      <button class="bar-button" id="settingsButton" disabled>Settings</button>
       <help-button></help-button>
     </header>
 
-    <div class="hub-and-game">
-      <main class="hub">
-        <p class="hint" id="launchMessage" role="status" hidden></p>
-        <section
-          class="hub-section update"
-          id="updateSection"
-          aria-labelledby="updateTitle"
-          hidden
-        ></section>
-
-        <section class="hub-section" id="continueSection" aria-labelledby="continueTitle" hidden>
-          <h2 id="continueTitle">Continue</h2>
-          <p class="hint">Unsaved work, kept safe until you save it or remove it here.</p>
-          <div class="cards" id="continueList"></div>
-        </section>
-
-        <section class="hub-section game" id="gameSection" aria-labelledby="gameTitle"></section>
-
-        <section class="hub-section" id="newSection" aria-labelledby="newTitle">
-          <h2 id="newTitle">New</h2>
-          <div class="tool-columns" id="newList"></div>
-        </section>
-
-        <section class="hub-section" id="librarySection" aria-labelledby="libraryTitle">
-          <div class="section-head">
-            <h2 id="libraryTitle">In the studio</h2>
-            <div class="filters" role="group" aria-label="Show" id="libraryFilters"></div>
-            <input
-              id="librarySearch"
-              class="input"
-              type="search"
-              placeholder="Search"
-              aria-label="Search saved projects"
-            />
-          </div>
-          <div class="cards" id="libraryList"></div>
-          <p class="hint" id="libraryEmpty" hidden></p>
-        </section>
-
-        <section class="hub-section" id="recentSection" aria-labelledby="recentTitle" hidden>
+    <!-- The start window: no game is open. -->
+    <main class="page start" id="start" hidden>
+      <p class="hint" id="launchMessage" role="status" hidden></p>
+      <section id="continueSection" aria-labelledby="continueTitle" hidden>
+        <h2 id="continueTitle">Unsaved work</h2>
+        <p class="hint">Kept safe until you save it or remove it here.</p>
+        <div class="cards" id="continueList"></div>
+      </section>
+      <section id="startGames" aria-labelledby="gamesTitle"></section>
+      <section id="startNew" aria-labelledby="newTitle">
+        <h2 id="newTitle">Without a game</h2>
+        <div class="button-row" id="startNewButtons"></div>
+      </section>
+      <div id="startRecent">
+        <section id="recentSection" aria-labelledby="recentTitle" hidden>
           <h2 id="recentTitle">Recent files</h2>
           <ul class="recent" id="recentList"></ul>
-          <p class="hint" id="recentMessage" role="status"></p>
         </section>
+      </div>
+    </main>
 
-        <section class="hub-section storage" id="storageSection" aria-labelledby="storageTitle">
-          <h2 id="storageTitle">Storage</h2>
-          <p id="storageUsage" class="hint"></p>
-          <div class="button-row">
-            <button class="btn btn-small" id="pruneAssets">Remove unused images</button>
-          </div>
-          <p id="storageMessage" class="hint" role="status" aria-live="polite"></p>
-        </section>
+    <!-- A game's window. -->
+    <main class="workbench" id="workbench" data-shown="files" hidden>
+      <div class="workbench-tabs" role="group" aria-label="Show">
+        <button data-show="files" aria-pressed="true">Files</button>
+        <button data-show="stage" aria-pressed="false">Game</button>
+      </div>
+      <section class="tree" id="files" aria-label="Files"></section>
+      <section class="stage" id="stage" aria-label="Game">
+        <div class="pane-head" id="stageBar"></div>
+        <div class="preview" id="preview" hidden></div>
+        <div class="gallery" id="gallery"></div>
+        <div class="reports" id="reports"></div>
+      </section>
+      <aside class="details" id="details" aria-label="The chosen file"></aside>
+    </main>
 
-        <section class="hub-section" id="aboutSection" aria-labelledby="aboutTitle" hidden>
-          <h2 id="aboutTitle">About</h2>
-        </section>
-      </main>
+    <main class="page" id="library" aria-labelledby="libraryTitle" hidden>
+      <div class="section-head">
+        <h1 id="libraryTitle">Saved in the studio</h1>
+        <button class="btn" data-home>Back</button>
+      </div>
+      <p class="hint">Projects kept in the studio itself, not as files in a game's folder.</p>
+      <div class="section-head">
+        <div class="filters" role="group" aria-label="Show" id="libraryFilters"></div>
+        <input
+          id="librarySearch"
+          class="input"
+          type="search"
+          placeholder="Search"
+          aria-label="Search saved projects"
+        />
+      </div>
+      <div class="cards" id="libraryList"></div>
+      <p class="hint" id="libraryEmpty" hidden></p>
+      <div id="libraryRecent"></div>
+    </main>
 
-      <aside class="preview" id="preview" aria-labelledby="previewTitle" hidden></aside>
-    </div>
+    <main class="page settings" id="settings" aria-labelledby="settingsTitle" hidden>
+      <div class="section-head">
+        <h1 id="settingsTitle">Settings</h1>
+        <button class="btn" data-home>Back</button>
+      </div>
+      <section class="update" id="updateSection" aria-labelledby="updateTitle" hidden></section>
+      <section id="storageSection" aria-labelledby="storageTitle">
+        <h2 id="storageTitle">Storage</h2>
+        <p id="storageUsage" class="hint"></p>
+        <div class="button-row">
+          <button class="btn" id="pruneAssets">Remove unused images</button>
+        </div>
+        <p id="storageMessage" class="hint" role="status" aria-live="polite"></p>
+      </section>
+      <section id="aboutSection" aria-labelledby="aboutTitle" hidden>
+        <h2 id="aboutTitle">About</h2>
+      </section>
+    </main>
 
+    <p class="toast" id="message" role="status" aria-live="polite"></p>
     <guided-tour></guided-tour>
     <script type="module" src="/src/main.ts"></script>
   </body>

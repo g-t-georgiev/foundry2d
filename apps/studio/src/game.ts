@@ -7,7 +7,6 @@ import {
   readsLdtk,
   starterLdtk,
   type GameManifest,
-  type LevelRef,
   type ManifestKind,
   type Requirements,
 } from "@gs2d/contracts";
@@ -35,7 +34,6 @@ import {
   type DirectoryHandleLike,
   type FileHandleLike,
   type GameInfo,
-  type NativeFolder,
   type ToolId,
   addressGameId,
   linkToGame,
@@ -43,14 +41,22 @@ import {
   type GameLink,
   gameWindows,
   isNative,
+  NativeFile,
+  openDesignFile,
+  TOOL_FILES,
   withGame,
 } from "@gs2d/workspace";
-import { PreviewPane } from "./preview";
+import { FilesPane, type ListedFile, type Opener, type UnsavedWork } from "./files";
+import { withMenu, type MenuEntry } from "./menu";
+import { kindOf, levelFacts, Pictures } from "./pictures";
+import { answers, PreviewPane } from "./preview";
+import { Reports } from "./reports";
 import { drawingNames, isDrawingPath } from "../../packer/src/io/drawings";
 
 /*
- * The hub's Game section (roadmap 12.2): the game the studio works for,
- * from its gs2d.json. The tools check what they export against it.
+ * The game the studio works for (roadmap 12.2), from its gs2d.json: its
+ * window is the workbench (files, the running game, the chosen file), and
+ * the start page opens one. The tools check what they export against it.
  */
 
 const KINDS: { kind: ManifestKind; label: string }[] = [
@@ -168,62 +174,160 @@ const folderOf = (game: GameInfo | null): DirectoryHandleLike | null => {
   return handle?.kind === "directory" ? (handle as DirectoryHandleLike) : null;
 };
 
-export class GameSection {
+/** The parts of the page the game's window fills. */
+export interface GameViews {
+  /** In the bar at the top: the game's name, with its menu. */
+  menu: HTMLElement;
+  /** On the start page: opening a game. */
+  games: HTMLElement;
+  files: HTMLElement;
+  stageBar: HTMLElement;
+  preview: HTMLElement;
+  gallery: HTMLElement;
+  reports: HTMLElement;
+  details: HTMLElement;
+}
+
+export interface GameHost {
+  /** Tells the user what happened. */
+  say: (message: string) => void;
+  /** The active game changed here, or what shows for it: the rest of the page follows. */
+  changed: () => void;
+  /** What "New…" offers from the tools. */
+  newWork: () => readonly MenuEntry[];
+}
+
+/** How often the shown output of a running dev server is read again, in ms. */
+const OUTPUT_EVERY = 1500;
+
+export class GameView {
   private game: GameInfo | null = null;
   /** A folder picked without a gs2d.json, waiting for "Create gs2d.json here". */
   private bare: DirectoryHandleLike | null = null;
 
   private readonly preview: PreviewPane;
+  private readonly files: FilesPane;
+  private readonly reports: Reports;
+  private readonly name = el("button", { className: "btn game-button" });
+  private readonly nameText = el("strong", { className: "game-name" });
 
   constructor(
     private readonly storage: Storage,
-    private readonly root: HTMLElement,
-    preview: HTMLElement,
-    /** The active game changed here: the hub's links follow it. */
-    private readonly changed: () => void = () => undefined
+    private readonly views: GameViews,
+    private readonly host: GameHost
   ) {
     this.preview = new PreviewPane(
-      preview,
+      views.preview,
       async (level) => (await this.link?.playLevel(level)) ?? "The game isn't running.",
-      () => (this.showGame.hidden = this.preview.isOpen)
+      () => this.showStage()
     );
-    this.showGame.addEventListener("click", () => this.preview.open());
+    this.reports = new Reports(views.reports);
+    this.files = new FilesPane(
+      views.files,
+      views.gallery,
+      views.details,
+      this.newMenu(),
+      (file, level) => void this.play(file.path, level)
+    );
+    this.name.append(el("span", { className: "game-dot" }), this.nameText);
+    views.menu.append(withMenu(this.name, () => this.menuEntries()));
+    views.stageBar.append(
+      ...this.preview.controls,
+      this.runningStatus,
+      this.startButton,
+      this.showButton,
+      this.hideButton,
+      this.stopButton
+    );
+    // A server started in a terminal is there when the user comes back to the studio.
+    addEventListener("focus", () => void this.lookForServer());
+  }
+
+  /** What the window shows: a game's workbench, or the start page. */
+  get isOpen(): boolean {
+    return this.game !== null && this.bare === null;
   }
 
   async load(): Promise<void> {
-    const before = this.game?.record.id;
     this.game = await currentGame(this.storage);
     this.others = (await this.storage.games.list()).filter((g) => g.id !== this.game?.record.id);
-    // The hub hears of its own changes too: what it just said about the game stays.
-    const said = this.root.querySelector("[role=status]")?.textContent;
     this.render();
-    if (said && before === this.game?.record.id) this.say(said);
+  }
+
+  /** The unsaved work there is for this window. */
+  setUnsaved(unsaved: readonly UnsavedWork[]): void {
+    this.files.setUnsaved(unsaved);
+  }
+
+  /** "New…": a level for a game that reads LDtk, and what the tools start. */
+  newMenu(): HTMLElement {
+    const button = el("button", { className: "btn new-button", textContent: "New…" });
+    return withMenu(button, () => [
+      ...(this.readsLdtk
+        ? [
+            { heading: "LDtk" },
+            {
+              label: "Level file",
+              hint: "The game's layers and entities",
+              id: "newLdtk",
+              action: () => {
+                void this.newLdtkLevel()
+                  .catch((error: Error) => error.message)
+                  .then((message) => this.host.say(message));
+              },
+            },
+          ]
+        : []),
+      ...this.host.newWork(),
+    ]);
+  }
+
+  /** Asks for a work file and opens it in its program, without a game. */
+  async openFile(): Promise<void> {
+    const picker = (globalThis as PickerWindow).showOpenFilePicker;
+    if (!picker) return;
+    try {
+      const endings = Object.values(TOOL_FILES)
+        .flat()
+        .filter((ending) => ending.lastIndexOf(".") === 0);
+      const [handle] = await picker({
+        id: "gs2d-work",
+        types: [
+          {
+            description: "Work files",
+            accept: {
+              "application/octet-stream": isNative() ? [...endings, ".ldtk"] : endings,
+            },
+          },
+        ],
+      });
+      if (!handle?.getFile) return;
+      const program = desktopToolFor(handle.name);
+      const tool = toolForFile(handle.name);
+      if (program && handle instanceof NativeFile) {
+        this.host.say(`Opening ${handle.name} in ${program}.`);
+        await openDesignFile(handle);
+      } else if (tool) await this.openIn(tool, handle);
+      else this.host.say(`${handle.name} isn't a Game Studio 2D work file.`);
+    } catch (error) {
+      if ((error as Error).name !== "AbortError") this.host.say((error as Error).message);
+    }
+  }
+
+  private async openIn(tool: ToolId, handle: FileHandleLike): Promise<void> {
+    location.assign(
+      await sendFileToTool(
+        this.storage,
+        handle,
+        tool,
+        new URL("./", location.href),
+        this.game?.record.id ?? null
+      )
+    );
   }
 
   /** Games opened before, to open again (the studio keeps them). */
   private others: GameRecord[] = [];
-
-  /** "Games opened before". */
-  private otherGames(): HTMLElement[] {
-    if (!this.others.length) return [];
-    return [
-      el("h3", { className: "game-sub", textContent: "Games opened before" }),
-      el(
-        "ul",
-        { className: "recent game-others" },
-        ...this.others.map((g) => {
-          const open = el(
-            "button",
-            { className: "recent-open" },
-            el("span", { className: "recent-name", textContent: g.name })
-          );
-          open.title = `Open ${g.name}`;
-          open.addEventListener("click", () => void this.reopen(g.id));
-          return el("li", {}, open);
-        })
-      ),
-    ];
-  }
 
   /** Ends the session: the game's windows close, and the start window comes back. */
   private async close(): Promise<void> {
@@ -233,7 +337,10 @@ export class GameSection {
 
   private async reopen(id: string): Promise<void> {
     await reopenGame(this.storage, id);
-    this.goTo(id);
+    if (this.goTo(id)) return;
+    this.bare = null;
+    this.render();
+    this.host.changed();
   }
 
   /**
@@ -277,6 +384,7 @@ export class GameSection {
     if (!game) {
       this.bare = dir;
       this.render();
+      this.host.changed();
       this.say(`${dir.name} has no gs2d.json yet.`);
       return;
     }
@@ -288,7 +396,7 @@ export class GameSection {
     }
     this.game = game;
     this.render();
-    this.changed();
+    this.host.changed();
     this.say(
       game.manifest
         ? (said ?? `${game.record.name} is open. Work files saved in its folder export into it.`)
@@ -305,7 +413,7 @@ export class GameSection {
     if (this.goTo(game.record.id)) return;
     this.game = game;
     this.render();
-    this.changed();
+    this.host.changed();
     this.say(`Wrote gs2d.json into ${dir.name}; edit it for your game, then read it again.`);
   }
 
@@ -315,7 +423,7 @@ export class GameSection {
     if (this.goTo(game.record.id)) return;
     this.game = game;
     this.render();
-    this.changed();
+    this.host.changed();
     this.say(
       this.game.manifest
         ? `${this.game.record.name} is open. The tools check their exports against it.`
@@ -339,10 +447,11 @@ export class GameSection {
     await this.open(await handle.getFile(), handle);
   }
 
-  private async forget(): Promise<void> {
-    if (!this.game) return;
-    await forgetGame(this.storage, this.game.record.id);
-    await this.close();
+  /** Takes a game off the list; its files stay. */
+  private async forget({ id, name }: GameRecord): Promise<void> {
+    if (!confirm(`Take ${name} off this list? Its files stay as they are.`)) return;
+    await forgetGame(this.storage, id);
+    await this.load();
   }
 
   /** Whether the open game's levels are LDtk projects, so New offers one. */
@@ -378,11 +487,15 @@ export class GameSection {
     return `Wrote ${path}. ${await openInDesktop(dir, path, "LDtk")}`;
   }
 
+  // ------------------------------------------------------------------ the check
+
   /** Checks the game's files against its gs2d.json, as `vp run game:check` does. */
-  private async showCheck(list: HTMLElement): Promise<void> {
+  private async showCheck(): Promise<void> {
     const { game } = this;
     const dir = folderOf(game);
     if (!game || !dir) return;
+    const list = this.reports.problems;
+    const turn = ++this.checks;
     const folder = { ...game, dir };
     // Checking again after a change keeps the last result until there is a new one.
     if (!list.hasChildNodes()) {
@@ -400,6 +513,7 @@ export class GameSection {
     } catch (error) {
       report = { errors: [`It couldn't be checked: ${(error as Error).message}`], warnings: [] };
     }
+    if (turn !== this.checks) return; // a newer one is on its way
     const { errors, warnings } = report;
     const lines = (className: string, texts: readonly string[]) =>
       texts.length
@@ -409,40 +523,57 @@ export class GameSection {
       ...lines("game-problems", errors),
       ...lines("game-notes", warnings),
       ...(errors.length ? [] : [el("p", { className: "hint", textContent: "No problems." })]),
-      this.button("Check again", () => this.showCheck(list), "checkGame")
+      this.button("Check again", () => this.showCheck(), "checkGame")
     );
+    this.reports.setProblems(errors.length);
+    // Each problem starts with the file it is in.
+    this.files.setWrong(new Set(errors.map((e) => e.split(": ")[0])));
   }
 
-  /** The work files in the game's folder, each opening in its tool. */
-  private async showWorkFiles(list: HTMLElement, check: HTMLElement, ask: boolean): Promise<void> {
-    const game = this.game;
+  private checks = 0;
+
+  // ------------------------------------------------------------------ the work files
+
+  private pictures: { of: string; made: Pictures } | null = null;
+  private listings = 0;
+
+  /** The work files in the game's folder, each with the programs that open it. */
+  private async showWorkFiles(ask: boolean): Promise<void> {
+    const { game } = this;
     const dir = folderOf(game);
     if (!game || !dir) return;
+    const turn = ++this.listings;
     const granted =
       ask || !dir.queryPermission
         ? await folderPermission(dir, "readwrite")
         : (await dir.queryPermission({ mode: "readwrite" })) === "granted";
     if (!granted) {
-      list.replaceChildren(
-        this.button(
-          "Show its work files",
-          () => this.showWorkFiles(list, check, true),
-          "showWorkFiles"
-        )
+      this.files.setNote(
+        this.button("Show its work files", () => this.showWorkFiles(true), "showWorkFiles")
       );
       return;
     }
-    check.hidden = false;
-    void this.showCheck(check.querySelector<HTMLElement>(".game-check-list")!);
-    const files = await listWorkFiles(
+    void this.showCheck();
+    const found = await listWorkFiles(
       { ...game, dir },
       (name) => toolForFile(name) !== null || desktopToolFor(name) !== null
     );
-    this.levels.clear();
-    if (!files.some(({ path }) => path.endsWith(".ldtk"))) this.preview.setLevels([]);
+    const files = await Promise.all(
+      found.map(async ({ path, handle }): Promise<ListedFile> => {
+        const isLdtk = /\.ldtk$/i.test(path);
+        const levels = isLdtk
+          ? levelFacts(await (await handle.getFile()).text().catch(() => ""))
+          : [];
+        return { path, handle, levels, openers: this.openersOf(dir, path, handle) };
+      })
+    );
+    if (turn !== this.listings) return;
+    this.preview.setLevels(
+      files.flatMap((f) => f.levels.map((l) => ({ file: f.path, level: l.name })))
+    );
     if (!files.length) {
       const where = game.manifest?.workFiles ?? "the game's folder";
-      list.replaceChildren(
+      this.files.setNote(
         el("p", {
           className: "hint",
           textContent: `No work files yet. Save one in ${where} (a tool's Save as starts there), and it exports into the game on every save.`,
@@ -450,56 +581,33 @@ export class GameSection {
       );
       return;
     }
-    this.plays = [];
-    list.replaceChildren(
-      el(
-        "ul",
-        { className: "recent game-files" },
-        ...files.map(({ path, handle }) => {
-          const own = toolForFile(handle.name);
-          const program = desktopToolFor(handle.name);
-          // A drawing opens in Aseprite where something can start it, else in Pixel.
-          const desktop = own && !isNativeFolder(dir) ? null : program;
-          const tool = desktop ? null : own;
-          const openIn = (id: ToolId) =>
-            void sendFileToTool(
-              this.storage,
-              handle,
-              id,
-              new URL("./", location.href),
-              game.record.id
-            ).then((url) => location.assign(url));
-          const open = el(
-            "button",
-            { className: "recent-open" },
-            el("span", {
-              className: `badge badge-${tool ?? "desktop"}`,
-              textContent: tool ? TOOL_NAMES[tool] : desktop!,
-            }),
-            el("span", { className: "recent-name", textContent: path })
-          );
-          const openDesktop = () => {
-            this.say(`Opening ${path}…`);
-            void openInDesktop(dir, path, desktop!).then((message) => this.say(message));
-          };
-          open.addEventListener("click", () => (tool ? openIn(tool) : openDesktop()));
-          // Every program that opens it has a button that says so; the row itself opens the first.
-          const button = (name: string, action: () => void) => {
-            const made = this.button(`Open in ${name}`, action);
-            made.setAttribute("aria-label", `Open ${path} in ${name}`);
-            return made;
-          };
-          return el(
-            "li",
-            {},
-            open,
-            ...(program === "LDtk" ? [this.playControls(path, handle)] : []),
-            ...(desktop ? [button(desktop, openDesktop)] : []),
-            ...(own ? [button(TOOL_NAMES[own], () => openIn(own))] : [])
-          );
-        })
-      )
-    );
+    // Pictures are kept as long as they are of the same game.
+    const of = `${game.record.id} ${game.record.manifest}`;
+    if (this.pictures?.of !== of) {
+      this.pictures = { of, made: new Pictures(dir, game.manifest) };
+    }
+    this.files.setFiles(files, this.pictures.made);
+  }
+
+  /** The programs a file opens in, its main one first. */
+  private openersOf(dir: DirectoryHandleLike, path: string, handle: FileHandleLike): Opener[] {
+    const own = toolForFile(handle.name);
+    const program = desktopToolFor(handle.name);
+    return [
+      // A drawing opens in Aseprite where something can start it, else in Pixel.
+      ...(program && (!own || isNativeFolder(dir))
+        ? [
+            {
+              name: program,
+              open: () => {
+                this.say(`Opening ${path}…`);
+                void openInDesktop(dir, path, program).then((message) => this.say(message));
+              },
+            },
+          ]
+        : []),
+      ...(own ? [{ name: TOOL_NAMES[own], open: () => void this.openIn(own, handle) }] : []),
+    ];
   }
 
   private stopWatching: () => void = () => undefined;
@@ -512,6 +620,7 @@ export class GameSection {
     this.stopWatching();
     this.stopWatching = () => undefined;
     this.watched = path;
+    this.reports.clear();
     if (!isNativeFolder(dir)) return;
     void gameWindows.opened(dir).catch((error: unknown) => {
       console.warn("The game's tools aren't opened again", error);
@@ -519,7 +628,7 @@ export class GameSection {
     try {
       const stop = await watchFolder(dir, (paths) => {
         if (paths.includes("gs2d.json")) void this.openFolder(dir, "Read gs2d.json again.");
-        else this.refreshLists();
+        else this.refresh();
         this.assetsChanged(paths);
       });
       if (this.watched === path) this.stopWatching = stop;
@@ -529,148 +638,204 @@ export class GameSection {
     }
   }
 
-  private refreshLists: () => void = () => undefined;
+  /** Files changed: the lists and the check follow. */
+  private refresh(): void {
+    if (this.game?.manifest) void this.showWorkFiles(false);
+  }
 
   // ------------------------------------------------------------------ the running game
 
   private link: GameLink | null = null;
   private linkedTo: string | null = null;
   private readonly runningStatus = el("p", { className: "hint", id: "runningGame" });
-  private readonly showGame = el("button", {
-    id: "showGame",
-    className: "btn btn-small",
-    textContent: "Show the game here",
-  });
-  /** The levels of the listed LDtk projects, by path. */
-  private readonly levels = new Map<string, LevelRef[]>();
-  /** The Play controls of the listed levels, shown while a game runs that plays them. */
-  private plays: HTMLElement[] = [];
+  private readonly startButton = this.barButton("startServer", "Start the game", () =>
+    this.startServer()
+  );
+  private readonly stopButton = this.barButton("stopServer", "Stop", () => this.stopServer());
+  private readonly showButton = this.barButton("showGame", "Show the game", () =>
+    this.preview.open()
+  );
+  private readonly hideButton = this.barButton("closePreview", "Hide", () => this.preview.close());
+
+  private barButton(id: string, textContent: string, action: () => Promise<void> | void) {
+    const button = el("button", { id, className: "btn", textContent, hidden: true });
+    button.addEventListener("click", () => void action());
+    return button;
+  }
+
+  /** The dev server, as the desktop app runs it; `null` where nothing here can start one. */
+  private server: { command: string | null; running: boolean; lines: string[] } | null = null;
+  /** Something answers at the game's address that the studio didn't start. */
+  private elsewhere = false;
 
   /** Follows the game at its dev server (roadmap 13.4), while this window shows it. */
   private linkTo(address: string | null): void {
     if (address !== this.linkedTo) {
       this.link?.stop();
       this.linkedTo = address;
-      this.link = address ? linkToGame(address, () => this.showRunning()) : null;
+      this.link = address ? linkToGame(address, () => this.showStage()) : null;
     }
-    this.showRunning();
+    this.showStage();
   }
 
-  private showRunning(): void {
+  /** The bar over the game: what runs, and what can be done about it. */
+  private showStage(): void {
     const pages = this.link?.pages ?? [];
     this.preview.setPages(pages);
+    this.files.setPlayable(pages.some((p) => p.can.includes("level")));
+    const { server } = this;
+    const address = this.game?.manifest?.devServer;
+    const canShow = Boolean(address && folderOf(this.game));
+    const shown = this.preview.isOpen;
+    const running = Boolean(server?.running);
+    const isThere = running || this.elsewhere || pages.length > 0;
+    const canStart = canShow && Boolean(server?.command) && !isThere;
     this.runningStatus.textContent = pages.length
       ? pages
           .map(({ game, level }) =>
             level ? `${game} plays ${level.level} (${level.file}).` : `${game} is running.`
           )
           .join(" ")
-      : "The game isn't running. Start its dev server and show the game here, or open it in a browser, to play levels in it.";
-    const plays = pages.some((p) => p.can.includes("level"));
-    for (const control of this.plays) control.hidden = !plays;
+      : !address
+        ? "Name the game's devServer in its gs2d.json to run it here."
+        : isThere
+          ? "The game's dev server is running."
+          : canStart || shown
+            ? "The game isn't running."
+            : "The game isn't running. Start its dev server to play it here.";
+    this.startButton.hidden = !canStart || shown;
+    this.startButton.title = server?.command ?? "";
+    this.stopButton.hidden = !running;
+    this.showButton.hidden = !canShow || shown || canStart;
+    this.hideButton.hidden = !shown || running;
+    for (const button of [this.startButton, this.showButton]) {
+      button.classList.add("btn-primary");
+    }
+    this.views.gallery.hidden = shown;
+    this.name.classList.toggle("is-running", isThere);
   }
 
-  /** "Play" beside an LDtk project: one of its levels, in the running game. */
-  private playControls(path: string, handle: FileHandleLike): HTMLElement {
-    const root = el("span", { className: "game-play", hidden: true });
-    void (async () => {
-      let levels: string[];
-      try {
-        levels = levelsFromLdtk(JSON.parse(await (await handle.getFile()).text())).levels.map(
-          (l) => l.id
-        );
-      } catch {
-        return; // The check says what is wrong with it.
-      }
-      if (!root.isConnected || !levels.length) return;
-      this.levels.set(
-        path,
-        levels.map((level) => ({ file: path, level }))
-      );
-      const files = [...this.levels].sort(([a], [b]) => a.localeCompare(b));
-      this.preview.setLevels(files.flatMap(([, refs]) => refs));
-      const choice = el("select", {}, ...levels.map((l) => el("option", { textContent: l })));
-      choice.setAttribute("aria-label", `Level of ${path}`);
-      choice.hidden = levels.length === 1;
-      const play = this.button("Play", async () => {
-        const level = choice.value;
-        this.say(`Asking the game to play ${level}…`);
-        this.say((await this.link?.playLevel({ file: path, level })) ?? "");
-      });
-      play.setAttribute("aria-label", `Play ${path} in the game`);
-      root.append(choice, play);
-      this.plays.push(root);
-      this.showRunning();
-    })();
-    return root;
+  private async play(file: string, level: string): Promise<void> {
+    this.say(`Asking the game to play ${level}…`);
+    this.say((await this.link?.playLevel({ file, level })) ?? "");
   }
 
-  /** Tells the game which files of its asset folders changed. */
+  /** Lists what changed, and tells the game which files of its asset folders did. */
   private assetsChanged(paths: string[]): void {
     const manifest = this.game?.manifest;
     if (!manifest) return;
     const folders = KINDS.flatMap(({ kind }) => assetPlace(manifest, kind)?.dir ?? []);
-    const assets = paths.filter((p) => folders.some((dir) => !dir || p.startsWith(`${dir}/`)));
-    void this.link?.assetsChanged(assets);
+    const isAsset = (p: string) => folders.some((dir) => !dir || p.startsWith(`${dir}/`));
+    const told = this.link?.pages.some((p) => p.can.includes("assets")) ?? false;
+    this.reports.add(
+      paths.filter((p) => isAsset(p) || kindOf(p) !== "other" || p === "gs2d.json"),
+      (p) => told && isAsset(p)
+    );
+    void this.link?.assetsChanged(paths.filter(isAsset));
   }
 
-  /** Starts and stops the game's dev server (desktop app only). */
-  private async showServer(root: HTMLElement, dir: NativeFolder, url: string): Promise<void> {
-    let status;
-    try {
-      status = await devServer.status(dir);
-    } catch (error) {
-      root.replaceChildren(el("p", { className: "hint", textContent: (error as Error).message }));
-      return;
-    }
-    const { command, running, lines } = status;
-    if (!command) {
+  private outputTimer: ReturnType<typeof setTimeout> | undefined;
+
+  /** Reads how the game's dev server is, and says it. */
+  private async showServer(): Promise<void> {
+    clearTimeout(this.outputTimer);
+    const dir = folderOf(this.game);
+    const url = this.game?.manifest?.devServer;
+    const root = this.reports.server;
+    const hint = (textContent: string) => el("p", { className: "hint", textContent });
+    if (!url || !isNativeFolder(dir)) {
+      this.server = null;
       root.replaceChildren(
-        el("p", {
-          className: "hint",
-          textContent: `The game's package.json has no "dev" or "start" script to run.`,
-        })
+        hint(
+          url
+            ? `The game is expected at ${url}. The desktop app can start it; here, start it yourself.`
+            : "The game's gs2d.json names no devServer."
+        )
       );
+      this.showStage();
       return;
     }
-    const act = async (action: () => Promise<unknown>) => {
-      try {
-        await action();
-      } catch (error) {
-        this.say((error as Error).message);
-      }
-    };
+    const before = this.server?.running;
+    try {
+      this.server = await devServer.status(dir);
+    } catch (error) {
+      this.server = null;
+      root.replaceChildren(hint((error as Error).message));
+      this.showStage();
+      return;
+    }
+    if (dir !== folderOf(this.game)) return;
+    const { command, running, lines } = this.server;
+    const atEnd = root.parentElement!.scrollTop + root.parentElement!.clientHeight;
+    const follow = atEnd >= root.parentElement!.scrollHeight - 4;
     root.replaceChildren(
-      el(
-        "div",
-        { className: "button-row" },
-        running
-          ? this.button("Stop", () => act(() => devServer.stop(dir)), "stopServer")
-          : this.button(`Start (${command})`, () => act(() => devServer.start(dir)), "startServer"),
-        ...(running
-          ? [el("a", { href: url, target: "_blank", textContent: `Open the game at ${url}` })]
-          : [])
+      hint(
+        !command
+          ? `The game's package.json has no "dev" or "start" script to run.`
+          : running
+            ? `${command} runs at ${url}. It stops when the studio closes.`
+            : lines.length
+              ? `${command} has stopped. The last it wrote:`
+              : `Not started from the studio. Start runs ${command}, for ${url}.`
       ),
-      el("p", {
-        className: "hint",
-        textContent: running
-          ? "Running. It stops when the studio closes."
-          : lines.length
-            ? "It has stopped. The last it wrote:"
-            : "Not started from the studio.",
-      }),
-      ...(!running && lines.length
+      ...(lines.length
         ? [el("pre", { className: "game-output", textContent: lines.join("\n") })]
         : [])
     );
+    if (follow) root.parentElement!.scrollTop = root.parentElement!.scrollHeight;
+    if (running && !before) this.preview.open();
+    if (!running && before) {
+      this.preview.close();
+      if (!this.stopping) this.reports.select("server"); // it ended by itself: its last words
+      this.stopping = false;
+    }
+    this.showStage();
+    if (running) this.outputTimer = setTimeout(() => void this.showServer(), OUTPUT_EVERY);
   }
 
+  private stopping = false;
+
+  private async startServer(): Promise<void> {
+    const dir = folderOf(this.game);
+    if (!isNativeFolder(dir)) return;
+    this.startButton.disabled = true;
+    try {
+      await devServer.start(dir);
+    } catch (error) {
+      this.say((error as Error).message);
+    } finally {
+      this.startButton.disabled = false;
+    }
+  }
+
+  private async stopServer(): Promise<void> {
+    const dir = folderOf(this.game);
+    if (!isNativeFolder(dir)) return;
+    this.stopping = true;
+    try {
+      await devServer.stop(dir);
+    } catch (error) {
+      this.stopping = false;
+      this.say((error as Error).message);
+    }
+  }
+
+  /** Whether a dev server the studio didn't start is there already. */
+  private async lookForServer(): Promise<void> {
+    const address = this.game?.manifest?.devServer;
+    if (!address || this.server?.running) return;
+    this.elsewhere = await answers(address);
+    this.showStage();
+  }
+
+  // ------------------------------------------------------------------ drawing it
+
   private say(text: string): void {
-    this.root.querySelector("[role=status]")!.textContent = text;
+    this.host.say(text);
   }
 
   private button(label: string, action: () => Promise<void> | void, id?: string): HTMLElement {
-    const button = el("button", { className: "btn btn-small", textContent: label });
+    const button = el("button", { className: "btn", textContent: label });
     if (id) button.id = id;
     button.addEventListener("click", () => void action());
     return button;
@@ -678,32 +843,90 @@ export class GameSection {
 
   private stopServerNews: () => void = () => undefined;
 
-  private render(): void {
-    this.refreshLists = () => undefined;
-    this.stopServerNews();
-    this.stopServerNews = () => undefined;
-    void this.watch(folderOf(this.game));
-    const address = this.game?.manifest?.devServer;
-    const shown = this.game && address && folderOf(this.game);
-    this.preview.setGame(shown ? { name: this.game!.record.name, url: address } : null);
-    this.linkTo(address ?? null);
-    // Several games are open at once: the taskbar tells them apart.
-    if (this.game) document.title = `${this.game.record.name} — Game Studio 2D`;
-    const status = el("p", { className: "hint" });
-    status.setAttribute("role", "status");
-    status.setAttribute("aria-live", "polite");
-    const game = this.game;
-    const openButtons = [
-      this.button("Open game folder…", () => this.pickFolder(), "openGameFolder"),
-      this.button(
-        game ? "Open another gs2d.json…" : "Open gs2d.json…",
-        () => this.pick(),
-        "openGame"
-      ),
+  private menuEntries(): MenuEntry[] {
+    return [
+      { label: "Game details", id: "gameDetails", action: () => this.showFacts() },
+      {
+        label: this.game?.record.handle ? "Read again" : "Open again…",
+        hint: "gs2d.json and the files",
+        id: "reloadGame",
+        action: () => void this.reload(),
+      },
+      "rule",
+      ...(this.others.length
+        ? [
+            { heading: "Open another game" },
+            ...this.others.map(({ id, name }) => ({
+              label: name,
+              action: () => void this.reopen(id),
+            })),
+          ]
+        : []),
+      { label: "Open game folder…", id: "openGameFolder", action: () => void this.pickFolder() },
+      { label: "Open just a gs2d.json…", id: "openGame", action: () => void this.pick() },
+      "rule",
+      { label: "Close game", id: "closeGame", action: () => void this.close() },
     ];
+  }
+
+  /** What the game reads and asks for, from its gs2d.json. */
+  private showFacts(): void {
+    const { game } = this;
+    if (!game) return;
+    const { record, manifest, errors } = game;
+    const dir = folderOf(game);
+    const hint = (textContent: string) => el("p", { className: "hint", textContent });
+    const close = el("button", { className: "btn", textContent: "Close" });
+    const dialog = el(
+      "dialog",
+      { className: "dialog", id: "gameFacts" },
+      el(
+        "div",
+        { className: "dialog-header" },
+        el("h2", { id: "gameFactsTitle", textContent: record.name }),
+        close
+      ),
+      el(
+        "div",
+        { className: "dialog-body" },
+        ...(manifest
+          ? [
+              placesTable(manifest),
+              ...requirementLines(manifest.requires).map(hint),
+              ...(manifest.workFiles ? [hint(`Work files: ${manifest.workFiles}`)] : []),
+              ...(manifest.devServer ? [hint(`Dev server: ${manifest.devServer}`)] : []),
+            ]
+          : [this.problemList(errors)]),
+        ...(dir ? [hint(`Folder: ${isNativeFolder(dir) ? dir.path : dir.name}`)] : [])
+      )
+    );
+    dialog.setAttribute("aria-labelledby", "gameFactsTitle");
+    close.addEventListener("click", () => dialog.close());
+    dialog.addEventListener("close", () => dialog.remove());
+    document.body.append(dialog);
+    dialog.showModal();
+  }
+
+  private problemList(errors: readonly string[]): HTMLElement {
+    return el(
+      "div",
+      { className: "game-broken" },
+      el("p", { textContent: "This gs2d.json has problems:" }),
+      el(
+        "ul",
+        { className: "game-problems" },
+        ...errors.map((textContent) => el("li", { textContent }))
+      )
+    );
+  }
+
+  /** The start page's part: opening a game. */
+  private renderGames(): void {
+    const { games } = this.views;
+    const title = (textContent: string) => el("h1", { id: "gamesTitle", textContent });
     if (this.bare) {
-      this.root.replaceChildren(
-        el("h2", { id: "gameTitle", textContent: "Game" }),
+      games.replaceChildren(
+        title(this.bare.name),
         el("p", {
           className: "hint",
           textContent: `${this.bare.name} has no gs2d.json. Create one to say what the game reads and where each kind of asset goes.`,
@@ -712,119 +935,109 @@ export class GameSection {
           "div",
           { className: "button-row" },
           this.button("Create gs2d.json here", () => this.createHere(), "createManifest"),
-          ...openButtons
-        ),
-        status
+          this.button("Not now", () => {
+            this.bare = null;
+            this.render();
+            this.host.changed();
+          })
+        )
       );
       return;
     }
-    if (!game) {
-      this.root.replaceChildren(
-        el("h2", { id: "gameTitle", textContent: "Game" }),
-        el("p", {
-          className: "hint",
-          textContent:
-            "Open your game's folder (or just its gs2d.json) to say what the game reads and where each kind of asset goes. The tools check their exports against it, and work files saved in the folder export into the game.",
-        }),
+    const open = this.button("Open game folder…", () => this.pickFolder(), "openGameFolder");
+    open.classList.add("btn-primary");
+    const listed = this.others.map((record) => {
+      const { handle, name, openedAt } = record;
+      const place = isNativeFolder(handle)
+        ? handle.path
+        : ((handle as { name?: string } | null)?.name ?? "gs2d.json");
+      const picture = el("span", { className: "picture" });
+      picture.dataset.letter = name.slice(0, 1).toUpperCase();
+      const button = el(
+        "button",
+        { className: "game-card", title: `Open ${name}` },
+        picture,
         el(
-          "div",
-          { className: "button-row" },
-          ...openButtons,
-          this.button("Download a starter gs2d.json", downloadStarter)
-        ),
-        ...this.otherGames(),
-        status
+          "span",
+          { className: "game-card-text" },
+          el("strong", { textContent: name }),
+          el("small", { textContent: place }),
+          el("small", {
+            textContent: `Opened ${new Date(openedAt).toLocaleDateString(undefined, { dateStyle: "medium" })}`,
+          })
+        )
       );
-      return;
-    }
-    const { record, manifest, errors } = game;
-    const dir = folderOf(game);
-    const workList = el("div", { className: "game-work" });
-    const check = el(
-      "div",
-      { className: "game-check", hidden: true },
-      el("h3", { className: "game-sub", textContent: "Check" }),
-      el("div", { className: "game-check-list" })
-    );
-    const serverStatus = el("div", { className: "game-server" });
-    const server = el(
-      "div",
-      {},
-      el("h3", { className: "game-sub", textContent: "Dev server" }),
-      serverStatus
-    );
-    const workFiles: HTMLElement[] = dir
-      ? [
-          el("h3", { className: "game-sub", textContent: "Work files" }),
-          workList,
-          check,
-          ...(isNativeFolder(dir) && manifest?.devServer ? [server] : []),
-          ...(manifest?.devServer
-            ? [
-                el("h3", { className: "game-sub", textContent: "Running game" }),
-                this.runningStatus,
-                el("div", { className: "button-row" }, this.showGame),
-              ]
-            : []),
-        ]
-      : manifest?.workFiles
-        ? [
-            el(
-              "p",
-              { className: "hint" },
-              "Work files: ",
-              el("code", { textContent: manifest.workFiles }),
-              " (open the game's folder to list them and export on save)"
-            ),
-          ]
-        : [];
-    const body: HTMLElement[] = manifest
-      ? [
-          placesTable(manifest),
-          ...requirementLines(manifest.requires).map((line) =>
-            el("p", { className: "hint", textContent: line })
-          ),
-          ...workFiles,
-        ]
-      : [
-          el("p", { className: "hint", textContent: "This gs2d.json has problems:" }),
-          el(
-            "ul",
-            { className: "game-problems" },
-            ...errors.map((e) => el("li", { textContent: e }))
-          ),
-        ];
-    this.root.replaceChildren(
-      el(
-        "div",
-        { className: "section-head" },
-        el("h2", { id: "gameTitle", textContent: "Game" }),
-        el("strong", { className: "game-name", textContent: record.name }),
-        ...(dir ? [el("span", { className: "card-meta", textContent: `folder ${dir.name}` })] : [])
-      ),
-      ...body,
+      button.setAttribute("aria-label", name);
+      button.addEventListener("click", () => void this.reopen(record.id));
+      const forget = el("button", { className: "bar-button", textContent: "Forget" });
+      forget.setAttribute("aria-label", `Forget ${name}`);
+      forget.addEventListener("click", () => void this.forget(record));
+      return el("li", {}, button, forget);
+    });
+    games.replaceChildren(
+      title("Open a game"),
+      el("ul", { className: "game-others" }, ...listed),
+      el("p", {
+        className: "hint",
+        textContent:
+          "Open your game's folder to see its files, run it, and have the tools export into it. Its gs2d.json says what the game reads.",
+      }),
       el(
         "div",
         { className: "button-row" },
-        this.button(
-          record.handle ? "Read again" : "Open again…",
-          () => this.reload(),
-          "reloadGame"
-        ),
-        this.button("Close game", () => this.close(), "closeGame"),
-        ...openButtons,
-        this.button("Forget", () => this.forget(), "forgetGame")
-      ),
-      ...this.otherGames(),
-      status
+        open,
+        this.button("Open just a gs2d.json…", () => this.pick(), "openGame"),
+        this.button("Download a starter gs2d.json", downloadStarter)
+      )
     );
-    if (!dir || !manifest) return;
-    this.refreshLists = () => void this.showWorkFiles(workList, check, false);
-    this.refreshLists();
-    if (server.isConnected && isNativeFolder(dir)) {
-      const show = () => void this.showServer(serverStatus, dir, manifest.devServer!);
-      show();
-      this.stopServerNews = devServer.onChange(show);
+  }
+
+  private render(): void {
+    this.stopServerNews();
+    this.stopServerNews = () => undefined;
+    void this.watch(folderOf(this.game));
+    const { game } = this;
+    const address = game?.manifest?.devServer;
+    this.nameText.textContent = game?.record.name ?? "";
+    this.views.menu.hidden = !this.isOpen;
+    // Several games are open at once: the taskbar tells them apart.
+    if (game) document.title = `${game.record.name} — Game Studio 2D`;
+    this.renderGames();
+    this.preview.setGame(
+      game && address && folderOf(game) ? { name: game.record.name, url: address } : null
+    );
+    this.linkTo(address ?? null);
+    if (!game) return;
+    this.reports.setWatched(isNativeFolder(folderOf(game)));
+    const { manifest, errors } = game;
+    if (!manifest) {
+      this.reports.problems.replaceChildren(this.problemList(errors));
+      this.reports.setProblems(errors.length);
+      this.reports.select("problems");
+      this.files.setNote(
+        el("p", {
+          className: "hint",
+          textContent: "Its gs2d.json has problems. Fix them, and read it again.",
+        }),
+        this.button("Read again", () => this.reload())
+      );
+    } else if (folderOf(game)) this.refresh();
+    else {
+      this.reports.problems.replaceChildren(
+        el("p", { className: "hint", textContent: "Open the game's folder to check its files." })
+      );
+      this.reports.setProblems(0);
+      this.files.setNote(
+        el("p", {
+          className: "hint",
+          textContent: `Open the game's folder to list its work files${manifest.workFiles ? ` (${manifest.workFiles})` : ""} and export on save.`,
+        }),
+        this.button("Open game folder…", () => this.pickFolder())
+      );
+    }
+    void this.showServer().then(() => this.lookForServer());
+    if (isNativeFolder(folderOf(game))) {
+      this.stopServerNews = devServer.onChange(() => void this.showServer());
     }
   }
 }
