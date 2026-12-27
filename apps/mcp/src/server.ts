@@ -1,7 +1,10 @@
 import { Buffer } from "node:buffer";
 import { encodePng, type RgbaImage } from "@gs2d/atlas";
 import { McpServer, type CallToolResult } from "@modelcontextprotocol/server";
+import { validateManifest, type GameManifest } from "@gs2d/contracts";
 import * as z from "zod";
+import { safeId } from "../../sound/src/model/sound";
+import { SOUND_EXTENSION } from "../../sound/src/io/soundFile";
 import { checkFolder, checkLines } from "../../packer/node/checkFolder";
 import { packGame, reportLines } from "../../packer/node/packGame";
 import {
@@ -29,10 +32,22 @@ import {
   openProject,
 } from "./levels";
 import { contactSheet } from "./picture";
+import {
+  AUDIO,
+  changeSound,
+  describeSound,
+  newSound,
+  readSound,
+  soundChange,
+  soundFile,
+  soundGameFiles,
+  soundPicture,
+  SOUNDS,
+} from "./sounds";
 import { addStudioTools } from "./studio";
 import { openIn, PROGRAMS, runScript, type Program } from "./programs";
 
-export const GROUPS = ["game", "levels", "drawings", "programs", "studio"] as const;
+export const GROUPS = ["game", "levels", "drawings", "sounds", "programs", "studio"] as const;
 export type Group = (typeof GROUPS)[number];
 
 export interface ServerOptions {
@@ -46,9 +61,9 @@ export interface ServerOptions {
 
 const LEVELS = [".ldtk"] as const;
 
-const INSTRUCTIONS = `Works on the files of one 2D game: levels made with LDtk, drawings of Aseprite and Piskel, PNG images, and the packs of Game Studio 2D.
-Paths are relative to the game's folder. Look at a picture after you draw, and run game_check when you are done.
-Changes go straight into the files. If the user has a file open with unsaved work in LDtk, Aseprite or Piskel, saving there would undo yours: ask them to save first and to open it again after.
+const INSTRUCTIONS = `Works on the files of one 2D game: levels made with LDtk, drawings of Aseprite and Piskel, PNG images, and the packs and sounds of Game Studio 2D.
+Paths are relative to the game's folder. Look at a picture after you draw. You can't hear sounds: say so, and let the user listen. Then run game_check when you are done.
+Changes go straight into the files. If the user has a file open with unsaved work in LDtk, Aseprite, Piskel or the studio, saving there would undo yours: ask them to save first and to open it again after.
 The studio_ tools work in Game Studio 2D as it is open on the user's screen; the others need no program.`;
 
 const text = (value: string): CallToolResult => ({ content: [{ type: "text", text: value }] });
@@ -91,13 +106,21 @@ export function createServer({ folder, groups, readOnly, scripts }: ServerOption
       "game_files",
       {
         title: "List the game's files",
-        description: "Lists the game's levels, drawings, images and packs.",
+        description: "Lists the game's levels, drawings, images, sounds and packs.",
         annotations: reads,
       },
       () =>
         answer(async () => {
-          const files = await folder.list([...LEVELS, ...DRAWINGS, ".gs2dpack", "gs2d.json"]);
-          return text(files.join("\n") || "There are no levels, drawings or packs yet.");
+          const files = await folder.list([
+            ...LEVELS,
+            ...DRAWINGS,
+            SOUND_EXTENSION,
+            ".sound.json",
+            ...AUDIO,
+            ".gs2dpack",
+            "gs2d.json",
+          ]);
+          return text(files.join("\n") || "There are no levels, drawings, sounds or packs yet.");
         })
     );
     server.registerTool(
@@ -105,7 +128,7 @@ export function createServer({ folder, groups, readOnly, scripts }: ServerOption
       {
         title: "Check the game",
         description:
-          "Checks the game's levels, sheets and drawings against what its gs2d.json asks for. Changes nothing.",
+          "Checks the game's levels, sheets, drawings and sounds against what its gs2d.json asks for. Changes nothing.",
         annotations: reads,
       },
       () =>
@@ -340,6 +363,130 @@ export function createServer({ folder, groups, readOnly, scripts }: ServerOption
               await folder.write(to, DRAWINGS, data, null);
               const left = [...(png ? [] : lost), ...cannot];
               return text(`Wrote ${to}.${left.length ? ` Not kept: ${left.join("; ")}.` : ""}`);
+            })
+          )
+      );
+    }
+  }
+
+  if (has("sounds")) {
+    const path = z
+      .string()
+      .describe(
+        "A .gs2dsound work file, or the .sound.json a game reads; the work file if both are there"
+      );
+    server.registerTool(
+      "sound_read",
+      {
+        title: "Read a sound",
+        description:
+          "A sound's tracks and notes: when each starts, how long it lasts, its pitch and bends. Of a recording, the sounds cut out of it.",
+        inputSchema: z.object({
+          path,
+          track: z.number().int().min(1).optional().describe("Only this one"),
+        }),
+        annotations: reads,
+      },
+      ({ path: file, track }) =>
+        answer(async () =>
+          text(describeSound(file, readSound(file, await folder.read(file, SOUNDS)), track))
+        )
+    );
+    server.registerTool(
+      "sound_picture",
+      {
+        title: "See a sound's notes",
+        description:
+          "A sound's notes over time and pitch, each track in its colour, louder ones thicker.",
+        inputSchema: z.object({ path }),
+        annotations: reads,
+      },
+      ({ path: file }) =>
+        answer(async () => {
+          const { sound, recording } = readSound(file, await folder.read(file, SOUNDS));
+          if (recording) throw new Refusal("It is a recording; it has no notes to show.");
+          const { image, caption } = soundPicture(sound);
+          return picture(image, `${file}: ${caption}`);
+        })
+    );
+    if (!readOnly) {
+      server.registerTool(
+        "sound_create",
+        {
+          title: "Create a sound",
+          description:
+            "Creates a sound with one empty track, and makes changes to it. Make a .gs2dsound file where the game keeps its work files, then sound_send. The path must be new.",
+          inputSchema: z.object({
+            path: z.string().describe("A .gs2dsound file; its name is the sound's"),
+            set: z
+              .string()
+              .regex(/^[A-Za-z0-9_-]+$/)
+              .optional()
+              .describe("The game's sound set it belongs to, whose version of a sound this is"),
+            changes: z.array(soundChange).min(1).describe("As in sound_edit"),
+          }),
+          annotations: adds,
+        },
+        ({ path: file, set, changes: wanted }) =>
+          answer(() =>
+            folder.inTurn(async () => {
+              const ending = [SOUND_EXTENSION];
+              await folder.at(file, ending);
+              const name = file.slice(Math.max(...["/", "\\"].map((s) => file.lastIndexOf(s))) + 1);
+              const id = safeId(name.slice(0, -SOUND_EXTENSION.length));
+              const work = changeSound(newSound(id, set), wanted);
+              await folder.write(file, ending, soundFile(file, work), null);
+              return text(`Created ${describeSound(file, work)}`);
+            })
+          )
+      );
+      server.registerTool(
+        "sound_edit",
+        {
+          title: "Change a sound",
+          description:
+            "Makes changes to a sound's tracks, notes and waves, all or none, in order. Notes are numbered by their time, again after each change. The game gets a changed .gs2dsound with sound_send.",
+          inputSchema: z.object({ path, changes: z.array(soundChange).min(1) }),
+          annotations: changes,
+        },
+        ({ path: file, changes: wanted }) =>
+          answer(() =>
+            folder.inTurn(async () => {
+              const was = await folder.read(file, SOUNDS);
+              const work = changeSound(readSound(file, was), wanted);
+              await folder.write(file, SOUNDS, soundFile(file, work), was);
+              return text(`Changed ${describeSound(file, work)}`);
+            })
+          )
+      );
+      server.registerTool(
+        "sound_send",
+        {
+          title: "Send a sound to the game",
+          description:
+            "Writes the file the game reads from a .gs2dsound work file, where its gs2d.json says. Only notes (.sound.json); audio files are made by the open studio.",
+          inputSchema: z.object({ path: z.string().describe("The .gs2dsound file") }),
+          annotations: { ...changes, idempotentHint: true },
+        },
+        ({ path: file }) =>
+          answer(() =>
+            folder.inTurn(async () => {
+              const manifest: unknown = JSON.parse(
+                (await folder.read("gs2d.json", [".json"])).toString("utf8")
+              );
+              const { errors } = validateManifest(manifest);
+              if (errors.length) throw new Refusal(`gs2d.json has problems: ${errors[0]}`);
+              const work = readSound(file, await folder.read(file, [SOUND_EXTENSION]));
+              const files = await soundGameFiles(manifest as GameManifest, work);
+              const endings = [".json", ...AUDIO];
+              for (const { path: to, data } of files) {
+                const was = await folder.read(to, endings).catch((error: unknown) => {
+                  if (error instanceof Refusal) return null;
+                  throw error;
+                });
+                await folder.write(to, endings, data, was);
+              }
+              return text(`Wrote ${files.map((f) => f.path).join(", ")}.`);
             })
           )
       );

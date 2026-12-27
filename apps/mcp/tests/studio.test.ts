@@ -5,7 +5,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { readAsepriteLayers, writeAseprite } from "@gs2d/formats";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
+import { toSoundFile } from "../../sound/src/io/soundFile";
 import { newDrawing } from "../src/drawings";
+import { newSound } from "../src/sounds";
 import { connectAgent } from "./agent";
 
 interface Asked {
@@ -91,6 +93,49 @@ it("draws in the game's own Pixel window, from the drawing as it is there", asyn
   const { drawing } = await readAsepriteLayers(Buffer.from(last.args!.drawing, "base64"));
   const at = (2 * 4 + 1) * 4;
   expect(Array.from(drawing.frames[0].cels[0]!.slice(at, at + 4))).toEqual([255, 0, 0, 255]);
+});
+
+it("changes the sound open in Sound, from what is there", async () => {
+  const windows = answers.windows as { window: string; tool: string }[];
+  windows.push({ ...windows[2], window: "s", tool: "sound" });
+  const work = newSound("coin");
+  answers.read = {
+    name: "coin",
+    file: null,
+    revision: 3,
+    playing: false,
+    sound: toSoundFile(work),
+    loudness: null,
+  };
+  answers.change = { loudness: { peak: 1.2, lufs: -9 } };
+  const notes = [{ start: 0, length: 0.2, pitch: "A4" }];
+  const { text, isError } = await call("studio_compose", {
+    changes: [{ do: "add_notes", track: 1, notes }],
+  });
+  expect(isError, text).toBe(false);
+  expect(text).toContain("cut off: turn it down");
+  const { action, window, args } = asked.at(-1)! as unknown as {
+    action: string;
+    window: string;
+    args: { revision: number; sound: { sound: object } };
+  };
+  expect([action, window, args.revision]).toEqual(["change", "s", 3]);
+  expect(args.sound.sound).toMatchObject({
+    durationSec: 0.2,
+    tracks: [
+      {
+        events: [
+          {
+            delaySec: 0,
+            sweep: [
+              [0, 440],
+              [0.2, 440],
+            ],
+          },
+        ],
+      },
+    ],
+  });
 });
 
 it("leaves other games' windows alone, and passes on what a window refuses", async () => {

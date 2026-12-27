@@ -775,7 +775,7 @@ export default class Application {
     return (this.rendered = made);
   }
 
-  private async play(from = this.cue): Promise<void> {
+  async play(from = this.cue): Promise<void> {
     try {
       const made = await this.samples();
       if (!made) return;
@@ -970,7 +970,7 @@ export default class Application {
    * Save. A sound the game has only as notes gets its work file first: saved
    * in the studio alone, the game would never hear of the change.
    */
-  private async save(): Promise<void> {
+  async save(): Promise<void> {
     const { fileName, libraryId } = this.session.state;
     const { sound, recording, set } = this.project;
     const ids = recording

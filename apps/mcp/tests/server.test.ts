@@ -162,10 +162,13 @@ describe("the folder", () => {
       "level_picture",
       "drawing_read",
       "drawing_picture",
+      "sound_read",
+      "sound_picture",
       "studio_state",
       "studio_look",
       "studio_drawing",
       "studio_sheet",
+      "studio_sound",
     ]);
     await client.close();
     await connect({ groups: ["levels"] });
@@ -423,6 +426,161 @@ describe("drawings", () => {
     expect(await edit({ do: "layer", layer: "x" })).toContain('no layer "x"');
     expect((await call("drawing_read", { path: "b.png" })).text).toBe("Not a PNG image.");
     expect((await call("drawing_read", { path: "c.png" })).text).toContain("no file");
+  });
+});
+
+describe("the sound tools", () => {
+  const game = (sound: unknown, place: unknown = "sounds") =>
+    writeFileSync(
+      file("gs2d.json"),
+      JSON.stringify({
+        version: 1,
+        game: "Test",
+        contracts: { sound },
+        assets: { sound: place },
+        workFiles: "art",
+      })
+    );
+  const jump = [
+    { do: "sound", name: "Jump" },
+    { do: "track", track: 1, wave: "buzz", level: 0.2 },
+    {
+      do: "add_notes",
+      track: 1,
+      notes: [
+        { start: 0.1, length: 0.1, pitch: "C#5", level: 0.1 },
+        {
+          start: 0,
+          pitch: [
+            [0, 220],
+            [0.1, "A4"],
+          ],
+        },
+      ],
+    },
+  ];
+  type Notes = { tracks: { events: Record<string, unknown>[]; wave: string }[] };
+  const sound = (path: string) => JSON.parse(readFileSync(file(path), "utf8")) as Notes;
+
+  it("make a sound, change it, and give it to the game", async () => {
+    game(1);
+    const made = await call("sound_create", { path: "art/jump.gs2dsound", changes: jump });
+    expect(made).toMatchObject({ isError: false });
+    expect(made.text).toContain('"Jump" (id jump), plays once, 0.2 s');
+    expect(made.text).toContain("1. starts 0, lasts 0.1: A3 (220 Hz) at 0 to A4 (440 Hz) at 0.1");
+    expect(made.text).toContain("2. starts 0.1, lasts 0.1: C#5 (554.4 Hz); level 0.1");
+    await call("sound_edit", {
+      path: "art/jump.gs2dsound",
+      changes: [
+        {
+          do: "change_notes",
+          track: 1,
+          notes: [2],
+          to: { level: null },
+          semitones: 12,
+          later: 0.2,
+        },
+        { do: "track", name: "Hiss", noise: { hz: 4000 } },
+        { do: "add_notes", track: 2, notes: [{ start: 0, length: 0.05, pitch: 4000 }] },
+        { do: "remove_track", track: 2 },
+      ],
+    });
+    expect(await call("sound_send", { path: "art/jump.gs2dsound" })).toMatchObject({
+      text: "Wrote sounds/jump.sound.json.",
+      isError: false,
+    });
+    expect(sound("sounds/jump.sound.json")).toMatchObject({ id: "jump", durationSec: 0.4 });
+    const { tracks } = sound("sounds/jump.sound.json");
+    expect(tracks).toHaveLength(1);
+    expect(tracks[0].wave).toBe("buzz");
+    expect(tracks[0].events[1]).toEqual({
+      delaySec: 0.3,
+      sweep: [
+        [0, 1108.74],
+        [0.1, 1108.74],
+      ],
+    });
+    expect((await call("game_check")).text).toContain("No problems.");
+    expect((await call("game_files")).text).toBe(
+      "art/jump.gs2dsound\ngs2d.json\nsounds/jump.sound.json"
+    );
+    const seen = await call("sound_picture", { path: "sounds/jump.sound.json" });
+    const plot = await decodePng(Buffer.from((seen.image as { data: string }).data, "base64"));
+    // The first note rises from the lower left, in the first track's blue.
+    const blue = (x: number) =>
+      Array.from({ length: plot.height }, (_, y) => (y * plot.width + x) * 4)
+        .filter((at) => plot.data[at] === 0x3b && plot.data[at + 1] === 0x82)
+        .map((at) => Math.floor(at / 4 / plot.width));
+    expect(Math.max(...blue(5))).toBeGreaterThan(Math.max(...blue(200)));
+  });
+
+  it("make sirens and waves, and write into a set", async () => {
+    game(1, { dir: "sounds", sets: "sounds/sets" });
+    const steps = Array.from({ length: 32 }, (_, i) => i % 16);
+    const made = await call("sound_create", {
+      path: "art/siren (arcade).gs2dsound",
+      set: "arcade",
+      changes: [
+        { do: "wave", name: "saw", steps },
+        { do: "siren", low: 300, high: 600, shape: "sine", wave: "saw", level: 0.1 },
+        { do: "sound", id: "siren", length: 0.5 },
+      ],
+    });
+    expect(made.text).toContain("Swings (sine) between 300 and 600 Hz, once every 0.5 s; wave saw");
+    expect((await call("sound_send", { path: "art/siren (arcade).gs2dsound" })).text).toBe(
+      "Wrote sounds/sets/arcade/siren.sound.json."
+    );
+    expect((await call("game_check")).text).toContain('no sound "siren" of its own');
+  });
+
+  it("refuse what can't be, and change nothing then", async () => {
+    game({ version: 1, formats: ["wav"] });
+    await call("sound_create", { path: "art/a.gs2dsound", changes: jump });
+    const before = readFileSync(file("art/a.gs2dsound"), "utf8");
+    const edit = async (...changes: object[]) =>
+      (await call("sound_edit", { path: "art/a.gs2dsound", changes })).text;
+    expect(await edit({ do: "remove_notes", track: 1 }, { do: "track", wave: "harp" })).toContain(
+      'no wave "harp"; there are soft, buzz, rasp, pulse'
+    );
+    expect(await edit({ do: "remove_track", track: 3 })).toContain("no track 3; there are 1");
+    expect(await edit({ do: "remove_notes", track: 1, notes: [9] })).toContain("no note 9");
+    const bend = {
+      pitch: [
+        [0, 440],
+        [0, 880],
+      ],
+      start: 0,
+    };
+    expect(await edit({ do: "add_notes", track: 1, notes: [bend] })).toContain("later than");
+    expect(readFileSync(file("art/a.gs2dsound"), "utf8")).toBe(before);
+    expect((await call("sound_send", { path: "art/a.gs2dsound" })).text).toContain("studio_open");
+    // Any other JSON file isn't a sound.
+    expect(
+      await call("sound_edit", { path: "gs2d.json", changes: [{ do: "sound", name: "x" }] })
+    ).toMatchObject({ isError: true, text: expect.stringContaining("isn't a sound") as string });
+  });
+
+  it("tell what a recording has, and leave it to the user", async () => {
+    game(1);
+    mkdirSync(file("art"));
+    const cuts = [{ name: "bark", start: 0.1, end: 0.6, on: true }];
+    writeFileSync(
+      file("art/dog.gs2dsound"),
+      JSON.stringify({
+        format: "gs2d.sound",
+        version: 2,
+        name: "dog",
+        output: "game",
+        recording: { audio: "data:audio/wav;base64,AAAA", seconds: 1, cuts },
+      })
+    );
+    const { text } = await call("sound_read", { path: "art/dog.gs2dsound" });
+    expect(text).toContain("bark: 0.1 to 0.6 s");
+    expect(text).not.toContain("AAAA");
+    const changes = [{ do: "sound", name: "x" }];
+    expect((await call("sound_edit", { path: "art/dog.gs2dsound", changes })).text).toContain(
+      "It is a recording"
+    );
   });
 });
 
