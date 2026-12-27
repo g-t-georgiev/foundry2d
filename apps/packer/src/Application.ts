@@ -271,7 +271,7 @@ export default class Application {
   private async receive(handoff: Handoff): Promise<string> {
     const files = handoff.files.map((file) => ({ file, path: file.name }));
     const { text } = await this.addFiles(files.filter((f) => isImportPath(f.path)));
-    return `From ${handoff.from === "pixel" ? "Pixel" : "Levels"}: ${text}`;
+    return `From Pixel: ${text}`;
   }
 
   // ------------------------------------------------------------------ live folders

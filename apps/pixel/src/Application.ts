@@ -101,7 +101,7 @@ export interface ApplicationElements {
   paletteRoot: HTMLElement;
 }
 
-/** Name of a new, not yet named sprite (same as Levels' blank project). */
+/** Name of a new, not yet named sprite. */
 const DEFAULT_NAME = "untitled";
 const ONION_ALPHA = 0.28;
 
@@ -775,10 +775,10 @@ export default class Application implements ApplicationContext {
     return files;
   }
   /** The sprite as its work file, to hand to another tool. */
-  private async spriteFile(target: "packer" | "levels"): Promise<File> {
+  private async spriteFile(): Promise<File> {
     const json = { ...toProjectFile(this.sprite, this.name), editor: this.captureEditorState() };
     // Packer names a drawing's sprites after its tags.
-    if (target === "packer" && this.sprite.tags.length) {
+    if (this.sprite.tags.length) {
       const name = `${this.name}${DRAWING_EXTENSIONS[0]}`;
       return new File([await encodeSpriteFile(json, name)], name, { type: DRAWING_MIME });
     }
@@ -787,7 +787,7 @@ export default class Application implements ApplicationContext {
     });
   }
 
-  /** Send to (12.4): Packer adds the frames as sprites, Levels makes a tileset, the game gets its sheet. */
+  /** Send to (12.4): Packer adds the frames as sprites, the game gets its sheet. */
   async sendTo(target: string): Promise<void> {
     if (target === "game") {
       const message = await sendToGame(this.session.storage, "pixel", (manifest) =>
@@ -796,12 +796,9 @@ export default class Application implements ApplicationContext {
       this.ui.showMessage(message, 6000);
       return;
     }
-    if (target !== "packer" && target !== "levels") return;
-    await this.files.sendTo(
-      target,
-      [await this.spriteFile(target)],
-      target === "packer" ? "Packer" : "Levels"
-    );
+    if (target === "packer") {
+      await this.files.sendTo("packer", [await this.spriteFile()], "Packer");
+    }
   }
   /**
    * Game sessions (13.3): the badge in the toolbar, and the "Send to game"

@@ -87,20 +87,6 @@ async function pixelEditor(page: Page): Promise<Buffer> {
   return page.screenshot();
 }
 
-async function levelDesigner(page: Page): Promise<Buffer> {
-  await page.goto(`${SITE}levels/`);
-  await page.waitForFunction(() => window.foundry !== undefined);
-  await page.keyboard.press("Control+o");
-  await page
-    .locator("project-browser")
-    .getByRole("button", { name: /Platformer/ })
-    .click();
-  await page.waitForTimeout(800);
-  await page.keyboard.press("f");
-  await page.waitForTimeout(500);
-  return page.screenshot();
-}
-
 async function spritePacker(page: Page): Promise<Buffer> {
   await page.goto(`${SITE}packer/`);
   await page.waitForFunction(() => window.foundry !== undefined);
@@ -199,7 +185,7 @@ async function combined(page: Page, shots: Buffer[]): Promise<Buffer> {
     const h = Math.round((images[0].height / images[0].width) * w);
     const gap = 16;
     const canvas = document.createElement("canvas");
-    canvas.width = w * 3 + gap * 2;
+    canvas.width = w * images.length + gap * (images.length - 1);
     canvas.height = h;
     const ctx = canvas.getContext("2d")!;
     images.forEach((img, i) => ctx.drawImage(img, i * (w + gap), 0, w, h));
@@ -225,7 +211,7 @@ try {
   const context = await browser.newContext({ viewport, colorScheme: "dark" });
   // The first-run tours would cover the pages.
   await context.addInitScript(() => {
-    for (const app of ["studio", "pixel", "levels", "packer"]) {
+    for (const app of ["studio", "pixel", "packer"]) {
       localStorage.setItem(`gs2d.tours.${app}`, JSON.stringify(["intro"]));
     }
   });
@@ -235,7 +221,6 @@ try {
   mkdirSync(out, { recursive: true });
   for (const [name, take] of [
     ["pixel", pixelEditor],
-    ["levels", levelDesigner],
     ["packer", spritePacker],
   ] as const) {
     const shot = await take(page);

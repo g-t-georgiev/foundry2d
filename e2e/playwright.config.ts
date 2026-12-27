@@ -1,3 +1,4 @@
+import { totalmem } from "node:os";
 import process from "node:process";
 import { defineConfig, devices } from "@playwright/test";
 import { appPort, SITE_APPS, type SiteApp } from "../packages/workspace/vite/site";
@@ -50,6 +51,9 @@ export default defineConfig({
   testMatch: "**/*.spec.ts",
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
+  // Browsers beside nine servers fill a computer with little memory, and
+  // whoever works on it waits: one per 4 GB there, at most six.
+  workers: Math.min(6, Math.max(1, Math.floor(totalmem() / 4e9))),
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? "github" : "list",
   timeout: 30_000,
@@ -61,7 +65,6 @@ export default defineConfig({
   },
   projects: [
     project("pixel", "pixel.spec.ts"),
-    project("levels", "levels.spec.ts"),
     project("packer", "packer.spec.ts"),
     project("docs", "docs.spec.ts"),
     project("piskel", "piskel.spec.ts"),

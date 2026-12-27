@@ -1,11 +1,11 @@
 # Architecture
 
-Game Studio 2D is a Bun monorepo: five apps (the studio's hub, Pixel, Levels, Packer and the manual) on eight shared packages. This page explains how they fit together. The [API reference](api/) (`vp run docs`) lists every export; the [roadmap](ROADMAP.md) records why things are the way they are.
+Game Studio 2D is a Bun monorepo: five apps in the site (the studio's hub, Pixel, Piskel, Packer and the manual) on eight shared packages. This page explains how they fit together. The [API reference](api/) (`vp run docs`) lists every export; the [roadmap](ROADMAP.md) records why things are the way they are.
 
 ## Packages and their boundaries
 
 ```
-   apps/studio (the hub)   apps/pixel   apps/levels   apps/packer   apps/piskel   apps/docs
+   apps/studio (the hub)   apps/pixel   apps/packer   apps/piskel   apps/docs
                      │                    │                     │
         ┌────────────┼────────────────────┼─────────────────────┤
         ▼            ▼                    ▼                     ▼
@@ -41,14 +41,12 @@ The apps are the only place where these meet. They translate panel events into c
 Everything that is painted is a `GridDocument`: a width and height in cells and an ordered list of `GridLayer`s. A layer stores its cells in one typed array:
 
 - **Pixel:** `Uint32Array`, one RGBA colour per cell (bytes in R, G, B, A order; the apps check at startup that the machine is little-endian, which every browser platform is).
-- **Levels:** `Int32Array`, an IntGrid value per cell, or for Tiles layers `tileId + 1` with flip flags in bits 29 and 30 (0 is empty).
 
-Layers have a name, visibility, opacity, a lock, and a `scale`: their cell size in document cells, so a level layer can use a coarser grid than the level (LDtk's per-layer grids). Documents emit events (`cells:changed` with the changed rectangle, `layers:changed`, `resized`) that the renderers and panels listen to.
+Layers have a name, visibility, opacity, a lock, and a `scale`: their cell size in document cells. Documents emit events (`cells:changed` with the changed rectangle, `layers:changed`, `resized`) that the renderers and panels listen to.
 
 App models build on documents:
 
 - **Pixel:** a `Sprite` is a list of frames, each one `GridDocument` with the same layer structure, plus an FPS and a palette.
-- **Levels:** a `LevelProject` has definitions (layers, tilesets, entity types, enums, level fields) and levels. Each level owns a `GridDocument<Int32Array>` with one layer per layer definition, plus its entities.
 - **Packer:** a `PackProject` is a sorted list of sprites (name, original file, pivot) and the packing settings. It holds no cells; the sheets are rebuilt from it.
 
 ## Commands and history
@@ -57,7 +55,6 @@ Every change to a model is an `ICommand` with `execute()` and `undo()`, run thro
 
 - Painting tools produce one `DrawCommand` per stroke (the cells before and after, inside the changed rectangle).
 - Layer and document edits have their own commands (`AddLayerCommand`, `ResizeCommand`…); `CompositeCommand` joins several into one undo step, for example a layer edit applied to every frame of a sprite.
-- Levels records definition edits as before/after snapshots restored in place (`DefinitionEditCommand`), so even "delete this layer type" is one Ctrl+Z.
 - The history has a size limit, reports `canUndo`/`canRedo` and labels to listeners, and can merge repeats (dragging a colour picker is one step).
 
 The rule for both stores: **the store holds UI state only** (tool, colour, toggles, the active view), never model data. Model data changes only through commands, so undo, saving and the screen always agree.
@@ -81,7 +78,7 @@ The expensive part, the layers, is cached: `LayerBitmapCache` keeps an `Offscree
 - What happens on pointer down, move, up and double-click?
 - Which cursor fits?
 
-Pixel has one `GridDocumentScene`. Levels swaps between a world scene (levels as rectangles you drag) and a level scene (the layers you paint) in the same workspace. Packer's scene shows the packed sheets side by side. Camera, input and rulers are written once for all of them.
+Pixel has one `GridDocumentScene`. Packer's scene shows the packed sheets side by side. Camera, input and rulers are written once for all of them.
 
 `InputController` turns pointer events into scene calls and handles navigation itself (middle-drag or Space+drag pans, the wheel zooms at the pointer). `Keymap` maps key combos to handlers; each binding carries a label and group, and the manual's shortcut tables are generated from them.
 
@@ -99,7 +96,7 @@ Storage (`core/storage`) is one interface with five parts, backed by IndexedDB (
 
 ## Work files and exports
 
-Each app has a **work file** that keeps everything needed to continue (`.gs2dlevel`, `.gs2dpack`, and for Pixel `.aseprite` or its older `.gs2dsprite`): the document, plus an `editor` block with the view state (camera, tool, open level…; not in an `.aseprite`). Pixel reads drawings with `readAsepriteLayers`, which also names what it can't give; such a file is adopted with `copyOnly`, and `ProjectSession` then never writes it, putting its content back if the user picks it in the save dialog. Exports are the product for games and contain only game data. See [File formats](manual/05-file-formats/01-work-files.md).
+Each app has a **work file** that keeps everything needed to continue (`.gs2dpack`, and for Pixel `.aseprite` or its older `.gs2dsprite`): the document, plus an `editor` block with the view state (camera, tool…; not in an `.aseprite`). Pixel reads drawings with `readAsepriteLayers`, which also names what it can't give; such a file is adopted with `copyOnly`, and `ProjectSession` then never writes it, putting its content back if the user picks it in the save dialog. Exports are the product for games and contain only game data. See [File formats](manual/05-file-formats/01-work-files.md).
 
 ## Games
 
@@ -123,7 +120,7 @@ Packing runs in a module worker (`apps/packer/src/pack/`): the page sends each d
 
 ## One site
 
-The apps are served as one site (`packages/workspace/vite/site.ts`): the studio at `/`, the tools at `/pixel/`, `/levels/`, `/packer/` and `/piskel/`, the manual at `/docs/`. The desktop app serves this site to its windows; a browser runs it only for development and the end-to-end tests. Being on one origin is what lets the pages share storage, so the studio can list every tool's work. In development the studio's server forwards each path to the app's own Vite server (hot reload included); a build (`vp run build:site`) puts every app in its folder with relative URLs, so the site works from any address. Links between the apps and to the manual are relative for the same reason.
+The apps are served as one site (`packages/workspace/vite/site.ts`): the studio at `/`, the tools at `/pixel/`, `/packer/` and `/piskel/`, the manual at `/docs/`. The desktop app serves this site to its windows; a browser runs it only for development and the end-to-end tests. Being on one origin is what lets the pages share storage, so the studio can list every tool's work. In development the studio's server forwards each path to the app's own Vite server (hot reload included); a build (`vp run build:site`) puts every app in its folder with relative URLs, so the site works from any address. Links between the apps and to the manual are relative for the same reason.
 
 ## Desktop app
 

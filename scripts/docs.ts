@@ -10,14 +10,13 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
-import * as levels from "../apps/levels/src/manual";
 import * as packer from "../apps/packer/src/manual";
 import * as pixel from "../apps/pixel/src/manual";
 import { buildSchemas, SCHEMA_DIR } from "../packages/contracts/schemas";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 
-for (const app of [pixel, levels, packer]) {
+for (const app of [pixel, packer]) {
   const path = join(root, app.SHORTCUTS_ARTICLE);
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, app.shortcutsMarkdown());

@@ -18,7 +18,6 @@
     "build:mcp": "vpx scripts/build-mcp.ts",
     "preview:site": "vp run --filter ./apps/studio preview:site",
     "dev:pixel": "vp run --filter ./apps/pixel dev",
-    "dev:levels": "vp run --filter ./apps/levels dev",
     "dev:packer": "vp run --filter ./apps/packer dev",
     "dev:docs": "vp run --filter ./apps/docs dev",
     "dev:at": "vpx scripts/dev-at.ts",
