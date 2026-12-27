@@ -156,7 +156,7 @@ export class ExportController {
     const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, mime, q));
     if (!blob) throw new Error("Image encoding failed.");
     if (blob.type !== mime) {
-      throw new Error(`This browser can't encode ${format.toUpperCase()} images.`);
+      throw new Error(`${format.toUpperCase()} images can't be written on this computer.`);
     }
     return blob;
   }

@@ -13,7 +13,6 @@ export interface CellChange<TCell = number> {
 export type LayerChanges = [layerId: string, changes: CellChange<number>[]][];
 
 export type EditableLayerProperties = "opacity" | "visible" | "name" | "locked";
-export type AllowedLayerKeys<T> = Extract<keyof T, EditableLayerProperties>;
 
 /** Events emitted by a `GridDocument` whenever its structure or contents change. */
 export type DocumentEventMap = {

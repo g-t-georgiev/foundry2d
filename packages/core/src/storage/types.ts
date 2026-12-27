@@ -9,9 +9,6 @@ export interface RecoveryStore {
   listRecovery(): Promise<string[]>;
 }
 
-/** @deprecated Use `RecoveryStore`. Kept for existing imports. */
-export type StorageDriver = RecoveryStore;
-
 /** Summary of a project saved in the local library (no payload). */
 export interface ProjectMeta {
   id: string;
@@ -126,9 +123,3 @@ export interface Gs2dDBSchema extends DBSchema {
   /** Bookkeeping, e.g. "migrated" once the old database was copied. */
   meta: { key: string; value: { from: string | null; at: number } };
 }
-
-/** @deprecated Use `Gs2dDBSchema` (the name before Game Studio 2D). */
-export type FoundryDBSchema = Gs2dDBSchema;
-
-/** @deprecated Use `Gs2dDBSchema`. */
-export type RecoveryDBSchema = Pick<Gs2dDBSchema, "recovery">;
