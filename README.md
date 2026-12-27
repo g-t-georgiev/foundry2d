@@ -44,6 +44,7 @@ While a game's own dev server holds port 3000, `vp run dev:at -- 4300` serves th
 
 - **[User manual](docs/manual/README.md)**: every tool, panel and dialog, step-by-step workflows, the file formats, and keyboard shortcuts. `vp run dev:docs` serves it as a site (port 3004) with search.
 - **[Architecture](docs/architecture.md)**: the packages and how documents, commands, rendering, the workspace and storage fit together.
+- **[AI agents](docs/manual/01-getting-started/05-agents.md)**: `vp run build:mcp` builds an MCP server with which an agent reads and edits a game's levels and drawings.
 - **[Asset contracts](docs/contracts.md)**: the files the tools write into a game. `vp run game:check -- <game folder>` checks a game against its `gs2d.json`, reading only.
 - **[Technologies](docs/technologies.md)**: what the project is built with, and why.
 - **API reference**: generated from the source comments with `vp run docs` (into `docs/api/`).
@@ -57,6 +58,7 @@ apps/
   studio/           the studio: the site's start page and dev server
   pixel/            Pixel
   levels/           Levels (presets/ holds its project templates)
+  mcp/              AI agents' access to a game's files (MCP server)
   packer/           Packer
   docs/             the manual site
   desktop/          the desktop app (Tauri, Rust) around the built site

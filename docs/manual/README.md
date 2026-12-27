@@ -7,6 +7,7 @@ How to use the studio and its three tools. Chapters and articles are numbered in
    - [Projects, saving and files](01-getting-started/02-projects-and-files.md)
    - [Canvas, zoom and the status bar](01-getting-started/03-canvas.md)
    - [Your game's gs2d.json](01-getting-started/04-game-manifest.md)
+   - [Letting an AI agent work on your game](01-getting-started/05-agents.md)
 2. **Pixel**
    - [A tour of Pixel](02-pixel/01-tour.md)
    - [Drawing tools](02-pixel/02-drawing.md)

@@ -15,6 +15,7 @@
   "scripts": {
     "dev": "vp run --parallel --filter \"./apps/*\" dev",
     "build:site": "vpx scripts/build-site.ts",
+    "build:mcp": "vpx scripts/build-mcp.ts",
     "preview:site": "vp run --filter ./apps/studio preview:site",
     "dev:pixel": "vp run --filter ./apps/pixel dev",
     "dev:levels": "vp run --filter ./apps/levels dev",

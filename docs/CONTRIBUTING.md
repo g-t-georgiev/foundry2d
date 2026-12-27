@@ -10,6 +10,7 @@ Notes for working on the monorepo: setup, the commands that check a change, and 
 | `apps/pixel`         | Piskel-like sprite editor, at `/pixel/` (its own server: 3001)                            |
 | `apps/levels`        | LDtk-like level design, at `/levels/` (3002)                                              |
 | `apps/packer`        | Packs images into spritesheets with engine data, at `/packer/` (3003)                     |
+| `apps/mcp`           | Lets AI agents work on a game's files (MCP server); `vp run build:mcp` builds it          |
 | `apps/docs`          | The manual site, built from `docs/manual`, at `/docs/` (3004)                             |
 | `apps/desktop`       | The desktop app: Tauri, showing the built site (Rust in `src-tauri`)                      |
 | `packages/core`      | Documents, layers, tools, commands, selection, storage, ZIP writer (no DOM)               |

@@ -1,6 +1,6 @@
 # Game Studio 2D Roadmap
 
-> **Now Game Studio 2D** (decided 2026-11-25, renamed 2026-11-26 in Phase 11.1; called foundry2d before). See [Vision: Game Studio 2D](#vision-game-studio-2d-agreed-2026-11-25) and Phases 11–15 (13 is next). Entries before 11.1 keep the names of their time (`@foundry2d/*`, `apps/pixel-editor`, `.f2dsprite`…). Entries before 11.6 use `pnpm` commands (now `vp run …`, with Bun), and before Phase 12 the pilot is "Pac-Man" with ghosts (now "Arcade Maze Lab" with the player and enemies).
+> **Now Game Studio 2D** (decided 2026-11-25, renamed 2026-11-26 in Phase 11.1; called foundry2d before). See [Vision: Game Studio 2D](#vision-game-studio-2d-agreed-2026-11-25) and Phases 11–15 (15 is under way; 14, sound, comes last). Entries before 11.1 keep the names of their time (`@foundry2d/*`, `apps/pixel-editor`, `.f2dsprite`…). Entries before 11.6 use `pnpm` commands (now `vp run …`, with Bun), and before Phase 12 the pilot is "Pac-Man" with ghosts (now "Arcade Maze Lab" with the player and enemies).
 
 A studio of tools for 2D games on one engine, connected to games through asset contracts and a `gs2d.json` in the game's folder:
 
@@ -844,10 +844,13 @@ Built on the existing Flutter and Rust sound project, whose DSP core moves into 
 - **Telling sounds apart:** onset detection to cut a recording into events, grouped by their spectral features. Real source separation (a voice out of a mix) needs a trained model (e.g. Demucs through ONNX) and comes later.
 - **`SoundAsset` export** to the game's contract, sound sets as skins, and a `.gs2dsound` work file.
 
-### Phase 15: MCP servers ⚠️ (planned)
+### Phase 15: MCP servers ⚠️ (15.1 done; moved before Phase 14, 2026-12-27)
 
-- **Headless first:** operations on the game's files as MCP tools, running on the DOM-free packages without any window: read and edit levels in `.ldtk` (cells, entities, fields; rewriting only what changed, so LDtk's own data survives), read `.aseprite` and create new ones, pack (12b.5), `game:check`, process sounds. Editing an existing `.aseprite` goes through Aseprite's own command line and scripts where it is installed.
-- **Live:** an MCP server in the desktop studio that drives the studio's tools (Packer, Pixel, sound) and reads the game preview; LDtk and Aseprite are reached through their files, so an agent can work alongside the user.
+- **15.1 The game's files** ✅ (2026-12-27): `apps/mcp`, built by `vp run build:mcp` into one file that Node.js runs; no window needed. Tools for the game (files, check, pack), LDtk levels (read, picture, edit), drawings (Aseprite, Piskel and PNG: read, picture, create, edit, save as) and opening a file on the user's screen in Aseprite, LDtk or Paint. The agent stays in the game's folder; `--tools`, `--read-only` and `--allow-scripts` (Aseprite's own scripts, off by default because they reach every file) say what it may do. An edited `.ldtk` keeps every byte that didn't change. Tried on a copy of Nombit: LDtk 1.5.3 opened and saved an edited project with a copied level and corrected only what it derives itself; Aseprite read an edited drawing; Piskel's own code loaded a saved `.piskel`. Manual: [Letting an AI agent work on your game](manual/01-getting-started/05-agents.md).
+- **15.2 The running studio** (next): an agent connects to the open desktop studio: the hub, Pixel and Packer, and a look at the running game. Off until allowed in **Settings**, and only from this computer.
+- **15.3 Piskel for drawings** (next): the studio opens Piskel in a window of its own and hands it the drawing, as Piskel takes no file when started. The studio keeps the tags and frame times Piskel doesn't have.
+- **15.4 macOS and Linux** (next): GitHub's own computers build and test the studio on both, only around a release, not on every merge.
+- **Sound** joins these tools when Phase 14 is built.
 
 ### Later
 
