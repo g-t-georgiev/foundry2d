@@ -1,5 +1,4 @@
-import type { RgbaImage } from "@gs2d/atlas";
-import type { AsepriteLayers } from "@gs2d/formats";
+import { blendPixel, type RgbaImage } from "@gs2d/atlas";
 import { Refusal } from "./folder";
 
 /** Pictures for an agent to look at. */
@@ -36,33 +35,6 @@ export function box(
   }
 }
 
-/** Puts one pixel over another. */
-function over(to: Uint8ClampedArray, at: number, [r, g, b, a]: Rgba): void {
-  if (a === 0) return;
-  const top = a / 255;
-  const under = (to[at + 3] / 255) * (1 - top);
-  const alpha = top + under;
-  for (const [i, c] of [r, g, b].entries()) to[at + i] = (c * top + to[at + i] * under) / alpha;
-  to[at + 3] = alpha * 255;
-}
-
-/** A frame as it looks: its visible layers over each other. */
-export function flatten(
-  { width, height, layers, frames }: AsepriteLayers,
-  frame: number
-): RgbaImage {
-  const out = blank(width, height);
-  for (const [l, { visible, opacity }] of layers.entries()) {
-    const cel = frames[frame].cels[l];
-    if (!visible || !cel) continue;
-    for (let i = 0; i < cel.length; i += 4) {
-      const alpha = Math.round((cel[i + 3] * opacity) / 255);
-      over(out.data, i, [cel[i], cel[i + 1], cel[i + 2], alpha]);
-    }
-  }
-  return out;
-}
-
 /** Longest side of a picture; larger ones only cost the agent more. */
 const LONGEST = 1024;
 const GAP = 1;
@@ -97,7 +69,7 @@ export function contactSheet(
         const shade = ((x >> 2) + (y >> 2)) % 2 ? 90 : 70;
         sheet.data.set([shade, shade, shade, 255], at);
         const from = (Math.floor(y / scale) * width + Math.floor(x / scale)) * 4;
-        over(sheet.data, at, [data[from], data[from + 1], data[from + 2], data[from + 3]]);
+        blendPixel(sheet.data, at, [data[from], data[from + 1], data[from + 2]], data[from + 3]);
       }
     }
   }

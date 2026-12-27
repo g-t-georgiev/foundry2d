@@ -1,7 +1,7 @@
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { decodePng } from "@gs2d/atlas";
+import { decodePng, writePiskel } from "@gs2d/atlas";
 import type { SpriteSheetAsset } from "@gs2d/contracts";
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import { packGame, reportLines } from "../node/packGame";
@@ -34,6 +34,32 @@ describe("Aseprite drawings as sprites", () => {
     expect(one.sprites.map((s) => s.name)).toEqual(["art/wall"]);
     const many = await drawingSprites(drawing("order"), "art/wall.aseprite");
     expect(many.sprites.map((s) => s.name).slice(0, 2)).toEqual(["art/wall_0", "art/wall_1"]);
+  });
+
+  it("come from Piskel's files too, their layers over each other", async () => {
+    const red = new Uint8ClampedArray([255, 0, 0, 255]);
+    const clear = new Uint8ClampedArray([0, 0, 255, 128]);
+    const layer = { name: "a", visible: true, locked: false, opacity: 255 };
+    const { text } = await writePiskel(
+      {
+        width: 1,
+        height: 1,
+        layers: [layer, { ...layer, name: "b" }],
+        frames: [
+          { duration: 100, cels: [red, null] },
+          { duration: 100, cels: [red, clear] },
+        ],
+        tags: [],
+        palette: [],
+        grid: [0, 0, 16, 16],
+      },
+      "hero"
+    );
+    const { sprites } = await drawingSprites(new TextEncoder().encode(text), "art/hero.piskel");
+    expect(sprites.map((s) => [s.name, ...s.image.data])).toEqual([
+      ["art/hero_0", 255, 0, 0, 255],
+      ["art/hero_1", 127, 0, 128, 255],
+    ]);
   });
 
   it("never overwrite a clip of another drawing", async () => {

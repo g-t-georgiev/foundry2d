@@ -7,7 +7,7 @@ Game Studio 2D is a start page and tools for 2D games that share one engine and 
 | **Pixel**  | draw sprites and animations pixel by pixel, and export images, GIFs and spritesheets. | `.aseprite` |
 | **Packer** | pack many images into spritesheets with data for a game engine.                       | `.gs2dpack` |
 
-[Piskel](../02-pixel/09-piskel.md) is built in as another program to draw in. Levels are made in LDtk (see [Levels in LDtk](../03-levels/01-ldtk.md)).
+[Piskel](../02-pixel/09-piskel.md) is built in as another program to draw in; its own `.piskel` files work too. Levels are made in LDtk (see [Levels in LDtk](../03-levels/01-ldtk.md)).
 
 ## The studio
 

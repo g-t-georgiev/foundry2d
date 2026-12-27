@@ -1,3 +1,5 @@
+import type { AsepriteLayers } from "@gs2d/formats";
+
 /**
  * Software raster helpers on straight-alpha RGBA images: the pieces the
  * packer and the exporters share (crop, copy, scale, rotate, extrude, trim
@@ -180,4 +182,42 @@ export function sameImage(a: RgbaImage, b: RgbaImage): boolean {
   if (a.width !== b.width || a.height !== b.height) return false;
   for (let i = 0; i < a.data.length; i++) if (a.data[i] !== b.data[i]) return false;
   return true;
+}
+
+/** Puts one pixel over another. */
+export function blendPixel(
+  to: Uint8ClampedArray,
+  at: number,
+  [r, g, b]: readonly number[],
+  a: number
+): void {
+  if (a === 0) return;
+  const top = a / 255;
+  const under = (to[at + 3] / 255) * (1 - top);
+  const alpha = top + under;
+  to[at] = (r * top + to[at] * under) / alpha;
+  to[at + 1] = (g * top + to[at + 1] * under) / alpha;
+  to[at + 2] = (b * top + to[at + 2] * under) / alpha;
+  to[at + 3] = alpha * 255;
+}
+
+/** A frame as it looks: its visible layers over each other. */
+export function flattenFrame(
+  { width, height, layers, frames }: AsepriteLayers,
+  frame: number
+): RgbaImage {
+  const out = createImage(width, height);
+  for (const [l, { visible, opacity }] of layers.entries()) {
+    const cel = frames[frame].cels[l];
+    if (!visible || !cel) continue;
+    for (let i = 0; i < cel.length; i += 4) {
+      blendPixel(
+        out.data,
+        i,
+        [cel[i], cel[i + 1], cel[i + 2]],
+        Math.round((cel[i + 3] * opacity) / 255)
+      );
+    }
+  }
+  return out;
 }

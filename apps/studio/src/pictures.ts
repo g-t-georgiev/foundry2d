@@ -1,7 +1,6 @@
 import { assetPlace, levelsFromLdtk, type GameManifest } from "@gs2d/contracts";
-import { readAseprite } from "@gs2d/formats";
 import { placePath, type DirectoryHandleLike, type FileHandleLike } from "@gs2d/workspace";
-import { isDrawingPath } from "../../packer/src/io/drawings";
+import { isDrawingPath, readDrawing } from "../../packer/src/io/drawings";
 
 /*
  * What the work files look like, for the hub's lists and details: a
@@ -230,8 +229,9 @@ export class Pictures {
 
   private async make(path: string, file: File): Promise<Canvas | null> {
     if (isDrawingPath(path)) {
-      const { width, height, frames } = await readAseprite(
-        new Uint8Array(await file.arrayBuffer())
+      const { width, height, frames } = await readDrawing(
+        new Uint8Array(await file.arrayBuffer()),
+        path
       );
       return frames[0] ? frameImage(frames[0].data, width, height) : null;
     }
@@ -258,9 +258,9 @@ export class Pictures {
   }
 
   /** A drawing's clips, to play them; all its frames when it has no tags. */
-  async clips(handle: FileHandleLike): Promise<Clip[]> {
+  async clips(path: string, handle: FileHandleLike): Promise<Clip[]> {
     const bytes = new Uint8Array(await (await handle.getFile()).arrayBuffer());
-    const { width, height, frames, tags } = await readAseprite(bytes);
+    const { width, height, frames, tags } = await readDrawing(bytes, path);
     const images = new Map<number, Canvas>();
     const image = (i: number) => {
       if (!images.has(i)) images.set(i, frameImage(frames[i].data, width, height));

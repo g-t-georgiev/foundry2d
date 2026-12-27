@@ -58,7 +58,7 @@ export interface FolderChanges {
 export class LiveFolder {
   private stamps = new Map<string, string>();
 
-  /** `drawingsOnly`: Aseprite's drawings alone, as packing without a window finds them. */
+  /** `drawingsOnly`: drawings of Aseprite and Piskel alone, as packing without a window finds them. */
   constructor(
     private readonly handle: DirectoryLike,
     private readonly drawingsOnly = false

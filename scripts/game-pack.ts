@@ -17,7 +17,7 @@ try {
   for (const line of reports.flatMap(reportLines)) console.log(line);
   if (!reports.length) {
     console.log(
-      'No pack has "Pack Aseprite files beside this pack" on. Turn it on in Packer and save the pack beside the drawings.'
+      'No pack has "Pack the drawings beside this pack" on. Turn it on in Packer and save the pack beside the drawings.'
     );
   }
   process.exitCode = reports.some((r) => r.error) ? 1 : 0;

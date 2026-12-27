@@ -199,7 +199,7 @@ export const drawingFixture = (name: string) =>
 /** Files for a page's pickers: `put` copies a drawing of the fixtures, `pick` names what is picked. */
 export async function browserFiles(page: Page) {
   // The browser's private file system stands in for the pickers.
-  const put = async (name: string) =>
+  const put = async (name: string, content?: Uint8Array) =>
     page.evaluate(
       async ({ name, bytes }) => {
         const root = await navigator.storage.getDirectory();
@@ -207,7 +207,7 @@ export async function browserFiles(page: Page) {
         await file.write(new Uint8Array(bytes));
         await file.close();
       },
-      { name, bytes: [...(await drawingFixture(name.split(".")[0]))] }
+      { name, bytes: [...(content ?? (await drawingFixture(name.split(".")[0])))] }
     );
   const read = async (name: string) =>
     new Uint8Array(

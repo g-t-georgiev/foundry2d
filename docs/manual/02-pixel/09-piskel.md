@@ -14,6 +14,12 @@ The bar over Piskel belongs to the studio. **Save (Ctrl+S)** writes the drawing 
 
 Piskel's own export and import, on its right side, work as usual. Its own way of saving isn't shown, as it would save somewhere else.
 
+## Piskel's own files
+
+Drawings you already have as `.piskel` files open in Piskel and in Pixel, show their picture among your game's files, and can be packed. **Save** keeps them `.piskel`.
+
+Such a file has no place for tags, a time for each frame, or hidden layers. When your drawing has any of these, saving says so and leaves the file as it was: use **Save as file…** with a name that ends in `.aseprite`. For a game's clips, `.aseprite` is the better choice, as its tags name them. A `.piskel` file with frames hidden in Piskel opens as a copy.
+
 ## What Piskel doesn't show
 
 Piskel has no place for some things in a drawing. The studio keeps them and puts them back when you save; the line at the bottom says what it keeps:

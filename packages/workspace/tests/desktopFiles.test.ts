@@ -20,6 +20,12 @@ describe("what a file opens in", () => {
     expect(targetsFor("a.aseprite", true, other, known)[0]).toEqual(other);
   });
 
+  it("opens Piskel's own files in the studio's tools only", () => {
+    for (const choice of ["system", "pixel", "piskel", other] as const) {
+      expect(names("a.piskel", true, choice, known)).toEqual(["Piskel", "Pixel"]);
+    }
+  });
+
   it("offers the other programs of the computer, each once", () => {
     const paint = { name: "Paint", path: "C:\\P\\paint.exe" };
     const all = { default: aseprite, others: [other, paint] };

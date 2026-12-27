@@ -70,7 +70,7 @@ export function gs2dPack(options: PackOptions = {}) {
       };
       if (options.dir !== undefined) watcher.add(dir);
       watcher.on("all", (_event, path) => {
-        if (!/(\.(aseprite|ase|gs2dpack)|[\\/]gs2d\.json)$/i.test(path)) return;
+        if (!/(\.(aseprite|ase|piskel|gs2dpack)|[\\/]gs2d\.json)$/i.test(path)) return;
         clearTimeout(timer);
         timer = setTimeout(() => void run(), QUIET);
       });

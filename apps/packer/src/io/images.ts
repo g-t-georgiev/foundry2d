@@ -21,6 +21,7 @@ export const IMPORT_ACCEPT = [
   ...Object.keys(TYPES).map((ext) => `.${ext}`),
   ".aseprite",
   ".ase",
+  ".piskel",
   ".gs2dsprite",
   ".f2dsprite",
   ".json",
@@ -154,7 +155,7 @@ export class ImageStore {
 
   /**
    * Reads files into sprites: images as they are, Pixel sprites frame
-   * by frame, Aseprite drawings by tag, and sheets with their data file
+   * by frame, drawings by tag, and sheets with their data file
    * unpacked into single sprites. `owners`: sprites that other drawings
    * give already, by name.
    */

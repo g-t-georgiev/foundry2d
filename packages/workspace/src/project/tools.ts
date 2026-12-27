@@ -14,7 +14,7 @@ export const TOOL_FILES: Readonly<Record<ToolId, readonly string[]>> = {
   // Aseprite's drawings too: its own program comes first in the hub (`desktopToolFor`).
   pixel: [".aseprite", ".ase", ".gs2dsprite", ".f2dsprite", ".f2d.json"],
   packer: [".gs2dpack", ".f2dpack"],
-  piskel: [], // it opens drawings too, but they are Pixel's
+  piskel: [".piskel"], // Aseprite's drawings open in it too, but they are Pixel's
 };
 
 /** The tool a work file belongs to, from its name; `null` for anything else. */

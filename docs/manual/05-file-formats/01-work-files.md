@@ -1,6 +1,6 @@
 # Work files
 
-Work files keep everything needed to continue editing. Pixel saves drawings as [Aseprite](https://www.aseprite.org) files (`.aseprite`); its `.gs2dsprite`, below, still opens and is what Pixel keeps in the browser. Both formats below are the studio's own: JSON, versioned, and opened leniently: newer apps read older versions. Games should read the [exports](02-spritesheet-data.md) instead; work files may change between versions.
+Work files keep everything needed to continue editing. Pixel saves drawings as [Aseprite](https://www.aseprite.org) files (`.aseprite`); its `.gs2dsprite`, below, still opens and is what Pixel keeps in the studio. Both formats below are the studio's own: JSON, versioned, and opened leniently: newer apps read older versions. Games should read the [exports](02-spritesheet-data.md) instead; work files may change between versions.
 
 | App    | Extension     | MIME type                          | `format`      | Version |
 | ------ | ------------- | ---------------------------------- | ------------- | ------- |

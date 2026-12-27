@@ -1,5 +1,4 @@
 import type { Storage } from "@gs2d/core";
-import { AsepriteError } from "@gs2d/formats";
 import { bindProjectBrowser, type ProjectBrowser } from "@gs2d/ui";
 import {
   addressGameId,
@@ -13,13 +12,13 @@ import {
   DRAWING_EXTENSIONS,
   DRAWING_MIME,
   encodeSpriteFile,
+  isDrawingError,
   lossesOf,
 } from "../../pixel/src/io/aseprite";
 import {
   fromProjectFile,
   LEGACY_EXTENSIONS,
   PROJECT_EXTENSION,
-  ProjectFormatError,
   toProjectFile,
 } from "../../pixel/src/io/project";
 import { renderThumbnail } from "../../pixel/src/io/thumbnail";
@@ -59,7 +58,7 @@ export default class Application {
       storage,
       titleSuffix: "Game Studio 2D · Piskel",
       fileType: {
-        description: "Aseprite drawing",
+        description: "Drawing",
         mimeType: DRAWING_MIME,
         extensions: DRAWING_EXTENSIONS,
         legacyExtensions: [PROJECT_EXTENSION, ...LEGACY_EXTENSIONS],
@@ -112,8 +111,7 @@ export default class Application {
           message: `New ${size}×${size} sprite`,
         };
       },
-      isUserFacingError: (error) =>
-        error instanceof ProjectFormatError || error instanceof AsepriteError,
+      isUserFacingError: isDrawingError,
       notify: (message, timeout) => this.notify(message, timeout),
       setName: (name) => this.rename(name),
     });

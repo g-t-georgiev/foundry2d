@@ -1,5 +1,6 @@
 import { el } from "@gs2d/ui";
 import type { FileHandleLike } from "@gs2d/workspace";
+import { isDrawingPath } from "../../packer/src/io/drawings";
 import { MENU_CLOSED } from "./menu";
 import { openButton, type Opener } from "./opening";
 import {
@@ -386,7 +387,7 @@ export class FilesPane {
       ...(file.levels.length ? [this.levelList(file)] : []),
       clips
     );
-    if (/\.(aseprite|ase)$/i.test(path)) void this.showClips(file, picture, clips);
+    if (isDrawingPath(path)) void this.showClips(file, picture, clips);
   }
 
   private levelList(file: ListedFile): HTMLElement {
@@ -421,7 +422,7 @@ export class FilesPane {
     const { turn } = this;
     let clips: Clip[];
     try {
-      clips = (await this.pictures?.clips(file.handle)) ?? [];
+      clips = (await this.pictures?.clips(file.path, file.handle)) ?? [];
     } catch {
       return; // the check says what is wrong with it
     }

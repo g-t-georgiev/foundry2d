@@ -108,3 +108,43 @@ describe("Aseprite drawings in Pixel", () => {
     expect(sprite.drawing).toBeNull();
   });
 });
+
+describe("Piskel's files in Pixel", () => {
+  const sprite = Sprite.create(3, 2);
+  sprite.doc.layers[0].data.set([0xff0000ff, 0x80123456, 0, 0, 0, 0xffffffff]);
+  const piskel = async (change: object = {}) => {
+    const text = await encodeSpriteFile(toProjectFile(sprite, "hero"), "hero.piskel");
+    const json = JSON.parse(text as string) as { piskel: object };
+    Object.assign(json.piskel, change);
+    return new File([JSON.stringify(json)], "hero.piskel");
+  };
+
+  it("open and are saved as they were", async () => {
+    const file = await piskel({ description: "The hero" });
+    const json = await decodeSpriteFile(file);
+    expect(lossesOf(json)).toEqual([]);
+    const opened = fromProjectFile(kept(json));
+    expect(opened.name).toBe("hero");
+    expect(opened.sprite.doc.layers[0].data).toEqual(sprite.doc.layers[0].data);
+    expect(await encodeSpriteFile(kept(json), "hero.piskel")).toBe(await file.text());
+  });
+
+  it("aren't written when they can't hold everything", async () => {
+    const { sprite: tagged } = fromProjectFile(await decodeSpriteFile(drawing("plain")));
+    await expect(encodeSpriteFile(toProjectFile(tagged, "a"), "a.piskel")).rejects.toThrow(
+      "Piskel has no tags"
+    );
+  });
+
+  it("open as a copy when frames are hidden, and say when they are damaged", async () => {
+    expect(lossesOf(await decodeSpriteFile(await piskel({ hiddenFrames: [0] })))).toHaveLength(1);
+    for (const text of [
+      "",
+      "{}",
+      '{"modelVersion":2,"piskel":{"width":1,"height":1,"layers":["x"]}}',
+    ])
+      await expect(decodeSpriteFile(new File([text], "a.piskel"))).rejects.toThrow(
+        "Piskel drawing"
+      );
+  });
+});

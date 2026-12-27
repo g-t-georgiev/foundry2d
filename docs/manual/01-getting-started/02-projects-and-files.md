@@ -18,7 +18,7 @@ The bar at the top is the same in a game's window:
 
 ### Default programs
 
-Under **Settings**, choose what drawings (`.aseprite` and `.ase`) open in when you open them from the studio's window: the main button, a double-click, **Open a file…** and the recent files. The list has the program Windows uses, other installed programs that say they open drawings, Pixel, [Piskel](../02-pixel/09-piskel.md), and **Choose a program…** for any other. Levels always open in LDtk and packs in Packer.
+Under **Settings**, choose what drawings (`.aseprite` and `.ase`) open in when you open them from the studio's window: the main button, a double-click, **Open a file…** and the recent files. The list has the program Windows uses, other installed programs that say they open drawings, Pixel, [Piskel](../02-pixel/09-piskel.md), and **Choose a program…** for any other. Levels always open in LDtk, packs in Packer and `.piskel` files in Piskel or Pixel.
 
 The **Open** button names the default program, for example **Open (Aseprite)**. Its arrow lists the others: they open the file for one time, after a warning, and the default stays as it is.
 

@@ -20,6 +20,8 @@ export interface DrawingExtras {
   palette: (readonly number[])[];
   /** Pixel's palette made from it: changed since, `palette` no longer counts. */
   shown: string[];
+  /** What a Piskel drawing says about itself. */
+  description?: string;
 }
 
 export type SpriteEventMap = {
