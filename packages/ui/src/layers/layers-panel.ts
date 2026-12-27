@@ -136,7 +136,7 @@ template.innerHTML = `
       color: var(--_muted);
       font-size: 11px;
     }
-    .footer input[type="range"] { flex: 1; accent-color: var(--_accent); }
+    .footer input[type="range"] { flex: 1; min-width: 0; accent-color: var(--_accent); }
     .footer output { width: 3ch; text-align: right; font-variant-numeric: tabular-nums; }
   </style>
   <div class="panel">

@@ -55,6 +55,7 @@ const STARTS = 20_000;
 const OWN_LOOK = `
   .fake-piskelapp-header, [data-setting="save"] { display: none !important; }
   #main-wrapper { margin-top: 0 !important; }
+  #dialog-container-wrapper:has(.unsupported-browser) { display: none !important; }
 `;
 
 /** Piskel in a frame of the page, with the drawing it was given. */
@@ -96,6 +97,10 @@ export class PiskelFrame {
         const style = page.document.createElement("style");
         style.textContent = OWN_LOOK;
         page.document.head.append(style);
+        // Piskel warns of the web view of macOS and Linux, though it works there.
+        if (page.document.querySelector("#dialog-container.unsupported-browser")) {
+          page.$.publish("DIALOG_HIDE");
+        }
         page.dispatchEvent(new Event("resize"));
         return new PiskelFrame(page, changed);
       }
