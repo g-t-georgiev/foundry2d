@@ -28,6 +28,7 @@ import { Analyst } from "./analysis/Analyst";
 import type { Analysis } from "./analysis/analyzer";
 import { quietest, soundWithin } from "./analysis/clean";
 import { decodeAudio, finished, mixed, openAudio, Recordings, secondsOf } from "./audio/audioFile";
+import { encodeMp3 } from "./audio/mp3";
 import { canEncodeOgg, encodeOgg } from "./audio/ogg";
 import { Player } from "./audio/Player";
 import { render, SAMPLE_RATE, type Rendered } from "./audio/render";
@@ -131,6 +132,7 @@ export default class Application {
       (await this.analyst.notes(mixed(heard), heard.sampleRate, name)).asset,
     ogg: encodeOgg,
     canOgg: canEncodeOgg,
+    mp3: encodeMp3,
   };
   /** The open recording's samples, both ears mixed; `null` until they are read. */
   private heard: { of: Recording; samples: Float32Array } | null = null;

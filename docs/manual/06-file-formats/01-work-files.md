@@ -110,7 +110,7 @@ Sprites keep their original files as data URLs, so saving never recompresses the
 ```
 
 - `sound` is what the game's `.sound.json` holds, except that a track may be empty while it is worked on. A `sweep` is a note's pitch over its time: pairs of seconds from its start, and hertz.
-- `output` is the file the game gets: `game` (what its `gs2d.json` prefers), `json`, `wav` or `ogg`.
+- `output` is the file the game gets: `game` (what its `gs2d.json` prefers), `json`, `wav`, `ogg` or `mp3`.
 
 A recording is kept in version 2, with `recording` instead of `sound`:
 

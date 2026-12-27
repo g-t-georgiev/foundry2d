@@ -19,8 +19,8 @@ import { isUntouched, type Cut, type Recording } from "./model/recording";
 import { forGame, safeId, tracksOf, withTracks } from "./model/sound";
 import type { SoundWork } from "./model/SoundProject";
 
-/** The files the tool can write; an MP3 only goes on as it came. */
-export const FORMATS = ["json", "wav", "ogg"] as const;
+/** The files the tool can write. */
+export const FORMATS = ["json", "wav", "ogg", "mp3"] as const;
 export type Format = (typeof FORMATS)[number];
 
 export const FORMAT_NAMES: Readonly<Record<SoundFormat, string>> = {
@@ -52,6 +52,7 @@ export interface Maker {
   notes(heard: Rendered, name: { id: string; name: string }): Promise<SoundAsset>;
   ogg(sound: Rendered): Promise<Uint8Array<ArrayBuffer>>;
   canOgg(): Promise<boolean>;
+  mp3(sound: Rendered): Promise<Uint8Array<ArrayBuffer>>;
 }
 
 const chosenCuts = ({ cuts }: Recording) => cuts.filter((c) => c.on);
@@ -100,7 +101,10 @@ export async function exportFiles(
   const audio = async (id: string, kind: SoundFormat, sound: Rendered): Promise<ExportFile> => ({
     name: `${id}${FORMAT_NAMES[kind]}`,
     mime: MIMES[kind],
-    bytes: kind === "ogg" ? await maker.ogg(sound) : encodeWav(sound.channels, sound.sampleRate),
+    bytes:
+      kind === "ogg" || kind === "mp3"
+        ? await maker[kind](sound)
+        : encodeWav(sound.channels, sound.sampleRate),
   });
   const notes = (asset: SoundAsset): ExportFile => ({
     name: `${asset.id}.sound.json`,
@@ -162,10 +166,7 @@ export function formatFor(
   const wanted = SOUND_FORMATS.filter(
     (f) =>
       (output === "game" || output === f) &&
-      (f === "json" ||
-        f === "wav" ||
-        (f === "ogg" && canOgg) ||
-        (recording && cut && asItCame(recording, cut, f)))
+      (f !== "ogg" || canOgg || (recording && cut && asItCame(recording, cut, f)))
   );
   const able = reads.filter((f) => wanted.includes(f));
   if (!able.length) {

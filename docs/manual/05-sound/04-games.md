@@ -5,7 +5,7 @@
 A sound can go to a game in two ways:
 
 - **Notes** (`.sound.json`): a small text file the game's own sound engine plays. The game can speed it up or change it while it runs. It needs an engine that reads these files.
-- **Audio** (`.wav` or `.ogg`): the finished sound, which every engine plays. OGG files are about a tenth the size. Loops are cut so that the end meets the start; use WAV for them, because OGG changes the sound a little at its ends.
+- **Audio** (`.wav`, `.ogg` or `.mp3`): the finished sound, which every engine plays. OGG and MP3 files are about a tenth the size and sound alike; nearly everything plays MP3, while some older engines and Safari versions refuse OGG with Opus inside, which is what Sound writes. Loops are cut so that the end meets the start; use WAV for them, because the small ones change the sound a little at its ends.
 
 **Export** in the toolbar writes either one to your disk. The work file (`.gs2dsound`) keeps the sound itself; games don't read it.
 

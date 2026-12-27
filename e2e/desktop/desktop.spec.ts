@@ -486,12 +486,12 @@ test("a game's sound is opened, changed and saved back into the game", async () 
   await expect(hub.locator('.tree-file[data-id="art/Coin.gs2dsound"]')).toBeVisible();
 });
 
-test("a recording in the game is trimmed and written back as OGG", async () => {
+test("a recording in the game is trimmed and written back as OGG and MP3", async () => {
   const wanted = JSON.parse(manifest("http://localhost:4998")) as {
     contracts: object;
     assets: object;
   };
-  Object.assign(wanted.contracts, { sound: { version: 1, formats: ["ogg", "wav"] } });
+  Object.assign(wanted.contracts, { sound: { version: 1, formats: ["ogg", "mp3", "wav"] } });
   Object.assign(wanted.assets, { sound: "sounds" });
   writeFileSync(join(game, "gs2d.json"), JSON.stringify(wanted));
   mkdirSync(join(game, "sounds"));
@@ -511,6 +511,11 @@ test("a recording in the game is trimmed and written back as OGG", async () => {
   await sound.keyboard.press("Control+s");
   await expect(sound.locator("#statMessage")).toContainText("sounds/hit.ogg", { timeout: 5_000 });
   expect(readFileSync(join(game, "sounds/hit.ogg")).toString("latin1", 0, 4)).toBe("OggS");
+  // LAME is a file of the app.
+  await sound.getByLabel("Written as").selectOption("mp3");
+  await sound.keyboard.press("Control+s");
+  await expect(sound.locator("#statMessage")).toContainText("sounds/hit.mp3", { timeout: 5_000 });
+  expect(readFileSync(join(game, "sounds/hit.mp3")).toString("latin1", 21, 25)).toBe("Xing");
   await expect(hub.locator('.tree-file[data-id="art/hit.gs2dsound"]')).toBeVisible();
 });
 

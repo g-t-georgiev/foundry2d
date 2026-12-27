@@ -55,6 +55,7 @@ const silence: Maker = {
   notes: () => Promise.resolve(effect),
   ogg: () => Promise.resolve(new Uint8Array(1)),
   canOgg: () => Promise.resolve(true),
+  mp3: () => Promise.resolve(new Uint8Array(1)),
 };
 
 describe("a game's files", () => {

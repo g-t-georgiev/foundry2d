@@ -468,6 +468,7 @@ export class Panel {
       json: "Notes (.sound.json)",
       wav: "Audio (.wav)",
       ogg: "Small audio (.ogg)",
+      mp3: "Small audio (.mp3)",
     };
     return section(
       "For the game",
