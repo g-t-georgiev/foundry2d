@@ -40,7 +40,7 @@ describe("reading LDtk projects as levels", () => {
       fields: { points: "P10" }, // a name from the project's enum
     });
     // On the seam between two cells: px is on the layer, moved by half a cell
-    expect(maze.entities!.find((e) => e.type === "Player")).toMatchObject({
+    expect(maze.entities!.find((e) => e.type === "Nibble")).toMatchObject({
       layer: "actors",
       x: 112,
       y: 212,

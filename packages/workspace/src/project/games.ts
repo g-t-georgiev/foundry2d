@@ -8,6 +8,7 @@ import {
   type ToolName,
 } from "@gs2d/contracts";
 import type { GameRecord, Storage } from "@gs2d/core";
+import { asideKey, readRecoveryKey } from "./recoveryKeys";
 
 /**
  * A game the studio works for (roadmap 12.2): its `gs2d.json`, opened in the
@@ -79,9 +80,54 @@ export function onGameChange(listener: () => void): () => void {
   return () => bus.close();
 }
 
+/** Whether two stored handles are the same folder or file on disk. */
+async function samePlace(a: unknown, b: unknown): Promise<boolean> {
+  type Place = { kind?: string; path?: string; isSameEntry?(other: unknown): Promise<boolean> };
+  const [one, other] = [a, b] as (Place | null | undefined)[];
+  if (!one || !other || one.kind !== other.kind) return false;
+  if (one === other) return true;
+  if (one.path !== undefined || other.path !== undefined) return one.path === other.path;
+  return (await one.isSameEntry?.(other).catch(() => false)) ?? false;
+}
+
+const nameId = (name: string) => name.trim().toLowerCase();
+
+/** An id for a game with this name that no other game has. */
+function freeId(name: string, games: readonly GameRecord[]): string {
+  const base = nameId(name);
+  let id = base;
+  for (let n = 2; games.some((g) => g.id === id); n++) id = `${base}-${n}`;
+  return id;
+}
+
+/** Gives the work of a game that was kept twice, under two names, to the one that stays. */
+async function mergeGame(storage: Storage, from: string, to: string): Promise<void> {
+  for (const { id, game } of await storage.projects.list()) {
+    const project = game === from ? await storage.projects.get(id) : null;
+    if (project) await storage.projects.put({ ...project, game: to });
+  }
+  for (const file of await storage.recentFiles.list()) {
+    if (file.game === from) await storage.recentFiles.put({ ...file, game: to });
+  }
+  // Without its record, only unsaved work in the browser storage is found under its id. What
+  // is in the folder is the other's already, and must not be cleared.
+  await storage.games.delete(from);
+  for (const key of await storage.recovery.listRecovery()) {
+    const parts = readRecoveryKey(key);
+    const data = parts?.game === from ? await storage.recovery.loadRecovery(key) : null;
+    if (!parts || !data) continue;
+    // Beside the other's own unsaved work, never over it.
+    const aside = asideKey(`${parts.tool}:game:${to}`, crypto.randomUUID());
+    await storage.recovery.saveRecovery(aside, data);
+    await storage.recovery.clearRecovery(key);
+  }
+}
+
 /**
  * Keeps a `gs2d.json` as the current game, even a broken one (so its
- * errors can be shown). Opening the same game again replaces it.
+ * errors can be shown). Opening the same game again replaces it: the one at
+ * the same place, whatever it is called now, or else the one with its name.
+ * It keeps its id, which its windows and saved work go by.
  */
 export async function rememberGame(
   storage: Storage,
@@ -90,6 +136,12 @@ export async function rememberGame(
   handle: unknown = null
 ): Promise<GameInfo> {
   const { manifest } = readManifest(text);
+  const games = await storage.games.list();
+  const here: GameRecord[] = [];
+  for (const game of games) if (await samePlace(game.handle, handle)) here.push(game);
+  const own = addressGameId(globalThis.location?.search);
+  const known = here.find((g) => g.id === own) ?? here.at(0);
+
   let name = manifest?.game;
   if (!name) {
     try {
@@ -99,15 +151,17 @@ export async function rememberGame(
       // Named after the file below.
     }
   }
-  name ??= fileName;
+  name ??= known?.name ?? fileName;
+  const same = known ?? games.find((g) => nameId(g.name) === nameId(name));
   const record: GameRecord = {
-    id: name.trim().toLowerCase(),
+    id: same?.id ?? freeId(name, games),
     name,
     manifest: text,
     handle,
     openedAt: Date.now(),
   };
   await storage.games.put(record);
+  for (const { id } of here) if (id !== record.id) await mergeGame(storage, id, record.id);
   announceGameChange();
   return info(record);
 }

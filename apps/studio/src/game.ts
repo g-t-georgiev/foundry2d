@@ -281,13 +281,11 @@ export class GameSection {
       return;
     }
     this.bare = null;
-    if (said && game.record.id !== this.game?.record.id) {
-      this.say(
-        `The game is called ${game.record.name} now. Open its folder again to go on with it.`
-      );
-      return;
-    }
     if (this.goTo(game.record.id)) return;
+    const before = this.game?.record.name;
+    if (said && before && before !== game.record.name) {
+      said = `The game is called ${game.record.name} now.`;
+    }
     this.game = game;
     this.render();
     this.changed();

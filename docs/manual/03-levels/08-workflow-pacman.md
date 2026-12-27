@@ -6,7 +6,7 @@ The **Arcade maze** preset is the pilot game's maze, ready to edit: a 28 × 36 l
 | -------------- | -------- | ---------------------------------------------------------------------------------------------------------------------- |
 | `collision`    | IntGrid  | 1 `wall`, 2 `gate`, 3 `enemy_house`, 4 `tunnel`, 5 `no_up` (where enemies can't turn up)                               |
 | `collectibles` | IntGrid  | 1 `dot`, 2 `energizer`                                                                                                 |
-| `entities`     | Entities | `Player` (`dir`), `Enemy` (`name`, `inHouse`, `dir`), `Fruit`, `ScatterTarget` (`name`: the enemy that retreats there) |
+| `entities`     | Entities | `Nibble` (`dir`), `Enemy` (`name`, `inHouse`, `dir`), `Fruit`, `ScatterTarget` (`name`: the enemy that retreats there) |
 
 Rows 0–2 and 34–35 are left empty for the game's score and fruit rows. The game finds the junctions itself, so they aren't painted.
 
@@ -35,7 +35,7 @@ Hide `collectibles` with its eye when you want to see the walls alone.
 
 1. Switch to `entities`. The player, the four enemies, the fruit and the four scatter targets are already placed.
 2. **Drag** an entity to move it. The player, the enemies and the fruit snap to the seam between two cells, on a row's centre line, as the arcade seats them; scatter targets snap to cell centres. **Shift** moves in pixels, and the Inspector offers to put an actor back on a seam.
-3. Select an enemy to see its **name** (BLINKY, PINKY, INKY, CLYDE), whether it starts **inHouse**, and the **dir** it faces; the label and colour follow the name. A level holds at most one player and fruit and four enemies and scatter targets: placing another moves the most recent one instead.
+3. Select an enemy to see its **name** (VEX, LOOM, DRIFT, MOPE), whether it starts **inHouse**, and the **dir** it faces; the label and colour follow the name. A level holds at most one player and fruit and four enemies and scatter targets: placing another moves the most recent one instead.
 4. Move a **ScatterTarget** to the cell, on or past the maze's edge, that its enemy heads for when scattering.
 
 To place one from scratch, choose its type in the list (or press **1–4**) and click in the level.

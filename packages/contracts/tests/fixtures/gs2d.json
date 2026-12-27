@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "game": "Arcade Maze Lab",
+  "game": "Nombit",
   "contracts": {
     "spritesheet": 1,
     "animation": 1,
@@ -16,7 +16,7 @@
   "workFiles": "art",
   "requires": {
     "animation": {
-      "clips": ["player.move.left", "player.death", "enemy.frightened", "fruit.Cherry", "life"]
+      "clips": ["nibble.move.left", "nibble.death", "enemy.frightened", "fruit.Cherry", "life"]
     },
     "level": {
       "grids": {
@@ -24,7 +24,7 @@
         "collectibles": ["dot", "energizer"]
       },
       "entities": [
-        "Player",
+        "Nibble",
         "Enemy",
         "Fruit",
         "ScatterTarget",

@@ -278,6 +278,37 @@ test("a game's folder: listed, watched, exported into, and open again after a re
   await expect(hub.locator(".game-files .recent-name")).toHaveText(["art/hero.aseprite"]);
 });
 
+test("a game that is renamed keeps its work, its open tools and its place in the list", async () => {
+  const url = "http://localhost:4998";
+  writeFileSync(join(game, "gs2d.json"), manifest(url));
+  let hub = await start();
+  await openGame(hub);
+  await hub.locator("#toolLinks").getByRole("link", { name: "Packer" }).click();
+  const packer = await windowAt(at("packer", "desk"));
+  await toolReady(packer);
+  await packer.locator("#projectName").fill("my pack");
+  await packer.locator("#projectName").press("Enter");
+
+  writeFileSync(join(game, "gs2d.json"), manifest(url, "Nombit"));
+  await expect(hub.locator("#gameSection [role=status]")).toContainText("called Nombit now");
+  await expect(hub.locator(".game-name")).toHaveText("Nombit");
+  await close(packer);
+  await expect.poll(() => count(/\/packer\//)).toBe(0);
+  await expect(hub.locator("#continueList .card")).toContainText("my pack");
+  await close(hub);
+  await exited();
+
+  hub = await start();
+  await expect(hub.locator(".game-others .recent-name")).toHaveText(["Nombit"]);
+  await expect(hub.locator("#continueList .card")).toContainText("for Nombit");
+  await hub.locator("#openGameFolder").click();
+  await expect(hub.locator(".game-name")).toHaveText("Nombit");
+  await hub.locator("#continueList .card", { hasText: "my pack" }).click();
+  const again = await windowAt(/\/packer\//);
+  await toolReady(again);
+  await expect(again.locator("#projectName")).toHaveValue("my pack");
+});
+
 test("a page can't reach files nobody opened", async () => {
   writeFileSync(join(data, "secret.txt"), "x");
   const hub = await start();

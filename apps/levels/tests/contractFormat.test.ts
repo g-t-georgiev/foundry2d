@@ -133,14 +133,14 @@ describe("the Game Studio 2D level export", () => {
       expect(collision.cells.slice(row * 28, row * 28 + 28).every((c) => c === 0)).toBe(true);
     }
     const byId = Object.fromEntries((asset.entities ?? []).map((e) => [e.id, e]));
-    expect(byId["player-spawn"]).toMatchObject({ type: "Player", x: 112, y: 212 });
-    expect(byId["enemy-inky"]).toMatchObject({
+    expect(byId["nibble-spawn"]).toMatchObject({ type: "Nibble", x: 112, y: 212 });
+    expect(byId["enemy-drift"]).toMatchObject({
       type: "Enemy",
       x: 96,
       y: 140,
-      fields: { name: "INKY", inHouse: true, dir: "UP" },
+      fields: { name: "DRIFT", inHouse: true, dir: "UP" },
     });
-    expect(byId["scatter-clyde"]).toMatchObject({ type: "ScatterTarget", x: 4, y: 284 });
+    expect(byId["scatter-mope"]).toMatchObject({ type: "ScatterTarget", x: 4, y: 284 });
     // Every actor stands on its type's snap points, as the game seats them.
     for (const instance of project.levels[0].entities) {
       const def = project.getEntityDef(instance.defUid)!;

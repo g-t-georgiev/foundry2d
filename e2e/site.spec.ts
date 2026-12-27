@@ -202,13 +202,13 @@ test("the hub keeps the game's gs2d.json, and the tools check their exports agai
 }) => {
   const manifest = {
     version: 1,
-    game: "Arcade Maze Lab",
+    game: "Nombit",
     contracts: { spritesheet: 1, level: 1 },
     assets: {
       spritesheet: { dir: "public/sprites", tools: ["packer"] },
       level: { dir: "public/levels", file: "maze-{id}.level.json" },
     },
-    requires: { level: { grids: { collision: ["wall", "warp"] }, entities: ["Player"] } },
+    requires: { level: { grids: { collision: ["wall", "warp"] }, entities: ["Nibble"] } },
   };
   // The browser's private file system stands in for the open picker.
   await page.addInitScript(() => {
@@ -243,7 +243,7 @@ test("the hub keeps the game's gs2d.json, and the tools check their exports agai
   // Fixed and read again: where each kind goes, and what the game needs.
   await write(JSON.stringify(manifest));
   await section.getByRole("button", { name: "Read again" }).click();
-  await expect(section.locator(".game-name")).toHaveText("Arcade Maze Lab");
+  await expect(section.locator(".game-name")).toHaveText("Nombit");
   await expect(section.locator(".game-places tbody tr")).toHaveText([
     /Sprite sheets.*version 1.*public\/sprites\/\{id\}\.sheet\.json.*Packer/,
     /Levels.*public\/levels\/maze-\{id\}\.level\.json.*Levels/,
@@ -270,7 +270,7 @@ test("the hub keeps the game's gs2d.json, and the tools check their exports agai
   );
 
   // Forgotten, the hub asks for a gs2d.json again.
-  await page.goto("./?game=arcade+maze+lab");
+  await page.goto("./?game=nombit");
   await hubReady(page);
   await section.getByRole("button", { name: "Forget" }).click();
   await expect(section).toContainText("Open your game's folder");

@@ -43,7 +43,7 @@ If a referenced entity is deleted, the reference shows as "missing" and exports 
 
 ## Enums (Project settings → Enums)
 
-An enum is a named list of values, each with a colour: for example `EnemyName` with BLINKY, PINKY, INKY and CLYDE. Enum fields pick one of them.
+An enum is a named list of values, each with a colour: for example `EnemyName` with VEX, LOOM, DRIFT and MOPE. Enum fields pick one of them.
 
 ## Level fields and background (Project settings → Levels)
 

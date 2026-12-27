@@ -38,7 +38,7 @@ const project = deserializeProject(JSON.parse(readFileSync(preset, "utf8")));
 const level = project.levels[0];
 const TILE = project.gridSize;
 const { levelFields } = project.defs;
-const ACTORS = new Set(["Player", "Enemy", "Fruit"]);
+const ACTORS = new Set(["Player", "Nibble", "Enemy", "Fruit"]);
 const ACTORS_UID = 900;
 const at = project.defs.layers.findIndex((l) => l.identifier === "entities");
 const layers = [

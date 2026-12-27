@@ -26,8 +26,8 @@ Status: **version 1**, written by the tools and read by the pilot game since Pha
   "height": 32,
   "scale": 1,
   "frames": {
-    "player.move.left/0": { "x": 0, "y": 0, "w": 16, "h": 16, "pivot": { "x": 0.5, "y": 0.5 } },
-    "player.move.left/1": {
+    "nibble.move.left/0": { "x": 0, "y": 0, "w": 16, "h": 16, "pivot": { "x": 0.5, "y": 0.5 } },
+    "nibble.move.left/1": {
       "x": 16,
       "y": 0,
       "w": 13,
@@ -54,14 +54,14 @@ Status: **version 1**, written by the tools and read by the pilot game since Pha
   "sheet": "actors",
   "timing": { "fpsBasis": 60.606 },
   "clips": {
-    "player.move.left": {
+    "nibble.move.left": {
       "playback": "pingpong",
       "frames": [
-        { "sprite": "player.move.left/0", "frames": 4 },
-        { "sprite": "player.move.left/1", "frames": 4 }
+        { "sprite": "nibble.move.left/0", "frames": 4 },
+        { "sprite": "nibble.move.left/1", "frames": 4 }
       ]
     },
-    "player.death": { "playback": "once", "frames": [{ "sprite": "player.death/0", "ms": 120 }] }
+    "nibble.death": { "playback": "once", "frames": [{ "sprite": "nibble.death/0", "ms": 120 }] }
   }
 }
 ```
@@ -99,7 +99,7 @@ Status: **version 1**, written by the tools and read by the pilot game since Pha
       "y": 116,
       "width": 16,
       "height": 16,
-      "fields": { "name": "BLINKY", "inHouse": false, "dir": "left" }
+      "fields": { "name": "VEX", "inHouse": false, "dir": "left" }
     }
   ],
   "fields": { "music": "maze" }
@@ -125,9 +125,9 @@ A game whose `gs2d.json` says `"level": 2` reads **LDtk projects** (`.ldtk`) dir
 
 As in the engines (PixiJS's `animations`, Phaser's `generateFrameNames` with `frameRate` and `repeat`, Godot's SpriteFrames, Unity's and Unreal's clips made from sliced sprites), **the art tools deliver frames with consistent names, and the game defines its clips**: their timing, looping and what drives them. Packer stays a generic TexturePacker-style packer and Pixel exports numbered frames, like Piskel.
 
-- **The naming is the contract.** The frames of clip `X` are the sprites named `X`, a separator (`/`, `_`, `-`, `.`, a space, or `(n)`) and a number: `player.move.left/0`, `walk_0001`, `run (2)`. Numbers order them; padding and gaps are fine. A one-frame clip is a sprite named exactly `X` (`fruit.Cherry`, `life`, `score.200`).
+- **The naming is the contract.** The frames of clip `X` are the sprites named `X`, a separator (`/`, `_`, `-`, `.`, a space, or `(n)`) and a number: `nibble.move.left/0`, `walk_0001`, `run (2)`. Numbers order them; padding and gaps are fine. A one-frame clip is a sprite named exactly `X` (`fruit.Cherry`, `life`, `score.200`).
 - **Look clips up by name**, frames first (`X/<n>`, one is enough), then a sprite named `X`. Grouping every name by what comes before its last number would merge `score.100` … `score.5000` into one `score`.
-- **The tools produce it already.** Packer names a sprite by its file path without the extension, so a folder per clip (`player.move.left/0.png`, `1.png`…) gives `player.move.left/0`…, and it writes TexturePacker's `animations` map and `.animation.json` from the same grouping. Pixel names its frames after the sprite (`player.move.left_0`…).
+- **The tools produce it already.** Packer names a sprite by its file path without the extension, so a folder per clip (`nibble.move.left/0.png`, `1.png`…) gives `nibble.move.left/0`…, and it writes TexturePacker's `animations` map and `.animation.json` from the same grouping. Pixel names its frames after the sprite (`nibble.move.left_0`…).
 - **Timing is the game's.** Its clip table says how each clip plays (loop, once, ping-pong; by frame rate, distance moved or progress). Durations in the files (Pixel's per-frame ms, TexturePacker or Aseprite `duration`, an animation file) are defaults it may use.
 - **The `animation` file is optional**: extra data, like Aseprite's tags. When a game reads it, its clips override the name-derived ones of the same names.
 - In `@gs2d/contracts`: `clipsOfSprites(names)` gives the clips a sheet's sprite names make, and `missingClips` counts sprite names as well as animation files, so the studio's "gives N of the clips" note works for any sheet.
@@ -146,7 +146,7 @@ As in the engines (PixiJS's `animations`, Phaser's `generateFrameNames` with `fr
 ```json
 {
   "version": 1,
-  "game": "Arcade Maze Lab",
+  "game": "Nombit",
   "contracts": {
     "spritesheet": 1,
     "animation": 1,
@@ -161,11 +161,11 @@ As in the engines (PixiJS's `animations`, Phaser's `generateFrameNames` with `fr
   },
   "workFiles": "art",
   "requires": {
-    "animation": { "clips": ["player.move.left", "player.death"] },
+    "animation": { "clips": ["nibble.move.left", "nibble.death"] },
     "level": {
       "grids": { "collision": ["wall", "gate", "enemy_house", "tunnel", "no_up"] },
       "entities": [
-        "Player",
+        "Nibble",
         "Enemy",
         "Fruit",
         "ScatterTarget",
@@ -204,12 +204,12 @@ Run on a copy of the pilot game's assets with the draft `gs2d.json` (2026-11-29)
 
 ## The pilot game's names (agreed 2026-11-28, updated the same day)
 
-The pilot (Pac-Man, now titled "Arcade Maze Lab": the player and the enemies) reads the `spritesheet`, `animation` and `level` contracts, copied from `@gs2d/contracts` (at `dca64f1`) into its `src/assets/contracts.ts`. It draws every actor from sprite sheets through one entry, `skin.replace(asset, image?)` (`window.gameAssets` in dev builds): it validates the asset, shows it on the next frame even while paused, refuses a bad one with every problem listed, and keeps a default skin baked from its old drawings underneath (a later sheet wins per clip). One art pixel is one game pixel (the original sprites are 16 × 16); `scale`, `rotated`, `source` and pivots are honoured.
+The pilot is called **Nombit** (since 2026-12-27; "Arcade Maze Lab" before, and Pac-Man at first). Its player is Nibble and its enemies are VEX, LOOM, DRIFT and MOPE; before, the names were `Player` (`player.*`) and BLINKY, PINKY, INKY and CLYDE, which it now refuses. It reads the `spritesheet`, `animation` and `level` contracts, copied from `@gs2d/contracts` (at `dca64f1`) into its `src/assets/contracts.ts`. It draws every actor from sprite sheets through one entry, `skin.replace(asset, image?)` (`window.gameAssets` in dev builds): it validates the asset, shows it on the next frame even while paused, refuses a bad one with every problem listed, and keeps a default skin baked from its old drawings underneath (a later sheet wins per clip). One art pixel is one game pixel (the original sprites are 16 × 16); `scale`, `rotated`, `source` and pivots are honoured.
 
 - **Sheets:** the `spritesheet` contract, or TexturePacker JSON (Hash or Array), read into the contract and checked by its validator (frame names lose their image extension; trimmed → `source`, `anchor` → `pivot`, `meta.scale` → `scale`).
 - **Clips from frame names** (see [Clips from frame names](#clips-from-frame-names-decided-2026-11-28)): the frames of clip `X` are `X<sep><n>`; a lone sprite `X` is a one-frame clip; a series wins over a sprite of the same name. An `.animation.json` is optional and only overrides the frames and playback of the clips it names; its durations are not used.
 - **Timing is the game's, in whole game frames** (60.606 Hz, as the arcade counted; never clock time, no frame rates). The mouth follows the player's position in the tile (a 3-drawing clip is closed, half, wide as the arcade's table gives it; other counts spread over one 8-pixel chomp, so a 4-frame closed/half/wide/half works); the death is spread over its 110 frames; enemy bodies step every 8 frames (an estimate, to measure on footage); the frightened flash (14-frame halves) is a game rule choosing the clip, not an animation.
-- **The default skin** follows the names (`player.move.left/0..2`, `enemy.BLINKY.move.up/0..1`, `fruit.Cherry`, `life`…) and has no animation file. `vp run skin:export` in the game writes `default-sprites.png` and `default-sprites.sheet.json` (119 sprites, 1020 × 722, `scale` 4) to its `exports/default-skin/`, checking that every required clip resolves. Checked here: the sheet passes the contract, Packer reads all 119 sprites, and their names make 45 numbered clips.
+- **The default skin** follows the names (`nibble.move.left/0..2`, `enemy.VEX.move.up/0..1`, `fruit.Cherry`, `life`…) and has no animation file. `vp run skin:export` in the game writes `default-sprites.png` and `default-sprites.sheet.json` (119 sprites, 1020 × 722, `scale` 4) to its `exports/default-skin/`, checking that every required clip resolves. Checked here: the sheet passes the contract, Packer reads all 119 sprites, and their names make 45 numbered clips.
 
 **Where the game reads** (no `public/`: a Vite game can't list it; root folders are bundled with `import.meta.glob` and hot-reloaded in dev, so **Send to game** shows up in a running dev build):
 
@@ -220,29 +220,29 @@ The pilot (Pac-Man, now titled "Arcade Maze Lab": the player and the enemies) re
 
 **Level** (Levels' **Arcade maze** preset follows it, rebuilt from the game's map by `scripts/pacman-preset.ts`): `tileSize` 8, 28 × 36 cells (rows 0–2 and 34–35 are HUD rows).
 
-- **The enemy house and the fruit can go anywhere** (2026-11-29, the game's `src/game/enemyHouse.ts`), under the game's rules: the door is exactly two `gate` cells side by side, with open, reachable maze in the two cells above; the `Enemy`s with `inHouse` sit on one row below the door, each on the seam of two cells, with `enemy_house` cells from the door down to that row, around each seat (the rows above and below too) and between the seats and the door; Blinky starts outside on a corridor seam; the `Fruit` sits on the seam of two reachable corridor cells. A level that breaks a rule is refused with every reason. The game keeps these checks; Levels doesn't check them yet (see the roadmap's "Later").
+- **The enemy house and the fruit can go anywhere** (2026-11-29, the game's `src/game/enemyHouse.ts`), under the game's rules: the door is exactly two `gate` cells side by side, with open, reachable maze in the two cells above; the `Enemy`s with `inHouse` sit on one row below the door, each on the seam of two cells, with `enemy_house` cells from the door down to that row, around each seat (the rows above and below too) and between the seats and the door; VEX starts outside on a corridor seam; the `Fruit` sits on the seam of two reachable corridor cells. A level that breaks a rule is refused with every reason. The game keeps these checks; Levels doesn't check them yet (see the roadmap's "Later").
 - **Texts and HUD** (2026-11-29, agreed with the game's session; the game reads them once it adds them): one optional entity type per text, each at most once a level; a level that leaves one out gets the arcade's place. The entity's `x`, `y` is the text's anchor, and its box is the room the text takes: left-aligned types start on a grid line (`OneUpLabel`, `HighScoreLabel`, `TwoUpLabel`, `Paused`, `PausedTwoPlayers`, `Credits`, and `Lives`, which grows rightward), right-aligned ones end on one (`OneUpScore`, `HighScore`, `TwoUpScore`, and `FruitRack`, which grows leftward with the oldest fruit at the right), and centred ones sit on their middle (`Message` for READY!, GAME OVER and LEVEL CLEARED!, `PlayerLabel` for PLAYER ONE or TWO, `Replay`). Texts are one character per cell, the icon rows 2 × 2 cells. The preset places them where the game draws them now: the labels on row 0, the scores on row 1, `Paused` at the top right (`PausedTwoPlayers` on row 35), the lives and fruit on rows 34–35, `Credits` on row 35, `PlayerLabel` at 112, 116 and `Message` at 112, 164 (the middle of the arcade's rows 14 and 20, centred on the door's seam; the game drew them 4 px higher before), `Replay` at 112, 280. Every text sits on a row's centre except `Replay`, `Lives` and `FruitRack` (on the line at y 280). They are on their own entity layer, `hud`, drawn over the actors' `entities` layer (`drawOrder` `collision`, `collectibles`, `entities`, `hud`).
-- **Placement in Levels:** `Player`, `Enemy` and `Fruit` snap X to grid lines and Y to cell centres (the seam between two tiles, as the arcade seats them: x a multiple of 8, y a row's centre); `ScatterTarget` snaps to cell centres (the game takes `floor(x / 8), floor(y / 8)`). The game reads `dir` (Player, Enemy; optional), `name` (Enemy, ScatterTarget) and `inHouse` (optional, must match the seat); not the entities' size, pivot or layer.
-- **Free:** walls, dots, energizers, tunnels (`tunnel` cells at both edges of a row), `no_up`, the `Player` (on a tile seam: `x` a multiple of 8, `y` a tile's centre), the `ScatterTarget`s, and the house, fruit and texts under the rules above.
+- **Placement in Levels:** `Nibble`, `Enemy` and `Fruit` snap X to grid lines and Y to cell centres (the seam between two tiles, as the arcade seats them: x a multiple of 8, y a row's centre); `ScatterTarget` snaps to cell centres (the game takes `floor(x / 8), floor(y / 8)`). The game reads `dir` (Nibble, Enemy; optional), `name` (Enemy, ScatterTarget) and `inHouse` (optional, must match the seat); not the entities' size, pivot or layer.
+- **Free:** walls, dots, energizers, tunnels (`tunnel` cells at both edges of a row), `no_up`, the `Nibble` (on a tile seam: `x` a multiple of 8, `y` a tile's centre), the `ScatterTarget`s, and the house, fruit and texts under the rules above.
 - **Level fields** (optional): `wallColor`, `dotColor`, `gateColor`; `background` is honoured.
 
 - `collision` grid: `wall`, `gate`, `enemy_house`, `tunnel`, `no_up`. Intersections are derived by the game.
 - What is to eat (entities since 2026-12-25; the `collectibles` grid, `dot` and `energizer`, of older levels and of Levels' preset is still read): `Dot` and `Energizer`, in the middle of free cells, all on one layer. `points` is a value of the level's enum `Points`, a `P` and the number (`P10`, `P50`); without it the arcade's 10 and 50.
-- Entities: `Player` (1, `dir`), `Enemy` (4, `name` BLINKY, PINKY, INKY or CLYDE, `inHouse`, `dir`), `Fruit` (1), `ScatterTarget` (4, `name` of its enemy, a cell on or outside the maze's edge), and the 14 text and HUD types (at most 1 each, no fields). An entity's `x`, `y` is its pivot, so a spawn between two tiles (the game's `seamPx`) is exact.
+- Entities: `Nibble` (1, `dir`), `Enemy` (4, `name` VEX, LOOM, DRIFT or MOPE, `inHouse`, `dir`), `Fruit` (1), `ScatterTarget` (4, `name` of its enemy, a cell on or outside the maze's edge), and the 14 text and HUD types (at most 1 each, no fields). An entity's `x`, `y` is its pivot, so a spawn between two tiles (the game's `seamPx`) is exact.
 
 **Clips the game requires** (`REQUIRED_CLIPS`, 36: the list for `requires.animation.clips` in its `gs2d.json`), drawn with pivot 0.5, 0.5 unless the sheet says otherwise:
 
 | Clips                                                                                     | Plays                         | Notes                                                    |
 | ----------------------------------------------------------------------------------------- | ----------------------------- | -------------------------------------------------------- |
-| `player.move.left`, `.right`, `.up`, `.down`                                              | by position in the tile       | 3 drawings (closed, half, wide) or more; frame 0 at rest |
-| `player.death`                                                                            | over the death's 110 frames   | once                                                     |
-| `enemy.<NAME>.move.<dir>` (BLINKY, PINKY, INKY, CLYDE × left, right, up, down)            | a drawing every 8 game frames | 2 drawings or more, eyes looking that way                |
+| `nibble.move.left`, `.right`, `.up`, `.down`                                              | by position in the tile       | 3 drawings (closed, half, wide) or more; frame 0 at rest |
+| `nibble.death`                                                                            | over the death's 110 frames   | once                                                     |
+| `enemy.<NAME>.move.<dir>` (VEX, LOOM, DRIFT, MOPE × left, right, up, down)                | a drawing every 8 game frames | 2 drawings or more, eyes looking that way                |
 | `enemy.frightened`, `enemy.frightened.flash`                                              | every 8 game frames           | the game alternates them near the end of frightened time |
 | `enemy.eyes.<dir>`                                                                        | –                             | 1 frame each                                             |
 | `fruit.Cherry`, `.Strawberry`, `.Peach`, `.Apple`, `.Melon`, `.Galaxian`, `.Bell`, `.Key` | –                             | 1 frame each, also in the HUD                            |
 | `life`                                                                                    | –                             | 1 frame                                                  |
 
-**Optional clips**, each with a fallback: `player.giant.move.left`, `.right` (the intermission's giant; else `player.move.*` at 2.3×), `enemy.frightened.ending` (the steady look with reduced flashing; else `enemy.frightened`), `score.<points>` (`score.200` … `score.1600` for enemies, `score.100` … `score.5000` for fruit; else the number as text) and `<clip>.colorblind` for any clip (looked up first with the colourblind palette). Later, optional: maze wall tiles, `dot`, `energizer`.
+**Optional clips**, each with a fallback: `nibble.giant.move.left`, `.right` (the intermission's giant; else `nibble.move.*` at 2.3×), `enemy.frightened.ending` (the steady look with reduced flashing; else `enemy.frightened`), `score.<points>` (`score.200` … `score.1600` for enemies, `score.100` … `score.5000` for fruit; else the number as text) and `<clip>.colorblind` for any clip (looked up first with the colourblind palette). Later, optional: maze wall tiles, `dot`, `energizer`.
 
 ## The sound contract (decided 2026-11-28)
 

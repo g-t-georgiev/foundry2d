@@ -14,13 +14,14 @@ The start page's **Game** section shows the open game:
 - **Check** (with a folder) goes through the game's files: every asset against its contract and what the game needs, and the clips in its Aseprite drawings. It names what is wrong with its file, and which clips are drawn but not packed yet, or nowhere. **Check again** repeats it after a change; `vp run game:check -- <game folder>` in the studio's folder does the same in a terminal.
 - **Read again** reads `gs2d.json` again after you edit it. **Close game** ends the game session (below); **Forget** removes the game from the studio (nothing on disk changes).
 - **Games opened before** lists the games the studio knows; a click opens one again.
+- **Renaming a game:** change `game` in its `gs2d.json`. The studio knows the game by its folder, so your saved work and recent files stay with it.
 
 ## Working for a game (game sessions)
 
 A game has a studio window of its own, and so does each tool you open from it. Those tools work **for that game**: their toolbar shows the game's name next to the project's.
 
 - Opening a game turns the start window into that game's window. Opening another game from there gives it a window of its own, so several can be open at once. To get the start window back, start the studio again.
-- **Send to game** names the game (**Send to Arcade Maze Lab**), and saving into the game's folder writes the game's files (below). **Send to** reaches that game's tools, and the home button goes back to its window.
+- **Send to game** names the game (**Send to Nombit**), and saving into the game's folder writes the game's files (below). **Send to** reaches that game's tools, and the home button goes back to its window.
 - Unsaved work, recent files and saved projects are kept for each game. A game's window lists its own; the start window lists everything.
 - A tool opened from the start window works **without a game**: it has its own unsaved work, recent files and saves, and no **Send to game**.
 - **Close game**, or closing the game's window, closes its tools and stops its dev server. Unsaved work is kept.
@@ -75,7 +76,7 @@ A game that uses Vite is linked once:
 
 ```ts
 const studio = connectStudio(import.meta.hot, {
-  name: "Arcade Maze Lab",
+  name: "Nombit",
   currentLevel: () => ({ file: "assets/levels/maze.ldtk", level: "classic" }),
   playLevel: async ({ file, level }) => {
     // Start the level; throw an Error to say why it can't be played.
@@ -117,7 +118,7 @@ When you export in the **Game Studio 2D** format (Pixel, Packer) or with **Expor
 ```json
 {
   "version": 1,
-  "game": "Arcade Maze Lab",
+  "game": "Nombit",
   "contracts": {
     "spritesheet": 1,
     "animation": 1,
