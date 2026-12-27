@@ -1069,6 +1069,31 @@ test.describe("a tool on its own", () => {
     await exited();
   });
 
+  test("a game's folder opens the game, also when the studio runs already", async () => {
+    const other = join(data, "other game");
+    mkdirSync(other);
+    for (const [folder, name] of [
+      [game, "First"],
+      [other, "Second"],
+    ]) {
+      const manifest = {
+        version: 1,
+        game: name,
+        contracts: { spritesheet: 1 },
+        assets: { spritesheet: "sprites" },
+      };
+      writeFileSync(join(folder, "gs2d.json"), JSON.stringify(manifest));
+    }
+    await launch(game);
+    const first = await windowAt(/\/\?game=first$/);
+    await expect(first.locator(".game-button")).toContainText("First");
+    await expect.poll(windowsOpen).toEqual(["/"]);
+    openFromOutside(other);
+    const second = await windowAt(/\/\?game=second$/);
+    await expect(second.locator(".game-button")).toContainText("Second");
+    await expect.poll(windowsOpen).toEqual(["/", "/"]);
+  });
+
   test("a file no tool takes opens the start window, which says so", async () => {
     writeFileSync(join(game, "notes.txt"), "x");
     await launch(join(game, "notes.txt"));

@@ -1,16 +1,19 @@
 import {
   installNative,
   isNativeFolder,
+  openGameFolder,
   openLaunchedFiles,
   openStudioStorage,
   sendFileToTool,
   toolForFile,
+  withGame,
   type FileHandleLike,
 } from "@gs2d/workspace";
 
 /*
  * The page that opens the files the desktop app is started with, in a window
- * nobody sees: each goes straight to its tool, for the game it belongs to.
+ * nobody sees: each goes straight to its tool, for the game it belongs to,
+ * and a game's folder to that game's window.
  */
 
 installNative();
@@ -25,6 +28,10 @@ async function gameOf(file: FileHandleLike): Promise<string | null> {
 }
 
 await openLaunchedFiles(async (file) => {
+  if (isNativeFolder(file)) {
+    const game = await openGameFolder(storage, file);
+    return game ? withGame("./", game.record.id) : "./";
+  }
   const tool = toolForFile(file.name);
   if (!tool) return `./?unopened=${encodeURIComponent(file.name)}`;
   return sendFileToTool(storage, file, tool, new URL("./", location.href), await gameOf(file));

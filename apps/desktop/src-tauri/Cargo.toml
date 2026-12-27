@@ -9,6 +9,7 @@ publish = false
 tauri-build = { version = "2.8", features = [] }
 
 [dependencies]
+base64 = "0.23"
 dunce = "1"
 getrandom = "0.3"
 notify = "9"
@@ -23,7 +24,6 @@ tauri-plugin-updater = "2.14"
 tauri-plugin-window-state = "2.5"
 
 [target.'cfg(windows)'.dependencies]
-base64 = "0.23"
 webview2-com = "0.39"
 win32job = "2"
 windows = { version = "0.62", features = [
@@ -31,6 +31,36 @@ windows = { version = "0.62", features = [
   "Win32_UI_Shell",
   "Win32_UI_Shell_Common",
 ] }
+
+# The versions Tauri's own web view uses.
+[target.'cfg(target_os = "macos")'.dependencies]
+block2 = "0.6"
+objc2-app-kit = { version = "0.3", default-features = false, features = [
+  "std",
+  "NSBitmapImageRep",
+  "NSImage",
+  "NSImageRep",
+  "NSResponder",
+  "NSView",
+] }
+objc2-foundation = { version = "0.3", default-features = false, features = [
+  "std",
+  "NSData",
+  "NSDictionary",
+  "NSError",
+  "NSString",
+] }
+objc2-web-kit = { version = "0.3", default-features = false, features = [
+  "std",
+  "block2",
+  "objc2-app-kit",
+  "WKSnapshotConfiguration",
+  "WKWebView",
+] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+cairo-rs = { version = "0.22", features = ["png"] }
+webkit2gtk = "3.1"
 
 [dev-dependencies]
 tempfile = "3"

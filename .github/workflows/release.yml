@@ -1,5 +1,6 @@
 # Drafts a release of the desktop app: the signed Windows installer and the
-# latest.json that installed apps look at. Run it by hand from the Actions
+# latest.json that installed apps look at; then adds macOS and Linux, each when
+# it passed. Run it by hand from the Actions
 # tab, after raising the version in apps/desktop/package.json. Nothing
 # reaches anyone until the draft is published on GitHub.
 #
@@ -22,8 +23,15 @@ jobs:
     permissions:
       contents: read
     uses: ./.github/workflows/desktop.yml
+    with:
+      release: true
+    secrets:
+      TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
   windows:
     runs-on: windows-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     defaults:
       run:
         shell: bash
@@ -32,11 +40,13 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Check the version and the key
+        id: version
         env:
           KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
         run: |
           version=$(jq -r .version apps/desktop/package.json)
           echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
           if gh release view "v$version" > /dev/null 2>&1; then
             echo "::error::Version $version has a release or a draft already. Raise it in apps/desktop/package.json."
             exit 1
@@ -63,3 +73,36 @@ jobs:
         run: >
           gh release create "v$VERSION" build/release/*
           --draft --target "$GITHUB_SHA" --title "Game Studio 2D $VERSION" --generate-notes
+
+  # A release that was published meanwhile stays as the owner published it.
+  add-others:
+    needs: [windows, others]
+    if: ${{ !cancelled() && needs.windows.result == 'success' }}
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: release-*
+          path: others
+      - name: Add them to the draft
+        env:
+          VERSION: ${{ needs.windows.outputs.version }}
+        run: |
+          shopt -s nullglob
+          systems=(others/*/)
+          if [ ${#systems[@]} -eq 0 ]; then
+            echo "::warning::Neither macOS nor Linux passed; the draft is for Windows only."
+            exit 0
+          fi
+          if [ "$(gh release view "v$VERSION" --json isDraft --jq .isDraft)" != true ]; then
+            echo "::warning::Version $VERSION is published already; nothing was added."
+            exit 0
+          fi
+          gh release download "v$VERSION" --pattern latest.json --dir draft
+          jq -s 'reduce .[1:][] as $other (.[0]; .platforms += $other.platforms)' \
+            draft/latest.json others/*/latest.json > latest.json
+          rm others/*/latest.json
+          gh release upload "v$VERSION" others/*/* latest.json --clobber

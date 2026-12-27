@@ -1,4 +1,5 @@
-//! Files the studio is started with: double-clicked, or "Open with". A page
+//! Files the studio is started with: double-clicked, or "Open with"; and
+//! games' folders. A page
 //! nobody sees (`open.html`) finds each one's tool and game; only the tools'
 //! windows open, and the start window when a file is nobody's.
 
@@ -26,13 +27,14 @@ struct Waiting {
 #[derive(Default)]
 pub struct Launched(Mutex<Waiting>);
 
-/// The files among a program's arguments (the first one is the program).
+/// The files and games' folders among a program's arguments (the first one is
+/// the program).
 pub fn files(args: &[String], folder: &Path) -> Vec<PathBuf> {
     args.iter()
         .skip(1)
         .filter(|arg| !arg.starts_with('-'))
         .map(|arg| folder.join(arg))
-        .filter(|path| path.is_file())
+        .filter(|path| path.is_file() || path.join("gs2d.json").is_file())
         .collect()
 }
 
@@ -125,13 +127,25 @@ mod tests {
     use super::*;
 
     #[test]
-    fn only_files_that_are_there() {
+    fn only_files_that_are_there_and_folders_of_games() {
         let dir = tempfile::tempdir().unwrap();
         std::fs::write(dir.path().join("a b.gs2dpack"), "{}").unwrap();
-        let args = ["studio.exe", "--flag", "a b.gs2dpack", "gone.gs2dpack", "."].map(String::from);
+        for folder in ["game", "other"] {
+            std::fs::create_dir(dir.path().join(folder)).unwrap();
+        }
+        std::fs::write(dir.path().join("game/gs2d.json"), "{}").unwrap();
+        let args = [
+            "studio.exe",
+            "--flag",
+            "a b.gs2dpack",
+            "gone.gs2dpack",
+            "game",
+            "other",
+        ]
+        .map(String::from);
         assert_eq!(
             files(&args, dir.path()),
-            vec![dir.path().join("a b.gs2dpack")]
+            vec![dir.path().join("a b.gs2dpack"), dir.path().join("game")]
         );
     }
 }

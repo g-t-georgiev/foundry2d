@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The studio's work files, so that Linux knows them by their names; tauri.conf.json says the studio opens them. -->
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/vnd.gs2d.sprite+json">
+    <comment>Game Studio 2D sprite</comment>
+    <sub-class-of type="application/json"/>
+    <glob pattern="*.gs2dsprite"/>
+    <glob pattern="*.f2dsprite"/>
+  </mime-type>
+  <mime-type type="application/vnd.gs2d.pack+json">
+    <comment>Game Studio 2D pack</comment>
+    <sub-class-of type="application/json"/>
+    <glob pattern="*.gs2dpack"/>
+    <glob pattern="*.f2dpack"/>
+  </mime-type>
+</mime-info>
