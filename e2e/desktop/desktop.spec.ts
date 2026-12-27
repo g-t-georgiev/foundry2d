@@ -8,7 +8,7 @@ import { join } from "node:path";
 import process from "node:process";
 import { chromium, expect, test, type Browser, type Dialog, type Page } from "@playwright/test";
 import { createServer as createDevServer } from "vite-plus";
-import { decodePng } from "../../packages/atlas/src";
+import { decodePng, writePiskel } from "../../packages/atlas/src";
 import { ldtkText, starterLdtk } from "../../packages/contracts/src/ldtkStarter";
 import { readAseprite, readAsepriteLayers, writeAseprite } from "../../packages/formats/src";
 import { gs2dStudioLink } from "../../packages/workspace/vite/studioLink";
@@ -868,6 +868,72 @@ test("a pack of the drawings beside it shows them, from a button that says Packe
   await expect(packer.locator("#spriteCount")).toHaveText("6");
   await expect(packer.locator("#statFile")).toHaveText("sprites.gs2dpack");
   expect(readFileSync(join(game, "art/sprites.gs2dpack"), "utf8")).toBe(emptyPack);
+});
+
+test("a pack goes on watching its live folder, and Piskel's files open in Piskel", async () => {
+  const drawing = readFileSync("packages/formats/tests/fixtures/aseprite/plain.aseprite");
+  const { drawing: layers } = await readAsepriteLayers(new Uint8Array(drawing));
+  const { text } = await writePiskel({ ...layers, tags: [] }, "bat");
+  writeFileSync(
+    join(game, "gs2d.json"),
+    JSON.stringify({
+      version: 1,
+      game: "Live",
+      contracts: { spritesheet: 1 },
+      assets: { spritesheet: "sprites" },
+      workFiles: "art",
+    })
+  );
+  writeFileSync(join(game, "art/bat.piskel"), text);
+  writeFileSync(join(game, "art/sprites.gs2dpack"), emptyPack.replace("true", "false"));
+  const watched = join(data, "drawn elsewhere");
+  mkdirSync(watched);
+  for (const name of ["one", "two"]) writeFileSync(join(watched, `${name}.piskel`), text);
+
+  const hub = await start();
+  await hub.getByRole("button", { name: "Open game folder…" }).click();
+  await hub.locator('.tree-file[data-id="art/bat.piskel"]').click();
+  await expect(hub.locator("#details canvas").first()).toBeVisible();
+  await openFile(hub, "art/bat.piskel", "Piskel");
+  const piskel = await windowAt(/\/piskel\//);
+  await toolReady(piskel);
+  await expect(piskel.locator("#statFile")).toHaveText("bat.piskel");
+
+  const frames = layers.frames.length;
+  const pack = async () => {
+    await openFile(hub, "art/sprites.gs2dpack", "Packer");
+    const packer = await windowAt(/\/packer\//);
+    await toolReady(packer);
+    return packer;
+  };
+  let packer = await pack();
+  await expect(packer.locator("#liveFolders")).toBeHidden();
+  answer(watched);
+  await packer.getByRole("button", { name: "Live folder" }).click();
+  await expect(packer.locator("#spriteCount")).toHaveText(String(2 * frames));
+  await packer.keyboard.press("Control+s");
+  await expect(packer.locator("#statFile")).toHaveText("sprites.gs2dpack");
+  await close(packer);
+  await expect.poll(() => count(/\/packer\//)).toBe(0);
+
+  // Opened again with nothing new, it is as it was saved, though it is watching.
+  packer = await pack();
+  await expect(packer.locator("#liveFolders")).toContainText("drawn elsewhere");
+  await expect(packer.locator("#spriteCount")).toHaveText(String(2 * frames));
+  await packer.waitForTimeout(2_000); // a look at the folder later
+  await expect(packer.locator("#statFile")).toHaveText("sprites.gs2dpack");
+  await close(packer);
+  await expect.poll(() => count(/\/packer\//)).toBe(0);
+
+  // What went and came while it was closed.
+  rmSync(join(watched, "one.piskel"));
+  packer = await pack();
+  await expect(packer.locator("#spriteCount")).toHaveText(String(frames));
+  await expect(packer.locator("#statFile")).toHaveText("● sprites.gs2dpack");
+  await packer.getByRole("button", { name: /^Stop watching/ }).click();
+  await expect(packer.locator("#liveFolders")).toBeHidden();
+  // The place is this computer's: not in the pack.
+  expect(readFileSync(join(game, "art/sprites.gs2dpack"), "utf8")).not.toContain("gs2d-desktop-");
 });
 
 test("the hub offers a newer version, and refuses one the owner didn't sign", async () => {

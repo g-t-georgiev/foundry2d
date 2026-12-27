@@ -56,13 +56,25 @@ export interface FolderChanges {
  * two files that change one after the other).
  */
 export class LiveFolder {
-  private stamps = new Map<string, string>();
+  private stamps: Map<string, string>;
 
-  /** `drawingsOnly`: drawings of Aseprite and Piskel alone, as packing without a window finds them. */
+  /**
+   * `drawingsOnly`: drawings of Aseprite and Piskel alone, as packing without
+   * a window finds them. `seen`: the files' state at an earlier watching, so
+   * the first scan reports what changed since.
+   */
   constructor(
-    private readonly handle: DirectoryLike,
-    private readonly drawingsOnly = false
-  ) {}
+    readonly handle: DirectoryLike,
+    private readonly drawingsOnly = false,
+    seen: Iterable<readonly [path: string, stamp: string]> = []
+  ) {
+    this.stamps = new Map(seen);
+  }
+
+  /** The files as they were at the last scan. */
+  get seen(): ReadonlyMap<string, string> {
+    return this.stamps;
+  }
 
   get name(): string {
     return this.handle.name;

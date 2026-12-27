@@ -49,6 +49,7 @@ import {
   supportsLiveFolders,
   type DirectoryLike,
 } from "./io/liveFolder";
+import { folderAt, keepFolders, keptFolders, placeOf, type KeptFile } from "./io/liveMemory";
 import { frameTags, type Animation } from "./model/animations";
 import { DEFAULT_NAME, PackProject } from "./model/PackProject";
 import { atlasOptions, DEFAULT_SETTINGS, writesPivots } from "./model/settings";
@@ -75,6 +76,8 @@ interface Watched {
   clashes: Set<string>;
   /** The drawings beside a pack that asks for them: read anew each time, so never unsaved work. */
   beside?: true;
+  /** Its files as they were when the pack was last saved. */
+  saved?: Record<string, KeptFile>;
 }
 
 /** How often live folders are checked, in ms. */
@@ -174,6 +177,8 @@ export default class Application {
       onChange: (state) => {
         const where = state.fileName ?? (state.libraryId ? "studio library" : "not saved yet");
         $("#statFile").textContent = `${state.dirty ? "● " : ""}${where}`;
+        // A pack that was just saved, maybe for the first time.
+        if (!state.dirty && this.watched.length) this.keepWatched(true);
       },
     });
     this.session.installUnloadGuard();
@@ -187,6 +192,7 @@ export default class Application {
         return { ...work, name: work.name || opened.name };
       },
       load: (work) => this.load(work),
+      projectOpened: () => void this.watchKept(),
       fileOpened: (handle) => void this.watchDrawingsBeside(handle),
       templates: () => TEMPLATES.map(({ id, label, description }) => ({ id, label, description })),
       createFromTemplate: (id) => {
@@ -276,9 +282,60 @@ export default class Application {
 
   // ------------------------------------------------------------------ live folders
 
-  /** Keeps a folder's images in the pack until it is stopped or another pack opens. */
+  /** Keeps a folder's images in the pack until it is stopped; the desktop app also from then on. */
   async watch(handle: DirectoryLike): Promise<void> {
     this.watched.push({ folder: new LiveFolder(handle), names: new Map(), clashes: new Set() });
+    this.renderWatched();
+    this.keepWatched();
+    await this.scanFolders();
+  }
+
+  /** What the open pack's folders are kept under; `null` while it isn't saved. */
+  private get keptAs(): string | null {
+    const { fileHandle, state } = this.session;
+    const { path } = (fileHandle ?? {}) as { path?: string };
+    return path ?? (state.libraryId && `library:${state.libraryId}`);
+  }
+
+  /** Keeps the watched folders for the next time this pack opens. */
+  private keepWatched(saved = false): void {
+    const pack = this.keptAs;
+    if (!pack) return;
+    keepFolders(
+      pack,
+      this.watched.flatMap((entry) => {
+        const folder = entry.beside ? null : placeOf(entry.folder.handle);
+        if (!folder) return [];
+        if (saved) {
+          entry.saved = Object.fromEntries(
+            [...entry.folder.seen].map(([path, stamp]) => [
+              path,
+              { stamp, names: entry.names.get(path) ?? [] },
+            ])
+          );
+        }
+        return [{ folder, files: entry.saved ?? {} }];
+      })
+    );
+  }
+
+  /** Watches the folders this pack had, and takes over what changed in them since. */
+  private async watchKept(): Promise<void> {
+    const kept = this.keptAs ? keptFolders(this.keptAs) : [];
+    if (!kept.length) return;
+    for (const one of kept) {
+      const files = Object.entries(one.files);
+      this.watched.push({
+        folder: new LiveFolder(
+          folderAt(one),
+          false,
+          files.map(([path, { stamp }]) => [path, stamp] as const)
+        ),
+        names: new Map(files.map(([path, { names }]) => [path, names])),
+        clashes: new Set(),
+        saved: one.files,
+      });
+    }
     this.renderWatched();
     await this.scanFolders();
   }
@@ -316,6 +373,7 @@ export default class Application {
   private stopWatching(entry: Watched): void {
     this.watched = this.watched.filter((w) => w !== entry);
     this.renderWatched();
+    this.keepWatched();
   }
 
   /** Applies what changed in the live folders, one undo step per folder. */

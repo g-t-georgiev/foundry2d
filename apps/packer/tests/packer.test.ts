@@ -466,6 +466,20 @@ describe("live folders", () => {
     expect(await scan()).toEqual([[], []]);
   });
 
+  it("goes on from an earlier watching: only what changed since, and what is gone", async () => {
+    const files = { "a.png": file("1", 1), "b.png": file("1", 1), "c.png": file("1", 1) };
+    const before = new LiveFolder(folder("art", files));
+    await before.scan();
+    const now = { "a.png": files["a.png"], "b.png": file("1", 2), "d.png": file("1", 1) };
+    const { changed, removed } = await new LiveFolder(
+      folder("art", now),
+      false,
+      before.seen
+    ).scan();
+    expect(changed.map((c) => c.path)).toEqual(["art/b.png", "art/d.png"]);
+    expect(removed).toEqual(["art/c.png"]);
+  });
+
   it("files that vanish or are being written don't end the scan", async () => {
     let trouble: string | null = null;
     const flaky = {
