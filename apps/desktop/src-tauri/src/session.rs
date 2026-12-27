@@ -155,7 +155,7 @@ pub fn game_opened(
         }
     }
     if opened {
-        let _ = window.set_focus();
+        windows::front(&window);
     }
     // Tools opened for the game before its window was.
     save(&app, &game);

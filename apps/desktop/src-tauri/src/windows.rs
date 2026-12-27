@@ -181,10 +181,25 @@ fn follow(app: &AppHandle, from: Option<&str>, url: &Url) -> bool {
     false
 }
 
+/// The tests' studio works beside the screen and never takes the keyboard, so
+/// that whoever uses the computer meanwhile isn't disturbed, nor the tests.
+pub fn is_quiet() -> bool {
+    cfg!(debug_assertions) && std::env::var_os("GS2D_TEST_QUIET").is_some()
+}
+
+/// Brings a window to the front.
+pub fn front(window: &WebviewWindow) {
+    if is_quiet() {
+        let _ = window.eval("window.gs2dFronted = true"); // for the tests to see
+        return;
+    }
+    let _ = window.unminimize();
+    let _ = window.set_focus();
+}
+
 fn focus(app: &AppHandle, label: &str) {
     if let Some(window) = app.get_webview_window(label) {
-        let _ = window.unminimize();
-        let _ = window.set_focus();
+        front(&window);
     }
 }
 
@@ -274,7 +289,19 @@ fn build(app: &AppHandle, label: &str, path: &str) -> tauri::Result<WebviewWindo
     // WebView2 has its own; elsewhere a download only starts when it is handled.
     #[cfg(not(windows))]
     let builder = builder.on_download(|_, _| true);
-    builder.build()
+    if !is_quiet() {
+        return builder.build();
+    }
+    // A window can't be made beside every screen, only moved there.
+    let window = builder
+        .visible(false)
+        .focused(false)
+        .focusable(false)
+        .skip_taskbar(true)
+        .build()?;
+    window.set_position(tauri::PhysicalPosition::new(-20_000, -20_000))?;
+    window.show()?;
+    Ok(window)
 }
 
 /// Gives a window's page an event, as a `CustomEvent` on `window`.

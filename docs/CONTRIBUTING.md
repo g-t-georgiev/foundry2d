@@ -63,7 +63,7 @@ The first end-to-end run on a machine needs the browser: `vp exec playwright ins
 vp run desktop:build
 ```
 
-After changing it, run its tests. The first are the Rust unit tests; the second builds a debug app and drives its real windows (Windows only, storage in a temporary folder; your own studio can stay open):
+After changing it, run its tests. The first are the Rust unit tests; the second builds a debug app and drives its real windows (Windows only, storage in a temporary folder; your own studio can stay open). Its windows stay beside the screen and don't take the keyboard, so you can go on working; with `GS2D_TEST_SHOW=1` in the environment you can watch them:
 
 ```bash
 cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml

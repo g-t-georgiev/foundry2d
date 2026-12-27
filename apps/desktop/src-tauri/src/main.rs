@@ -70,7 +70,7 @@ fn main() {
         .plugin(
             tauri_plugin_window_state::Builder::default()
                 // It would show the windows that open files, which nobody is to see.
-                .with_filter(|label| !label.starts_with(windows::OPENER))
+                .with_filter(|label| !label.starts_with(windows::OPENER) && !windows::is_quiet())
                 .build(),
         )
         .plugin(tauri_plugin_opener::init())

@@ -40,6 +40,7 @@ const ownStudio = () => ({
   WEBVIEW2_USER_DATA_FOLDER: data,
   GS2D_TEST_DATA: join(data, "studio"),
   GS2D_TEST_PICK: join(data, "pick"),
+  ...(process.env.GS2D_TEST_SHOW ? {} : { GS2D_TEST_QUIET: "1" }),
 });
 
 /** Starts the app, its storage in a folder of the test's own. */
@@ -1165,7 +1166,9 @@ test("two games at once: each with its window, its tools and its unsaved work", 
     void dialog.accept();
   });
   await otherPixel.locator('a[href="../"]').click();
-  await expect.poll(() => second.evaluate(() => document.hasFocus())).toBe(true);
+  // A quiet studio only says that it would have come to the front.
+  const inFront = () => document.hasFocus() || "gs2dFronted" in window;
+  await expect.poll(() => second.evaluate(inFront)).toBe(true);
   expect(asked).toBe(0);
   expect(count(at("pixel", "other"))).toBe(1);
   await fromMenu(second, "Close game");
