@@ -373,6 +373,8 @@ describe("cleaning a recording", () => {
     );
     expect(left[0]).toBeGreaterThan(left[1]);
     expect(left[1]).toBeGreaterThan(left[2]);
+    // Hardly any bursts of noise slip through at its strongest: they would twitter.
+    expect(20 * Math.log10(left[2] / rms(between(noisy, 0.7, 0.9)))).toBeLessThan(-26);
   });
 
   it("learns no noise from full silence or from the sound itself", () => {

@@ -20,6 +20,8 @@ const HOP = FRAME / 4;
 const BINS = FRAME / 2 + 1;
 /** How far above the noise a pitch must be to be left alone: single moments of noise go higher than its average. */
 const ABOVE = 3;
+/** How many pitches on either side count with each: single ones that come and go would twitter. */
+const AROUND = 3;
 /** How much of its loudness a pitch keeps from one step (11 ms) to the next, so that sounds ring out. */
 const RELEASE = 0.75;
 
@@ -52,7 +54,34 @@ function powerOf(samples: Float32Array, from: number, to: number): Float32Array 
     count++;
     if (first === last) break;
   }
-  return power.map((v) => v / count);
+  return power.map((_, k) => {
+    let sum = 0;
+    for (let near = k - AROUND; near <= k + AROUND; near++) {
+      const mirrored = Math.abs(near);
+      sum += power[mirrored < BINS ? mirrored : FRAME - mirrored];
+    }
+    return sum / (2 * AROUND + 1) / count;
+  });
+}
+
+/** One windowed step of a recording as pitches, and how loud each is with its neighbours. */
+interface Step {
+  re: Float32Array;
+  im: Float32Array;
+  power: Float32Array;
+}
+
+function readStep(samples: Float32Array, from: number, { re, im, power }: Step): void {
+  readFrame(samples, from, re, im);
+  // The mirrored half says the same, so it is there to add up the first and last ones.
+  let sum = 0;
+  const at = (k: number) => re[k] * re[k] + im[k] * im[k];
+  for (let k = -AROUND; k < AROUND; k++) sum += at(k & (FRAME - 1));
+  for (let k = 0; k < BINS; k++) {
+    sum += at((k + AROUND) & (FRAME - 1));
+    power[k] = Math.max(0, sum) / (2 * AROUND + 1);
+    sum -= at((k - AROUND) & (FRAME - 1));
+  }
 }
 
 /** Takes the noise out of a recording; its length stays. */
@@ -65,20 +94,22 @@ export function withoutNoise(
   // From 6 to 36 dB quieter.
   const least = 10 ** (-(6 + 30 * Math.min(1, Math.max(0, strength))) / 20);
   const made = new Float32Array(samples.length);
-  const re = new Float32Array(FRAME);
-  const im = new Float32Array(FRAME);
   const kept = new Float32Array(BINS);
-  for (let at = HOP - FRAME; at < samples.length; at += HOP) {
-    readFrame(samples, at, re, im);
+  const step = (): Step => ({
+    re: new Float32Array(FRAME),
+    im: new Float32Array(FRAME),
+    power: new Float32Array(BINS),
+  });
+  // A moment of noise can be loud by chance, but not together with those around it.
+  let [before, now, after] = [step(), step(), step()];
+  const first = HOP - FRAME;
+  readStep(samples, first, now);
+  for (let at = first; at < samples.length; at += HOP) {
+    readStep(samples, at + HOP, after);
+    const { re, im } = now;
     for (let k = 0; k < BINS; k++) {
-      // Its neighbours count too: single pitches that come and go would twitter.
-      let power = 0;
-      let count = 0;
-      for (let near = Math.max(0, k - 2); near <= Math.min(BINS - 1, k + 2); near++) {
-        power += re[near] * re[near] + im[near] * im[near];
-        count++;
-      }
-      const over = power > 0 ? 1 - (ABOVE * noise[k] * count) / power : 0;
+      const power = (before.power[k] + now.power[k] + after.power[k]) / 3;
+      const over = power > 0 ? 1 - (ABOVE * noise[k]) / power : 0;
       kept[k] = Math.max(least, Math.sqrt(Math.max(0, over)), kept[k] * RELEASE);
     }
     for (let k = 0; k < FRAME; k++) {
@@ -89,6 +120,7 @@ export function withoutNoise(
     ifftInPlace(re, im);
     const end = Math.min(FRAME, samples.length - at);
     for (let i = Math.max(0, -at); i < end; i++) made[at + i] += (re[i] * WINDOW[i]) / OVERLAP;
+    [before, now, after] = [now, after, before];
   }
   return made;
 }
