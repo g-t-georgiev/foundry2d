@@ -1,4 +1,4 @@
-import type { SoundAsset } from "@gs2d/contracts";
+import { isSetName, type SoundAsset } from "@gs2d/contracts";
 import { isAssetRef, loadDataUrl, storeDataUrl, type AssetStore } from "@gs2d/core";
 import { recordingProblem, type Recording } from "../model/recording";
 import { problemsOf, safeId } from "../model/sound";
@@ -20,6 +20,8 @@ export interface SoundFile {
   name: string;
   /** What a game gets. */
   output: SoundOutput;
+  /** The sound set it belongs to; the game's own without one. */
+  set?: string;
   /** The sound contract's `SoundAsset`; its tracks may still be empty. */
   sound?: SoundAsset;
   /** Version 2: a recording and its cuts, instead of notes. */
@@ -48,11 +50,12 @@ export const recordingWork = (
   output: SoundOutput = "game"
 ): SoundWork => ({ sound: noNotes(name), output, recording });
 
-export const toSoundFile = ({ sound, output, recording }: SoundWork): SoundFile => ({
+export const toSoundFile = ({ sound, output, recording, set }: SoundWork): SoundFile => ({
   format: SOUND_FORMAT,
   version: recording ? 2 : 1,
   name: sound.name,
   output,
+  ...(set === undefined ? {} : { set }),
   ...(recording ? { recording } : { sound }),
 });
 
@@ -73,11 +76,12 @@ export function fromSoundFile(json: unknown): SoundWork {
     throw new SoundFormatError(`Unsupported sound version: ${String(json.version)}`);
   }
   const output = OUTPUTS.find((o) => o === json.output) ?? "game";
-  if (json.recording === undefined) return { sound: checked(json.sound), output };
+  const set = typeof json.set === "string" && isSetName(json.set) ? { set: json.set } : {};
+  if (json.recording === undefined) return { sound: checked(json.sound), output, ...set };
   const problem = recordingProblem(json.recording);
   if (problem) throw new SoundFormatError(`The recording can't be read: ${problem}.`);
   const name = typeof json.name === "string" && json.name.trim() ? json.name : "Recording";
-  return recordingWork(json.recording as Recording, name, output);
+  return { ...recordingWork(json.recording as Recording, name, output), ...set };
 }
 
 /** Reads a game's `.sound.json`, to work on it. */

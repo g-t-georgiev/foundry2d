@@ -159,6 +159,10 @@ ul {
   white-space: nowrap;
 }
 
+.sound-open.inherited .sound-name {
+  color: var(--theme-text-muted);
+}
+
 .sound-open small {
   color: var(--theme-text-muted);
   font-variant-numeric: tabular-nums;

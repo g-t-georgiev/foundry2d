@@ -194,6 +194,63 @@ describe("gs2d.json places and requirements", () => {
   });
 });
 
+describe("sound sets", () => {
+  const game = (place: object, formats = ["json", "wav"]) =>
+    ({
+      version: 1,
+      game: "Nombit",
+      contracts: { sound: { version: 1, formats } },
+      assets: { sound: { dir: "sounds", ...place } },
+    }) as GameManifest;
+  const sets = game({ sets: "sounds/sets/" });
+
+  it("each have a folder, with files named as the game's own", () => {
+    expect(validateManifest(sets).errors).toEqual([]);
+    expect(assetPlace(sets, "sound")).toMatchObject({ dir: "sounds", sets: "sounds/sets" });
+    expect(soundPath(sets, "coin", "json", "arcade")).toBe("sounds/sets/arcade/coin.sound.json");
+    expect(soundPath(sets, "coin", "wav", "arcade")).toBe("sounds/sets/arcade/coin.wav");
+    expect(soundPath(sets, "coin", "wav")).toBe("sounds/coin.wav");
+    for (const name of ["", "..", "a/b", "a b"]) {
+      expect(soundPath(sets, "coin", "wav", name)).toBeNull();
+    }
+    expect(soundPath(game({}), "coin", "wav", "arcade")).toBeNull();
+  });
+
+  it("are inside the game's folder, and only for sounds", () => {
+    expect(validateManifest(game({ sets: "../sets" })).errors).toEqual([
+      "assets.sound.sets must be a path inside the game's folder.",
+    ]);
+    const levels = {
+      ...sets,
+      contracts: { level: 1 },
+      assets: { level: { dir: "levels", sets: "sets" } },
+    };
+    expect(validateManifest(levels).errors).toEqual(["assets.level.sets: only sounds have sets."]);
+  });
+
+  it("are checked like the game's own sounds, and only replace those", () => {
+    const report = checkGame(
+      new Map([
+        ["gs2d.json", JSON.stringify(sets)],
+        ["sounds/coin.wav", ""],
+        ["sounds/sets/arcade/coin.sound.json", "{}"],
+        ["sounds/sets/arcade/con.wav", ""],
+        ["sounds/sets/arcade/old/coin.wav", ""],
+        ["sounds/sets/readme.wav", ""],
+      ])
+    );
+    expect(report.found.sound).toEqual([
+      "sounds/coin.wav",
+      "sounds/sets/arcade/coin.sound.json",
+      "sounds/sets/arcade/con.wav",
+    ]);
+    expect(report.errors[0]).toBe("sounds/sets/arcade/coin.sound.json: version must be 1.");
+    expect(report.warnings).toEqual([
+      'sounds/sets/arcade/con.wav: the game has no sound "con" of its own.',
+    ]);
+  });
+});
+
 describe("sound formats", () => {
   const game = (sound: GameManifest["contracts"]["sound"]): GameManifest => ({
     version: 1,

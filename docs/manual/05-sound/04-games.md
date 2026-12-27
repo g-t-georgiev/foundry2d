@@ -18,6 +18,26 @@ Open Sound from the game's window in the studio, and the list on the left shows 
 - An **audio file** opens as a [recording](03-recordings.md), whole, to trim or cut. Its first **Save** asks for its work file too.
 - The sounds cut out of one recording are listed each by itself, and open the same work file.
 
+## Sound sets
+
+A sound set is another version of a game's sounds, to switch to like a skin: an arcade one, a soft one, one for a holiday. A set holds only the sounds that are different in it; the rest stay the game's own.
+
+The game says in its `gs2d.json` where its sets go, and its code decides when to use one:
+
+```json
+"assets": {
+  "sound": { "dir": "assets/sounds", "sets": "assets/sounds/sets" }
+}
+```
+
+To make one:
+
+1. Open one of the game's sounds, and type the set's name in **Set**, at the bottom of the panel. The sound lets go of its file, so the game's own stays as it is.
+2. Change it, and save it. The game gets it as `assets/sounds/sets/arcade/coin.sound.json`.
+3. Above the list on the left you can now choose what it shows: **The game's own** sounds, or a set. In a set, sounds marked **the game's** have no version of their own yet; a click makes one.
+
+In the game, load its own sounds first, and then those of the chosen set over them by the same names.
+
 ## Saving into the game
 
 When a work file inside the game's folder is saved, the game's file is written too, under the sound's **File name**. **Send to game**, in the menu of **Export**, does the same for a sound that isn't saved there.

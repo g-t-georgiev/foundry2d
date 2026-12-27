@@ -12,13 +12,15 @@ export interface SoundWork {
   output: SoundOutput;
   /** The recording that is worked on instead of notes. */
   recording?: Recording;
+  /** The sound set it belongs to; without one, it is the game's own. */
+  set?: string;
 }
 
 /** Whether two works are the same; a recording's audio, which is long, isn't read for it. */
 function same(a: SoundWork, b: SoundWork): boolean {
   if (a.recording?.audio !== b.recording?.audio) return false;
   const text = ({ recording, ...work }: SoundWork) =>
-    JSON.stringify([work.sound, work.output, { ...recording, audio: "" }]);
+    JSON.stringify([work.sound, work.output, work.set, { ...recording, audio: "" }]);
   return text(a) === text(b);
 }
 
@@ -49,6 +51,10 @@ export class SoundProject {
 
   get output(): SoundOutput {
     return this.current.output;
+  }
+
+  get set(): string | undefined {
+    return this.current.set;
   }
 
   get name(): string {

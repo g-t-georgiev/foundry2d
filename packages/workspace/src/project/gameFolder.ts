@@ -192,6 +192,19 @@ export async function listWorkFiles(
   return [...found.values()].sort((a, b) => a.path.localeCompare(b.path));
 }
 
+/** The names of the folders in one of the game's; none when it isn't there yet. */
+export async function foldersIn(dir: DirectoryHandleLike, path: string): Promise<string[]> {
+  const names: string[] = [];
+  try {
+    for await (const entry of (await folderAt(dir, path, false)).values()) {
+      if (entry.kind === "directory") names.push(entry.name);
+    }
+  } catch {
+    return [];
+  }
+  return names.sort();
+}
+
 /**
  * The files of the game's asset folders, for checking it (`checkGame`): the
  * text of the JSON and LDtk ones, an empty text for the others.
@@ -202,6 +215,10 @@ export async function readGameFiles({ dir, manifest }: GameFolder): Promise<Map<
   if (!manifest) return files;
   const kinds = Object.keys(manifest.assets) as ManifestKind[];
   const folders = new Set(kinds.map((kind) => assetPlace(manifest, kind)?.dir ?? ""));
+  const sets = assetPlace(manifest, "sound")?.sets;
+  if (sets !== undefined) {
+    for (const set of await foldersIn(dir, sets)) folders.add(sets ? `${sets}/${set}` : set);
+  }
   for (const base of folders) {
     let folder: DirectoryHandleLike;
     try {

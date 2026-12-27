@@ -191,18 +191,23 @@ export async function gameFiles(
   maker: Maker
 ): Promise<{ path: string; data: Uint8Array }[]> {
   if (!assetPlace(manifest, "sound")?.tools.includes("sound")) return [];
-  const { recording, sound } = work;
+  const { recording, sound, set } = work;
+  if (set !== undefined && soundPath(manifest, "a", "json", set) === null) {
+    throw new Error(
+      `It belongs to the set ${set}, and ${manifest.game}'s gs2d.json doesn't say where its sets go (assets.sound.sets).`
+    );
+  }
   const canOgg = await maker.canOgg();
   if (!recording) {
     const format = formatFor(manifest, work, undefined, canOgg);
     const [{ bytes }] = await exportFiles(work, format, maker);
-    return [{ path: soundPath(manifest, safeId(sound.id), format)!, data: bytes }];
+    return [{ path: soundPath(manifest, safeId(sound.id), format, set)!, data: bytes }];
   }
   const cuts = chosenCuts(recording);
   const formats = cuts.map((cut) => formatFor(manifest, work, cut, canOgg));
   const files = await exportFiles(work, (cut) => formats[cuts.indexOf(cut)], maker, manifest);
   return files.map(({ bytes }, i) => ({
-    path: soundPath(manifest, cutId(cuts[i].name), formats[i])!,
+    path: soundPath(manifest, cutId(cuts[i].name), formats[i], set)!,
     data: bytes,
   }));
 }
