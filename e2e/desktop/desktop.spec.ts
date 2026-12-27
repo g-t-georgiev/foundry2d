@@ -876,10 +876,16 @@ test("a pack goes on watching its live folder, and Piskel's files open in Piskel
   const { text } = await writePiskel({ ...layers, tags: [] }, "bat");
   writeFileSync(
     join(game, "gs2d.json"),
-    JSON.stringify({ version: 1, game: "Live", workFiles: "art" })
+    JSON.stringify({
+      version: 1,
+      game: "Live",
+      contracts: { spritesheet: 1 },
+      assets: { spritesheet: "sprites" },
+      workFiles: "art",
+    })
   );
   writeFileSync(join(game, "art/bat.piskel"), text);
-  writeFileSync(join(game, "art/sprites.gs2dpack"), emptyPack);
+  writeFileSync(join(game, "art/sprites.gs2dpack"), emptyPack.replace("true", "false"));
   const watched = join(data, "drawn elsewhere");
   mkdirSync(watched);
   for (const name of ["one", "two"]) writeFileSync(join(watched, `${name}.piskel`), text);
@@ -927,7 +933,7 @@ test("a pack goes on watching its live folder, and Piskel's files open in Piskel
   await packer.getByRole("button", { name: /^Stop watching/ }).click();
   await expect(packer.locator("#liveFolders")).toBeHidden();
   // The place is this computer's: not in the pack.
-  expect(readFileSync(join(game, "art/sprites.gs2dpack"), "utf8")).not.toContain("elsewhere");
+  expect(readFileSync(join(game, "art/sprites.gs2dpack"), "utf8")).not.toContain("gs2d-desktop-");
 });
 
 test("the hub offers a newer version, and refuses one the owner didn't sign", async () => {
