@@ -1,5 +1,21 @@
 # Recordings
 
+A recording is made in Sound or opened from a file. Either way it is cut up, cleaned and exported the same.
+
+## Recording
+
+**Record…** (bottom left, or **R**) opens a small window:
+
+1. Choose what to record from: a **microphone**, or **what this computer plays** (in the desktop app on Windows): a video, another program, another game. Everything that plays is recorded, so close what you don't want to hear.
+2. **Record** starts it. The bar shows how loud it is; when it reaches the end, the sound is cut off, so go further from the microphone or turn it down.
+3. **Stop** ends it and opens what was heard, with its sounds found. After four minutes it stops by itself.
+
+The first time, the system or the studio may ask whether it may use the microphone. If it stays silent on Windows, look in **Settings → Privacy & security → Microphone** whether desktop apps may use it. Nothing is recorded before you press **Record**, and closing the window throws the recording away.
+
+Only record what you may use: sounds from films, music and other games usually belong to somebody.
+
+## Opening a file
+
 **From a file…** (bottom left) opens an audio file: WAV, OGG, MP3, FLAC and whatever else the system can play, up to ten minutes. A file dropped on the window does the same. You work on a copy: the file itself never changes.
 
 ![A recording with the sounds found in it](../../images/sound-recording.png)

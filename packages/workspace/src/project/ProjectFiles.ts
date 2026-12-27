@@ -254,9 +254,12 @@ export class ProjectFiles<Project> {
     await this.attempt(async () => this.adopt(await this.session.readHandle(handle), handle));
   }
 
-  /** Starts new work from something else, e.g. a file the tool only imports; says whether it did. */
-  startFrom(project: Project, message: string): boolean {
-    if (!this.confirmDiscard(this.openAction)) return false;
+  /**
+   * Starts new work from something else, e.g. a file the tool only imports;
+   * says whether it did. `asked`: the user agreed already to leave the open work.
+   */
+  startFrom(project: Project, message: string, asked = false): boolean {
+    if (!asked && !this.confirmDiscard(this.openAction)) return false;
     this.options.load(project);
     this.session.resetIdentity();
     this.options.notify(message);

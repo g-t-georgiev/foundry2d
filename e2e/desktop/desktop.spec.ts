@@ -50,7 +50,7 @@ async function launch(...args: string[]): Promise<void> {
   app = spawn(EXE, args, {
     env: {
       ...ownStudio(),
-      WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port}`,
+      WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port} --use-fake-device-for-media-stream --use-fake-ui-for-media-stream`,
     },
     stdio: "inherit",
   });
@@ -484,6 +484,43 @@ test("a game's sound is opened, changed and saved back into the game", async () 
     .toMatchObject(sweep(440));
   // The game's window lists the work file.
   await expect(hub.locator('.tree-file[data-id="art/Coin.gs2dsound"]')).toBeVisible();
+});
+
+test("what the computer plays, and a microphone, are recorded", async () => {
+  const hub = await start();
+  await hub.locator("#toolLinks").getByRole("link", { name: "Sound" }).click();
+  const sound = await windowAt(/\/sound\//);
+  await toolReady(sound);
+  await sound.locator("#recordSound").click();
+  // The tests' studio hears a made-up tone of 440 Hz, not what really plays.
+  await sound.locator("#recordSource").selectOption({ label: "What this computer plays" });
+  const button = sound.locator("#recordButton");
+  await button.click();
+  await expect(sound.locator("#recordTime")).toHaveText(/^1\.\d s$/);
+  await button.click();
+  await expect(sound.locator("#statMessage")).toContainText(/^Recorded \d\.\d s/);
+  await expect(sound.locator("#panel")).toContainText("Notes were heard in it.");
+  const hz = await sound.evaluate(() => {
+    const { heardNotes } = (
+      window as unknown as {
+        foundry: {
+          heardNotes: { asset: { tracks: { events: { sweep: [number, number][] }[] }[] } };
+        };
+      }
+    ).foundry;
+    const { sweep } = heardNotes.asset.tracks[0].events[0];
+    return sweep[Math.floor(sweep.length / 2)][1];
+  });
+  expect(Math.abs(hz - 440)).toBeLessThan(5);
+
+  // A made-up microphone, through the app's own web view.
+  sound.once("dialog", (dialog) => void dialog.accept()); // the first one is unsaved
+  await sound.locator("#recordSound").click();
+  await sound.locator("#recordSource").selectOption("");
+  await button.click();
+  await expect(sound.locator("#recordTime")).toHaveText(/^2\.\d s$/);
+  await button.click();
+  await expect(sound.locator("#statMessage")).toContainText(/^Recorded [23]\.\d s/);
 });
 
 test("a recording in the game is trimmed and written back as OGG and MP3", async () => {

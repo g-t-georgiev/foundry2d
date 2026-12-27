@@ -21,6 +21,7 @@ Ctrl means Cmd on macOS. Letter keys work while the canvas or a panel has the fo
 | --- | --- |
 | Space | Play or stop |
 | L | Repeat while playing |
+| R | Record a sound |
 | Home | Back to the start |
 
 ### Tools

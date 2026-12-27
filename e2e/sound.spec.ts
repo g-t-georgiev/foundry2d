@@ -439,6 +439,70 @@ test("a noisy recording is cleaned, evened out, faded and trimmed", async ({ pag
   await expect(page.locator("#playButton")).toHaveText("Play");
 });
 
+test("a sound is recorded from the microphone", async ({ page }) => {
+  await openApp(page, "./?new=effect");
+  const dialog = page.locator("#recordDialog");
+  const button = dialog.locator("#recordButton");
+  await page.keyboard.press("r");
+  await expect(dialog).toBeVisible();
+  // Only the desktop app hears what the computer plays.
+  await expect(dialog.locator("#recordSource")).not.toContainText("computer");
+
+  // Closed while it records, it listens no more and changes nothing.
+  await button.click();
+  await expect(button).toHaveText("Stop");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(page.locator("#timelineBox")).toBeVisible();
+
+  // The made-up microphone beeps once a second.
+  await page.locator("#recordSound").click();
+  await expect(dialog.locator("#recordTime")).toHaveText("0.0 s");
+  await button.click();
+  await expect(dialog.locator("#recordTime")).toHaveText(/^2\.\d s$/);
+  await button.click();
+  await expect(dialog).toBeHidden();
+  await expect(page.locator("#statMessage")).toContainText(/^Recorded 2\.\d s/);
+  await expect(page.locator("#projectName")).toHaveValue("recording");
+  const { seconds } = await app(page, (a) => ({ seconds: a.project.recording!.seconds }));
+  expect(seconds).toBeGreaterThan(1.9);
+  expect(seconds).toBeLessThan(3.2);
+
+  // It is unsaved work: before another recording replaces it, the tool asks.
+  const asked: string[] = [];
+  page.removeAllListeners("dialog");
+  page.on("dialog", (d) => {
+    asked.push(d.message());
+    void (asked.length > 1 ? d.accept() : d.dismiss());
+  });
+  await page.keyboard.press("r");
+  await expect(dialog).toBeHidden();
+  await page.keyboard.press("r");
+  await button.click();
+  await expect(dialog.locator("#recordTime")).toHaveText(/^1\.[2-9] s$/);
+  await button.click();
+  await expect(page.locator("#statMessage")).toContainText(/^Recorded 1\.\d s/);
+  expect(asked).toEqual(Array(2).fill("Record a new sound? Unsaved changes will be lost."));
+
+  // Refused, or silent, it says so.
+  await page.evaluate(() => {
+    navigator.mediaDevices.getUserMedia = () =>
+      Promise.reject(new DOMException("no", "NotAllowedError"));
+  });
+  await page.keyboard.press("r");
+  await button.click();
+  await expect(dialog.locator("#recordMessage")).toContainText("The microphone isn't allowed.");
+  await page.evaluate(() => {
+    navigator.mediaDevices.getUserMedia = () =>
+      Promise.resolve(new AudioContext().createMediaStreamDestination().stream);
+  });
+  await button.click();
+  await expect(dialog.locator("#recordTime")).toHaveText(/^0\.[3-9] s$/);
+  await button.click();
+  await expect(dialog.locator("#recordMessage")).toContainText("Nothing was heard.");
+  await expect(dialog).toBeVisible();
+});
+
 test("a recording plays, becomes notes, and comes back after a crash", async ({ page }) => {
   await openTake(page);
   await page.keyboard.press("Space");

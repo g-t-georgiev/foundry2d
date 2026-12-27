@@ -395,3 +395,25 @@ ul {
 #panel {
   scrollbar-gutter: stable;
 }
+
+.record-level {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.record-level meter {
+  flex: 1;
+  height: 14px;
+}
+
+.record-level output {
+  min-width: 56px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+#recordButton.stops {
+  background: var(--theme-danger);
+  border-color: var(--theme-danger);
+}
