@@ -275,8 +275,10 @@ export function addStudioTools(server: McpServer, kit: Kit): void {
           }
           throw new Refusal("The game's window didn't open.");
         }
-        if (!mine) throw new Refusal("Open the game's own window first: studio_open with nothing.");
-        const said = String(await ask("open", mine.window, { path, program, tool }));
+        // An empty tool opens without a game too.
+        const from = mine ?? (path ? undefined : hubs.find((w) => w.game === null));
+        if (!from) throw new Refusal("Open the game's own window first: studio_open with nothing.");
+        const said = String(await ask("open", from.window, { path, program, tool }));
         const opens =
           tool ??
           (["pixel", "piskel", "packer"] as const).find((t) =>
