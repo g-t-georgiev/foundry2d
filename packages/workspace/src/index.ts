@@ -19,4 +19,5 @@ export * from "./project/gameBadge";
 export * from "./project/desktopFiles";
 export * from "./project/gameLink";
 export * from "./project/native";
+export * from "./project/agents";
 export * from "./project/studioStorage";

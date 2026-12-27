@@ -116,6 +116,10 @@ export class FilesPane {
     this.render();
   }
 
+  get listed(): readonly ListedFile[] {
+    return this.files;
+  }
+
   setWrong(wrong: ReadonlySet<string>): void {
     this.wrong = wrong;
     this.renderList();

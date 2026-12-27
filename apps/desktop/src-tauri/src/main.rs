@@ -6,6 +6,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod access;
+mod agents;
 mod files;
 mod launch;
 mod programs;
@@ -72,6 +73,9 @@ fn main() {
         .manage(session::Sessions::default())
         .manage(updates::Updates::default())
         .invoke_handler(tauri::generate_handler![
+            agents::agent_answer,
+            agents::agents_allowed,
+            agents::allow_agents,
             files::pick_folder,
             files::pick_file,
             files::pick_save,
@@ -114,8 +118,10 @@ fn main() {
             _ => {}
         })
         .setup(|app| {
-            let store = data_folder(app)?.join("granted.json");
-            app.manage(access::Access::load(store));
+            let data = data_folder(app)?;
+            app.manage(access::Access::load(data.join("granted.json")));
+            app.manage(agents::Agents::new(data));
+            agents::start(app.handle());
             let args: Vec<String> = std::env::args().collect();
             let folder = std::env::current_dir().unwrap_or_default();
             // Without its first window the app would run unseen: it stops instead.
@@ -124,7 +130,10 @@ fn main() {
         .build(tauri::generate_context!())
         .expect("the studio could not start")
         .run(|app, event| match event {
-            RunEvent::Exit => server::stop_all(app),
+            RunEvent::Exit => {
+                agents::stop(app);
+                server::stop_all(app);
+            }
             #[cfg(target_os = "macos")]
             RunEvent::Opened { urls } => {
                 let files = urls

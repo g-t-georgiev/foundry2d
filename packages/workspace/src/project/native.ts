@@ -31,7 +31,7 @@ const core = (): { invoke: Invoke } | undefined =>
 export const isNative = (): boolean => core() !== undefined;
 
 /** Runs one of the core's commands; its errors are named as the browser's. */
-const call: Invoke = async (command, args, options) => {
+export const call: Invoke = async (command, args, options) => {
   try {
     return await core()!.invoke(command, args, options);
   } catch (error) {

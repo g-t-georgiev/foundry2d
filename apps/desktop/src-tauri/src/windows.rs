@@ -34,6 +34,14 @@ impl Windows {
         self.open.lock().unwrap().get(label).cloned()
     }
 
+    /// Every open window and what it shows, in a steady order.
+    pub fn all(&self) -> Vec<(String, Target)> {
+        let open = self.open.lock().unwrap();
+        let mut all: Vec<_> = open.iter().map(|(l, t)| (l.clone(), t.clone())).collect();
+        all.sort_by(|a, b| a.0.cmp(&b.0));
+        all
+    }
+
     /// The windows of the tools a game has open: their labels and tools.
     pub fn tools_of(&self, game: &str) -> Vec<(String, &'static str)> {
         let open = self.open.lock().unwrap();
