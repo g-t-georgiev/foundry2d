@@ -5,7 +5,7 @@ import {
   type GameManifest,
   type SoundAsset,
 } from "@gs2d/contracts";
-import { createZip, dataUrlToBytes, type Storage } from "@gs2d/core";
+import { createZip, type Storage } from "@gs2d/core";
 import {
   bindProjectBrowser,
   SplitButtonEvents,
@@ -26,7 +26,8 @@ import {
 } from "@gs2d/workspace";
 import { Analyst } from "./analysis/Analyst";
 import type { Analysis } from "./analysis/analyzer";
-import { cutOut, decodeAudio, mixed, openAudio, Recordings, secondsOf } from "./audio/audioFile";
+import { quietest, soundWithin } from "./analysis/clean";
+import { decodeAudio, finished, mixed, openAudio, Recordings, secondsOf } from "./audio/audioFile";
 import { canEncodeOgg, encodeOgg } from "./audio/ogg";
 import { Player } from "./audio/Player";
 import { render, SAMPLE_RATE, type Rendered } from "./audio/render";
@@ -59,6 +60,7 @@ import {
   cutUnder,
   joinCuts,
   moveEdge,
+  soundsLike,
   splitCut,
   whole,
   type Recording,
@@ -118,8 +120,10 @@ export default class Application {
   heardNotes: Analysis | null = null;
   finding: Finding = { silence: null, pause: 85 };
 
-  private readonly recordings = new Recordings();
+  cleaning = false;
+
   private readonly analyst = new Analyst();
+  private readonly recordings = this.newRecordings();
   private readonly maker: Maker = {
     render: (sound) => render(sound),
     heard: (recording) => this.recordings.heard(recording),
@@ -129,7 +133,7 @@ export default class Application {
     canOgg: canEncodeOgg,
   };
   /** The open recording's samples, both ears mixed; `null` until they are read. */
-  private heard: { audio: string; samples: Float32Array } | null = null;
+  private heard: { of: Recording; samples: Float32Array } | null = null;
   /** Which part of the recording `heardNotes` are of. */
   private notesOf = "";
   private notesTimer: ReturnType<typeof setTimeout> | undefined;
@@ -246,7 +250,7 @@ export default class Application {
   private picture(): HTMLCanvasElement | undefined {
     const { recording, sound } = this.project;
     if (!recording) return drawPicture(sound, 160, 100);
-    return this.heard?.audio === recording.audio
+    return this.heard && soundsLike(this.heard.of, recording)
       ? drawRecording(recording, this.heard.samples, 160, 100)
       : undefined;
   }
@@ -334,22 +338,35 @@ export default class Application {
     clearTimeout(this.renderTimer);
     this.renderRun++;
     this.rendered = null;
-    if (this.heard?.audio !== recording.audio) void this.readRecording(recording);
+    if (!this.heard || !soundsLike(this.heard.of, recording)) void this.readRecording(recording);
+    else if (this.player.playing && !this.aside && !this.loading) this.playSoon();
     this.showCut();
     this.session.refresh();
   }
 
   private async readRecording(recording: Recording): Promise<void> {
+    // Only its noise changed: the old picture stays until the new one is ready.
+    if (this.heard?.of.audio !== recording.audio) this.waveform.setAudio(null);
     this.heard = null;
     this.heardNotes = null;
-    this.waveform.setAudio(null);
+    this.cleaning = recording.noise !== undefined;
+    const isCurrent = () => {
+      const now = this.project.recording;
+      return now !== null && soundsLike(now, recording);
+    };
     try {
       const heard = await this.recordings.heard(recording);
-      if (this.project.recording?.audio !== recording.audio) return;
-      this.heard = { audio: recording.audio, samples: mixed(heard) };
+      if (!isCurrent()) return;
+      this.cleaning = false;
+      this.heard = { of: recording, samples: mixed(heard) };
       this.waveform.setAudio({ samples: this.heard.samples, sampleRate: heard.sampleRate });
       this.listenSoon();
+      this.panel.render();
+      if (this.player.playing && !this.aside) this.playSoon();
     } catch (error) {
+      if (!isCurrent()) return;
+      this.cleaning = false;
+      this.panel.render();
       this.notify((error as Error).message, 8000);
     }
   }
@@ -379,7 +396,10 @@ export default class Application {
   private listenSoon(): void {
     const { recording } = this.project;
     const cut = recording?.cuts[this.cut];
-    const wanted = cut ? `${cut.start}-${cut.end}` : "";
+    const { start, end, fadeIn, fadeOut } = cut ?? {};
+    const wanted = cut
+      ? JSON.stringify([start, end, fadeIn, fadeOut, recording.noise, recording.loudness])
+      : "";
     if (this.notesOf === wanted && this.heardNotes) return;
     this.notesOf = wanted;
     this.heardNotes = null;
@@ -401,7 +421,7 @@ export default class Application {
 
   private async listen(recording: Recording, name: string): Promise<Analysis> {
     const cut = recording.cuts.find((c) => c.name === name)!;
-    const heard = cutOut(await this.recordings.heard(recording), recording, cut);
+    const heard = finished(await this.recordings.heard(recording), recording, cut);
     return this.analyst.notes(mixed(heard), heard.sampleRate, { id: cutId(name), name });
   }
 
@@ -431,9 +451,76 @@ export default class Application {
     this.files.startFrom({ sound, output: "game" }, `The notes of ${cut.name}`);
   }
 
-  private async spansOf({ audio }: Recording) {
-    const heard = this.heard;
-    if (heard?.audio !== audio) return null;
+  /** The recording's samples as they are heard now, both ears mixed; `null` when it changed. */
+  private async samplesOf(recording: Recording, original = false) {
+    const made = await this.recordings[original ? "original" : "heard"](recording);
+    return this.project.recording === recording
+      ? { samples: mixed(made), sampleRate: made.sampleRate }
+      : null;
+  }
+
+  async removeNoise(from: "chosen" | "quietest"): Promise<void> {
+    const { recording } = this.project;
+    const cut = recording?.cuts[this.cut];
+    if (!recording) return;
+    try {
+      let part = cut && { from: cut.start, to: cut.end };
+      if (from === "quietest") {
+        const heard = await this.samplesOf(recording, true);
+        if (!heard) return;
+        part = quietest(heard.samples, heard.sampleRate) ?? undefined;
+      }
+      if (!part) {
+        this.panel.render();
+        this.notify(
+          "No part with noise alone was found. Drag over one, then learn the noise from it.",
+          5000
+        );
+        return;
+      }
+      const { strength } = recording.noise ?? { strength: 0.6 };
+      this.project.editRecording("Remove noise", { ...recording, noise: { strength, ...part } });
+    } catch (error) {
+      this.notify((error as Error).message, 5000);
+    }
+  }
+
+  async trimSilence(): Promise<void> {
+    const { recording } = this.project;
+    const heard = recording && (await this.samplesOf(recording));
+    if (!heard) return;
+    let next = recording;
+    recording.cuts.forEach((cut, i) => {
+      const found = soundWithin(heard.samples, heard.sampleRate, cut.start, cut.end);
+      if (!found) return;
+      next = moveEdge(moveEdge(next, i, "start", found.start), i, "end", found.end);
+    });
+    this.project.editRecording("Trim silence", next);
+    this.chooseCut(this.cut);
+  }
+
+  playOriginal(): void {
+    const { recording } = this.project;
+    const cut = recording?.cuts[this.cut];
+    if (!recording || !cut) return;
+    const { name, start, end } = cut;
+    void this.playOther(name, async () => {
+      const raw = await this.recordings.original(recording);
+      return finished(
+        raw,
+        { ...recording, noise: undefined, loudness: undefined },
+        { name, start, end, on: true }
+      );
+    });
+  }
+
+  private newRecordings(): Recordings {
+    return new Recordings((samples, rate, noise) => this.analyst.clean(samples, rate, noise));
+  }
+
+  private async spansOf(recording: Recording) {
+    const heard = await this.samplesOf(recording);
+    if (!heard) return null;
     const { silence, pause } = this.finding;
     return this.analyst.find(heard.samples, SAMPLE_RATE, {
       minSilenceGapMs: pause,
@@ -457,8 +544,8 @@ export default class Application {
   asOne(): void {
     const { recording, name } = this.project;
     if (!recording) return;
-    const { audio, seconds } = recording;
-    this.project.editRecording("Take it as one sound", whole(audio, seconds, name));
+    const all = [{ start: 0, end: recording.seconds }];
+    this.project.editRecording("Take it as one sound", cutAt(recording, all, name));
     this.chooseCut(0);
   }
 
@@ -659,15 +746,25 @@ export default class Application {
       const cut = this.project.recording?.cuts[this.cut];
       // From the red line; inside the chosen cut, up to its end.
       const inside = cut && from >= cut.start && from < cut.end;
-      this.player.play(made, {
-        loop: this.loop || made.loops,
-        from,
-        ...(inside ? { start: cut.start, end: cut.end } : {}),
-      });
+      const loop = this.loop || made.loops;
+      const { recording } = this.project;
+      if (recording && inside) {
+        const offset = Math.min(cut.start, from);
+        this.player.play(finished(made, recording, cut), { loop, from, offset });
+      } else this.player.play(made, { loop, from });
       this.showPlaying();
     } catch (error) {
       this.notify(`It can't be played: ${(error as Error).message}`, 5000);
     }
+  }
+
+  /** What plays goes on as the recording is now. */
+  private playSoon(): void {
+    clearTimeout(this.renderTimer);
+    this.renderTimer = setTimeout(() => {
+      const at = this.player.position;
+      if (at !== null && !this.aside) void this.play(at);
+    }, 80);
   }
 
   private togglePlay(): void {
@@ -682,7 +779,7 @@ export default class Application {
       const file = await handle.getFile();
       if (!cut) return decodeAudio(new Uint8Array(await file.arrayBuffer()));
       const { recording } = fromSoundFile(JSON.parse(await file.text()));
-      return cutOut(await decodeAudio(dataUrlToBytes(recording!.audio).bytes), recording!, cut);
+      return finished(await this.newRecordings().heard(recording!), recording!, cut);
     });
   }
 

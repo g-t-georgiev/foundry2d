@@ -1,4 +1,5 @@
 import type { Analysis, SegmentationOptions } from "./analyzer";
+import type { Noise } from "./clean";
 import { runJob, type Request, type Results, type Span } from "./jobs";
 import type { Reply } from "./worker";
 
@@ -33,6 +34,14 @@ export class Analyst {
     options: Partial<SegmentationOptions>
   ): Promise<Span[]> {
     return this.run({ type: "find", samples, sampleRate, options });
+  }
+
+  clean(
+    samples: Float32Array,
+    sampleRate: number,
+    noise: Noise
+  ): Promise<Float32Array<ArrayBuffer>> {
+    return this.run({ type: "clean", samples, sampleRate, noise });
   }
 
   private run<T extends Request>(request: T): Promise<Results[T["type"]]> {

@@ -1,3 +1,6 @@
+import type { Noise } from "../analysis/clean";
+import type { Loudness } from "../audio/loudness";
+
 /*
  * A recording and the sounds cut out of it. The recording itself is never
  * changed: a cut only says where a sound starts and ends, so it can be cut
@@ -12,6 +15,9 @@ export interface Cut {
   end: number;
   /** Whether it becomes a sound. */
   on: boolean;
+  /** How long it swells at its start and dies away at its end, in seconds. */
+  fadeIn?: number;
+  fadeOut?: number;
 }
 
 export interface Recording {
@@ -21,6 +27,10 @@ export interface Recording {
   seconds: number;
   /** In time order; they never overlap. */
   cuts: readonly Cut[];
+  /** The noise that is taken out; none, unless said. */
+  noise?: Noise;
+  /** What its sounds are brought to; as they were recorded, unless said. */
+  loudness?: Loudness;
 }
 
 /** The shortest cut, in seconds. */
@@ -32,9 +42,17 @@ const withCuts = (recording: Recording, cuts: readonly Cut[]): Recording => ({
   cuts,
 });
 
-/** Whether a cut is the whole recording, untouched. */
+/** Whether a cut is the whole recording. */
 export const isWhole = ({ seconds }: Recording, { start, end }: Cut) =>
   start <= 0 && end >= seconds - 0.0005;
+
+/** Whether a cut's sound is the opened file, with nothing done to it. */
+export const isUntouched = (recording: Recording, cut: Cut) =>
+  isWhole(recording, cut) && !recording.noise && !recording.loudness && !cut.fadeIn && !cut.fadeOut;
+
+/** Whether two recordings are heard the same, apart from their cuts. */
+export const soundsLike = (a: Recording, b: Recording) =>
+  a.audio === b.audio && JSON.stringify(a.noise) === JSON.stringify(b.noise);
 
 /** The recording as one sound. */
 export const whole = (audio: string, length: number, name: string): Recording => ({
@@ -129,10 +147,18 @@ export function splitCut(recording: Recording, at: number): Recording | null {
   const cut = cuts[index];
   if (!cut || at - cut.start < SHORTEST_CUT || cut.end - at < SHORTEST_CUT) return null;
   const middle = seconds(at);
-  const second = { ...cut, start: middle, name: freeName(cuts, cut.name) };
+  // Each fade stays with its end.
+  const { fadeIn, fadeOut, ...plain } = cut;
+  const fades = (part: Partial<Cut>) => JSON.parse(JSON.stringify(part)) as Partial<Cut>;
+  const second = {
+    ...plain,
+    ...fades({ fadeOut }),
+    start: middle,
+    name: freeName(cuts, cut.name),
+  };
   return withCuts(recording, [
     ...cuts.slice(0, index),
-    { ...cut, end: middle },
+    { ...plain, ...fades({ fadeIn }), end: middle },
     second,
     ...cuts.slice(index + 1),
   ]);
@@ -142,9 +168,11 @@ export function splitCut(recording: Recording, at: number): Recording | null {
 export function joinCuts(recording: Recording, index: number): Recording {
   const { cuts } = recording;
   if (!cuts[index + 1]) return recording;
+  const { fadeOut: _, ...first } = cuts[index];
+  const { end, fadeOut } = cuts[index + 1];
   return withCuts(recording, [
     ...cuts.slice(0, index),
-    { ...cuts[index], end: cuts[index + 1].end },
+    { ...first, end, ...(fadeOut ? { fadeOut } : {}) },
     ...cuts.slice(index + 2),
   ]);
 }
@@ -164,6 +192,17 @@ export function recordingProblem(raw: unknown): string | null {
   const length = raw.seconds;
   if (typeof length !== "number" || !(length > 0)) return "no length";
   if (!Array.isArray(raw.cuts)) return "no cuts";
+  const isTime = (v: unknown) => v === undefined || (typeof v === "number" && v >= 0);
+  if (raw.noise !== undefined) {
+    const { noise } = raw;
+    const ok =
+      isRecord(noise) &&
+      [noise.strength, noise.from, noise.to].every((v) => typeof v === "number" && v >= 0) &&
+      (noise.to as number) > (noise.from as number);
+    if (!ok) return "noise that can't be";
+  }
+  if (raw.loudness !== undefined && raw.loudness !== "even" && raw.loudness !== "full")
+    return "a loudness that can't be";
   let last = 0;
   for (const cut of raw.cuts as unknown[]) {
     const ok =
@@ -175,7 +214,9 @@ export function recordingProblem(raw: unknown): string | null {
       typeof cut.end === "number" &&
       cut.start >= last &&
       cut.end > cut.start &&
-      cut.end <= length + 0.001;
+      cut.end <= length + 0.001 &&
+      isTime(cut.fadeIn) &&
+      isTime(cut.fadeOut);
     if (!ok) return "a cut that can't be";
     last = cut.end as number;
   }

@@ -18,7 +18,7 @@ export interface SoundWork {
 function same(a: SoundWork, b: SoundWork): boolean {
   if (a.recording?.audio !== b.recording?.audio) return false;
   const text = ({ recording, ...work }: SoundWork) =>
-    JSON.stringify([work.sound, work.output, recording?.cuts, recording?.seconds]);
+    JSON.stringify([work.sound, work.output, { ...recording, audio: "" }]);
   return text(a) === text(b);
 }
 

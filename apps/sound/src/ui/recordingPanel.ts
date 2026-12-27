@@ -23,6 +23,12 @@ export interface RecordingPanelHost {
   playNotes(): void;
   /** Goes on with the chosen cut's notes, as a sound of its own. */
   editNotes(): void;
+  /** The noise is being taken out. */
+  readonly cleaning: boolean;
+  /** Learns the noise from the chosen cut, or from the quietest part. */
+  removeNoise(from: "chosen" | "quietest"): void;
+  trimSilence(): void;
+  playOriginal(): void;
   findSounds(): void;
   asOne(): void;
 }
@@ -89,11 +95,24 @@ export function recordingSections(host: RecordingPanelHost, recording: Recording
               cut.end,
               { min: cut.start + SHORTEST_CUT, max: recording.seconds },
               (to) => edit("Move an end", moveEdge(project.recording!, host.cut, "end", to))
+            ),
+            ...(["fadeIn", "fadeOut"] as const).map((fade) =>
+              numberField(
+                fade === "fadeIn" ? "Fade in (s)" : "Fade out (s)",
+                cut[fade] ?? 0,
+                { min: 0, max: recording.seconds, title: "How long it takes, in seconds" },
+                (value) =>
+                  edit(
+                    "Change a fade",
+                    changeCut(project.recording!, host.cut, { [fade]: value || undefined })
+                  )
+              )
             )
           ),
           notesSection(host),
         ]
       : []),
+    cleanSection(host, recording),
     section(
       "Finding sounds",
       choiceField(
@@ -119,6 +138,82 @@ export function recordingSections(host: RecordingPanelHost, recording: Recording
       )
     ),
   ];
+}
+
+function cleanSection(host: RecordingPanelHost, recording: Recording): HTMLElement {
+  const { project, cut } = host;
+  const { noise, loudness } = recording;
+  const edit = (label: string, change: Partial<Recording>) =>
+    project.editRecording(label, { ...project.recording!, ...change });
+  const remove = el("input", { type: "checkbox", checked: noise !== undefined });
+  remove.setAttribute("aria-label", "Remove noise");
+  remove.addEventListener("change", () => {
+    if (remove.checked) host.removeNoise("quietest");
+    else edit("Leave the noise in", { noise: undefined });
+  });
+  const parts: HTMLElement[] = [
+    el(
+      "label",
+      { className: "checkbox-field", title: "Hiss and hum that go on all the time" },
+      remove,
+      " Remove noise"
+    ),
+  ];
+  if (noise) {
+    const strength = el("input", { type: "range", min: "0", max: "100", className: "level" });
+    strength.value = String(Math.round(noise.strength * 100));
+    strength.setAttribute("aria-label", "Strength");
+    strength.addEventListener("change", () =>
+      edit("Change how much noise goes", {
+        noise: { ...project.recording!.noise!, strength: strength.valueAsNumber / 100 },
+      })
+    );
+    parts.push(
+      el(
+        "label",
+        { className: "field inline", title: "More takes out more, and may dull the sound" },
+        el("span", { className: "label", textContent: "Strength" }),
+        strength
+      ),
+      el("p", {
+        className: "hint",
+        textContent: host.cleaning
+          ? "Taking the noise out…"
+          : `Learned from ${noise.from.toFixed(2)} to ${noise.to.toFixed(2)} s (yellow, below).`,
+      })
+    );
+  }
+  const learn = button(
+    "Learn noise from the chosen part",
+    "Choose a part with nothing but noise in it: what sounds like it is removed everywhere",
+    () => host.removeNoise("chosen")
+  );
+  learn.disabled = !recording.cuts[cut];
+  parts.push(el("div", { className: "button-row" }, learn));
+  return section(
+    "Clean up",
+    ...parts,
+    choiceField(
+      "Loudness",
+      loudness ?? "",
+      [
+        ["", "As recorded"],
+        ["even", "Evened out"],
+        ["full", "As loud as it goes"],
+      ],
+      (value) =>
+        edit("Change the loudness", { loudness: (value || undefined) as Recording["loudness"] }),
+      "Evened out, the sounds of all recordings are about equally loud"
+    ),
+    el(
+      "div",
+      { className: "button-row" },
+      button("Trim silence", "Move the edges of every sound to where it is heard", () =>
+        host.trimSilence()
+      ),
+      button("Play the original", "The chosen part as it was recorded", () => host.playOriginal())
+    )
+  );
 }
 
 function notesSection(host: RecordingPanelHost): HTMLElement {
