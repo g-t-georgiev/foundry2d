@@ -173,9 +173,10 @@ export class GameSounds {
     window.addEventListener("focus", () => void this.refresh());
   }
 
-  /** Whether the game has this sound, but no work file of it. */
+  /** Whether the game has this sound, or takes it into a set, but there is no work file of it. */
   needsWorkFile(id: string, set?: string): boolean {
-    return this.sounds.some((s) => s.id === id && s.set === set && s.from !== "work");
+    const sound = this.sounds.find((s) => s.id === id && s.set === set);
+    return sound ? sound.from !== "work" : set !== undefined && this.sets !== null;
   }
 
   /** Marks the sound that is open. */

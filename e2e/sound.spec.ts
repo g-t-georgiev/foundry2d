@@ -820,7 +820,7 @@ test("a sound set replaces some of a game's sounds, and nothing else", async ({ 
   await expect(choice).toHaveValue("arcade");
   await page.keyboard.press("Control+a");
   await page.keyboard.press("Shift+ArrowUp");
-  await page.keyboard.press("Control+Shift+s");
+  await page.keyboard.press("Control+s");
   await expect(message).toContainText("Exported to sets: sounds/sets/arcade/coin.sound.json");
   expect(JSON.parse(await read("sounds/sets/arcade/coin.sound.json"))).toMatchObject({
     id: "coin",

@@ -967,7 +967,7 @@ export default class Application {
   }
 
   /**
-   * Save. A sound the game has only as notes gets its work file first: saved
+   * Save. A sound without a work file in the game, or new in a set, gets one first: saved
    * in the studio alone, the game would never hear of the change.
    */
   async save(): Promise<void> {

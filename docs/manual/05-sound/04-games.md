@@ -33,7 +33,7 @@ The game says in its `gs2d.json` where its sets go, and its code decides when to
 To make one:
 
 1. Open one of the game's sounds, and type the set's name in **Set**, at the bottom of the panel. The sound lets go of its file, so the game's own stays as it is.
-2. Change it, and save it. The game gets it as `assets/sounds/sets/arcade/coin.sound.json`.
+2. Change it, and save it. The first **Save** asks where its work file goes; keep it in the game's work files folder. The game gets it as `assets/sounds/sets/arcade/coin.sound.json`.
 3. Above the list on the left you can now choose what it shows: **The game's own** sounds, or a set. In a set, sounds marked **the game's** have no version of their own yet; a click makes one.
 
 In the game, load its own sounds first, and then those of the chosen set over them by the same names.
