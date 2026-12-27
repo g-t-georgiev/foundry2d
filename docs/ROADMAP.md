@@ -831,7 +831,9 @@ Decision 15 built, in steps that each leave the game playable. Levels are drawn 
   - **Pictures:** drawings, their clips (playing), an LDtk project's first level and a pack's sheet, read from the game's files.
   - **The game's server:** started, shown and stopped in one place; one started elsewhere is noticed and shown.
   - **Left out:** a button that opens the game in a browser (the owner's call), and the pane's movable edge, since the game has the whole middle.
-  - **Next:** default programs per file type, chosen in the settings.
+- **13.8 Default programs** ✅ (2026-12-27, the owner's idea): the settings choose what drawings open in from the hub: the system's program, another installed one, one the user picks, or Pixel. A note warns when it isn't the system's. The system's own choice stays, and levels and packs keep their one program.
+  - **One Open button** (the owner's call): it names and opens the default program. Its arrow lists the others for one time, after a warning; the default, listed but disabled, changes in the settings only.
+  - **Not checked:** macOS and Linux, where the system isn't asked for a list: its own choice opens, or a picked program.
 
 ### Phase 14: Sound tools ⚠️ (planned)
 

@@ -211,6 +211,47 @@ a.btn {
   background: var(--theme-bg-card-hover);
 }
 
+.menu [role="menuitem"]:disabled {
+  color: var(--theme-text-muted);
+  background: none;
+  cursor: default;
+}
+
+/* A button and the menu of its other choices, as one. */
+.split {
+  display: flex;
+}
+
+.split > .btn {
+  flex: 1;
+  border-radius: 6px 0 0 6px;
+}
+
+.split .split-more {
+  width: auto;
+  padding: 0 9px;
+  border-left-color: rgba(0, 0, 0, 0.35);
+  border-radius: 0 6px 6px 0;
+}
+
+.split .split-more.btn-primary::after {
+  border-top-color: currentcolor;
+}
+
+.split .menu {
+  right: 0;
+  left: auto;
+  width: 220px;
+}
+
+#openOnce {
+  max-width: 520px;
+}
+
+#openOnce .dialog-body p {
+  margin: 0;
+}
+
 /* ------------------------------------------------------------------ the workbench */
 
 .workbench {
@@ -778,6 +819,42 @@ a.btn {
   padding-left: max(20px, (100% - 720px) / 2);
 }
 
+.programs {
+  border-top: 1px solid var(--theme-border-color);
+}
+
+.program-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 52px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--theme-border-color);
+}
+
+.program-row small {
+  display: block;
+  color: var(--theme-text-muted);
+}
+
+.settings .program-row .hint {
+  margin: 0;
+}
+
+.program-row .menu {
+  right: 0;
+  left: auto;
+}
+
+.note {
+  margin: 10px 0;
+  padding: 10px 12px;
+  background: rgba(250, 204, 21, 0.08);
+  border: 1px solid rgba(250, 204, 21, 0.4);
+  border-radius: 6px;
+}
+
 .settings section .hint {
   margin-bottom: 10px;
 }
@@ -845,6 +922,7 @@ a.btn {
   line-height: 18px;
   border-radius: 9px;
   color: #fff;
+  background: #52525b;
 }
 
 .badge-pixel {

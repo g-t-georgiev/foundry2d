@@ -5,7 +5,12 @@ export type MenuEntry =
   | "rule"
   | { heading: string }
   | { label: string; hint?: string; id?: string; href: string }
+  /** Only said, not to be chosen. */
+  | { label: string; hint?: string; id?: string; disabled: true }
   | { label: string; hint?: string; id?: string; action: () => void };
+
+/** Said when a menu closes: what is around it may be drawn anew again. */
+export const MENU_CLOSED = "menuclosed";
 
 /**
  * Gives a button a menu under it; `entries` is asked each time it opens.
@@ -21,12 +26,16 @@ export function withMenu(
   button.setAttribute("aria-expanded", "false");
   const root = el("div", { className: "with-menu" }, button, menu);
 
-  const items = () => [...menu.querySelectorAll<HTMLElement>("[role=menuitem]")];
+  /** Listens to the rest of the page while the menu is open. */
+  let outside: AbortController | undefined;
+  const items = () => [...menu.querySelectorAll<HTMLElement>("[role=menuitem]:not(:disabled)")];
   const close = (focus: boolean) => {
     if (menu.hidden) return;
+    outside?.abort();
     menu.hidden = true;
     button.setAttribute("aria-expanded", "false");
     if (focus) button.focus();
+    root.dispatchEvent(new Event(MENU_CLOSED, { bubbles: true }));
   };
   const open = () => {
     menu.replaceChildren(
@@ -41,7 +50,7 @@ export function withMenu(
         const item =
           "href" in entry
             ? el("a", { href: entry.href }, ...parts)
-            : el("button", { type: "button" }, ...parts);
+            : el("button", { type: "button", disabled: "disabled" in entry }, ...parts);
         if (id) item.id = id;
         item.setAttribute("role", "menuitem");
         item.setAttribute("aria-label", label);
@@ -52,6 +61,14 @@ export function withMenu(
         return item;
       })
     );
+    outside = new AbortController();
+    const { signal } = outside;
+    const away = (e: Event) => {
+      if (!root.contains(e.target as Node)) close(false);
+    };
+    document.addEventListener("pointerdown", away, { signal });
+    // A click into the game's frame doesn't reach this page.
+    addEventListener("blur", () => close(false), { signal });
     menu.hidden = false;
     button.setAttribute("aria-expanded", "true");
     items()[0]?.focus();
@@ -76,10 +93,5 @@ export function withMenu(
   root.addEventListener("focusout", (e) => {
     if (e.relatedTarget && !root.contains(e.relatedTarget as Node)) close(false);
   });
-  document.addEventListener("pointerdown", (e) => {
-    if (!root.contains(e.target as Node)) close(false);
-  });
-  // A click into the game's frame doesn't reach this page.
-  addEventListener("blur", () => close(false));
   return root;
 }

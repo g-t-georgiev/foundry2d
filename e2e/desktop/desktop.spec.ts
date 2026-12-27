@@ -95,7 +95,12 @@ const close = (page: Page) =>
 /** Opens a file of the game from its window, in a program. */
 const openFile = async (hub: Page, path: string, program: string) => {
   await hub.locator(`.tree-file[data-id="${path}"]`).click();
-  await hub.getByRole("button", { name: `Open ${path} in ${program}` }).click();
+  const button = hub.locator("#details .stack .btn").first();
+  if ((await button.textContent()) === `Open (${program})`) return button.click();
+  // Not its default: for one time, after a warning.
+  await hub.getByRole("button", { name: `Open ${path} once in another program` }).click();
+  await hub.getByRole("menuitem", { name: program }).click();
+  await hub.getByRole("button", { name: `Proceed with ${program}` }).click();
 };
 
 /** Something of the open game's menu. */
@@ -196,10 +201,11 @@ test("opening something else keeps the unsaved work, which Continue brings back"
   await toolReady(pixel);
   await expect(pixel.locator("#spriteName")).toHaveValue("never saved");
 
-  // A drawing among the recent files can go to Aseprite too.
+  // A drawing among the recent files goes to its default program, as the game's do.
   await hub.reload();
   await hub.getByRole("button", { name: "Saved in the studio" }).click();
-  await hub.getByRole("button", { name: "Open hero.aseprite in Aseprite", exact: true }).click();
+  await expect(hub.getByRole("button", { name: /^Open hero.aseprite once in/ })).toBeVisible();
+  await hub.locator("#recentList .recent-open", { hasText: "hero.aseprite" }).click();
   await expect(hub.locator("#message")).toHaveText("Opening hero.aseprite in Aseprite.");
 
   // It is the only one, and goes when it is removed.
@@ -295,6 +301,113 @@ test("a game's folder: listed, watched, exported into, and open again after a re
   await hub.getByRole("button", { name: "Desk", exact: true }).click();
   await expect(hub.locator(".game-name")).toHaveText("Desk");
   await expect(hub.locator(".tree-file")).toHaveText(["hero.aseprite"]);
+});
+
+test("drawings open in the program chosen in the settings", async () => {
+  // What would open is noted, and nothing starts.
+  const note = join(data, "pick.opened");
+  const opened = () =>
+    existsSync(note) ? (JSON.parse(readFileSync(note, "utf8")) as object) : null;
+  const program = join(data, "Other Paint.exe");
+  writeFileSync(program, "not really");
+  writeFileSync(join(game, "gs2d.json"), manifest("http://localhost:4998"));
+  writeFileSync(join(game, "art/hero.aseprite"), readFileSync(plain));
+  let hub = await start();
+  await openGame(hub);
+  const settings = hub.getByRole("button", { name: "Settings" });
+  const back = hub.locator("#settings [data-home]");
+  const drawings = hub.locator("#drawingsProgram");
+  const warning = hub.locator("#programsWarning");
+  const choose = async (name: string) => {
+    await drawings.click();
+    await hub.getByRole("menuitem", { name }).click();
+  };
+  const file = hub.locator(".tree-file");
+  const buttons = hub.locator("#details .stack .btn");
+
+  // The system's own choice, until there is another.
+  await file.dblclick();
+  await expect.poll(opened).toEqual({ path: join(game, "art", "hero.aseprite"), program: null });
+  await settings.click();
+  await expect(warning).toHaveCount(0);
+
+  // Something that isn't a program is refused.
+  await choose("Choose a program…");
+  await expect(hub.locator("#message")).toContainText("isn't a program");
+  answer(program);
+  await choose("Choose a program…");
+  await expect(drawings).toHaveText("Other Paint");
+  await expect(warning).toContainText("one program at a time");
+  await back.click();
+  await expect(buttons.first()).toHaveText("Open (Other Paint)");
+  await buttons.first().click();
+  await expect.poll(opened).toEqual({ path: join(game, "art", "hero.aseprite"), program });
+
+  // The others open it once, after a warning, and the default stays.
+  const once = hub.getByRole("button", { name: /^Open art.hero.aseprite once in/ });
+  const items = hub.locator("#details").getByRole("menuitem");
+  const dialog = hub.getByRole("dialog");
+  await once.click();
+  await expect(items.first()).toHaveText(/^Other Paint/);
+  await expect(items.first()).toBeDisabled();
+  await expect(items.last()).toHaveText("Pixel");
+  // Files that change meanwhile leave the open menu alone.
+  writeFileSync(join(game, "art/other.aseprite"), readFileSync(plain));
+  await expect(file).toHaveCount(2);
+  await expect(items.last()).toBeVisible();
+  rmSync(join(game, "art/other.aseprite"));
+  await expect(file).toHaveCount(1);
+  const listed = await items.nth(1).textContent(); // the system's own
+  await items.nth(1).click();
+  await expect(dialog).toContainText("Your default program for this file is Other Paint");
+  rmSync(note);
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(existsSync(note)).toBe(false);
+  await once.click();
+  await items.nth(1).click();
+  await dialog.getByRole("button", { name: "Open with default (Other Paint)" }).click();
+  await expect.poll(opened).toMatchObject({ program });
+  await once.click();
+  await items.nth(1).click();
+  await dialog.getByRole("button", { name: `Proceed with ${listed}` }).click();
+  await expect.poll(opened).toMatchObject({ program: null });
+  await expect(buttons.first()).toHaveText("Open (Other Paint)");
+
+  // A page can't name a program nobody chose.
+  const refused = await hub.evaluate(
+    async (path) => {
+      const { __TAURI_INTERNALS__: tauri } = window as unknown as {
+        __TAURI_INTERNALS__: { invoke(command: string, args: object): Promise<void> };
+      };
+      const program = "C:\\Windows\\System32\\cmd.exe";
+      return tauri.invoke("open_design", { path, program }).then(
+        () => "opened",
+        (error: { name: string }) => error.name
+      );
+    },
+    join(game, "art", "hero.aseprite")
+  );
+  expect(refused).toBe("NotAllowedError");
+
+  // Kept for the next start, and said when it is gone.
+  await close(hub);
+  await exited();
+  rmSync(program);
+  hub = await start();
+  await hub.getByRole("button", { name: "Desk", exact: true }).click();
+  await hub.locator(".tree-file").dblclick();
+  await expect(hub.locator("#message")).toContainText(
+    "Other Paint isn't on this computer any more"
+  );
+
+  await hub.getByRole("button", { name: "Settings" }).click();
+  await hub.locator("#drawingsProgram").click();
+  await hub.getByRole("menuitem", { name: "Pixel" }).click();
+  await expect(hub.locator("#programsWarning")).toBeVisible();
+  await hub.locator("#settings [data-home]").click();
+  await hub.locator(".tree-file").dblclick();
+  await toolReady(await windowAt(at("pixel", "desk")));
 });
 
 test("a game that is renamed keeps its work, its open tools and its place in the list", async () => {
@@ -596,11 +709,10 @@ test("a pack of the drawings beside it shows them, from a button that says Packe
   await hub.getByRole("button", { name: "Open game folder…" }).click();
   for (const [file, program] of [
     ["art/hero.aseprite", "Aseprite"],
-    ["art/hero.aseprite", "Pixel"],
     ["levels/maze.ldtk", "LDtk"],
   ]) {
     await hub.locator(`.tree-file[data-id="${file}"]`).click();
-    await expect(hub.getByRole("button", { name: `Open ${file} in ${program}` })).toBeVisible();
+    await expect(hub.getByRole("button", { name: `Open (${program})` })).toBeVisible();
   }
   await openFile(hub, "art/sprites.gs2dpack", "Packer");
   const packer = await windowAt(/\/packer\//);

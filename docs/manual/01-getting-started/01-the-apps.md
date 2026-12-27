@@ -34,7 +34,7 @@ The studio is a desktop app, tested on Windows so far. It has no download yet: i
 - **Storage:** projects saved "in the studio" are kept in the app. Work saved in Chrome or Edge, from when the studio ran there, isn't part of it: save it as a file there and open the file here.
 - **Files without prompts:** a game's folder is picked once, and stays open to the studio after a restart. The app only reaches the files and folders you picked or opened with it.
 - **The game's folder is watched:** files that LDtk, Aseprite or another program save show up in the game's window by themselves, under **Changes** too, and its check runs again.
-- **LDtk and Aseprite files** open in their programs from the game's window.
+- **LDtk and Aseprite files** open in their programs from the game's window. Which one opens drawings is up to you (see [Default programs](02-projects-and-files.md#default-programs)).
 - **The running game:** the game's window starts and stops the game's dev server, shows the game running, and plays any of its levels with a click (see [The dev server](04-game-manifest.md#the-dev-server)).
 - **Double-clicking** a `.gs2dsprite`, `.gs2dlevel` or `.gs2dpack` file opens it in its tool, without the start page; the link in the tool's top left corner opens that. A file in a game's folder opens for that game. `.aseprite` files keep opening in Aseprite; use **Open with** to pick the studio.
 - It works offline. It only goes online to look for a newer version when the start page opens, and to download it when you say so.

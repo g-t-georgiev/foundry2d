@@ -8,13 +8,21 @@ The studio opens with its start page (the hub):
 
 - **Unsaved work:** a card for each piece (marked "for <game>" when it is a game's). A click opens it in its tool; **✕** removes it for good, after asking.
 - **Open a game:** the games you opened before, and **Open game folder…** for another one. The window then becomes the game's (see [The game's window](04-game-manifest.md#the-game-s-window)). **Forget** takes a game off the list; its files stay.
-- **Without a game:** **New…** starts a sprite or a pack from a template, and **Open a file…** opens a single work file in its program.
-- **Recent files:** files you opened or saved lately. A click opens one in its tool; an Aseprite drawing also has **Open in Aseprite**.
+- **Without a game:** **New…** starts a sprite or a pack from a template, and **Open a file…** opens a single work file in its [default program](#default-programs).
+- **Recent files:** files you opened or saved lately. A click opens one in its tool, or a drawing in its default program; the arrow beside **Open** has the others.
 
 The bar at the top is the same in a game's window:
 
 - **Saved in the studio:** what you saved in any tool, with thumbnails, filters per tool and search. A click opens it in its tool; **✕** deletes it from the studio (never from your disk). In a game's window its recent files are here too.
-- **Settings:** how much the studio keeps (**Remove unused images** frees space left by deleted projects), its version and updates.
+- **Settings:** how much the studio keeps (**Remove unused images** frees space left by deleted projects), the default programs, its version and updates.
+
+### Default programs
+
+Under **Settings**, choose what drawings (`.aseprite` and `.ase`) open in when you open them from the studio's window: the main button, a double-click, **Open a file…** and the recent files. The list has the program Windows uses, other installed programs that say they open drawings, Pixel, and **Choose a program…** for any other. Levels always open in LDtk and packs in Packer.
+
+The **Open** button names the default program, for example **Open (Aseprite)**. Its arrow lists the others: they open the file for one time, after a warning, and the default stays as it is.
+
+Windows keeps its own choice: a drawing you double-click in a folder opens as before. When yours differs, the studio reminds you to keep a drawing open in one program at a time. Aseprite doesn't notice when another program saves the same file, and saving there replaces the other version without asking.
 
 ## The start screen in a tool
 

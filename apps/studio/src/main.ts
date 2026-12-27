@@ -7,7 +7,6 @@ import {
 } from "@gs2d/core";
 import { el, setupAppHelp, type GuidedTour, type HelpButton } from "@gs2d/ui";
 import {
-  desktopToolFor,
   ensurePermission,
   installNative,
   NativeFile,
@@ -23,6 +22,8 @@ import type { UnsavedWork } from "./files";
 import { GameView } from "./game";
 import { TOURS } from "./help";
 import type { MenuEntry } from "./menu";
+import { openButton } from "./opening";
+import { DefaultPrograms } from "./programs";
 import { setUpUpdates } from "./updates";
 import { toolOf, TOOLS, toolUrl, type Tool } from "./tools";
 
@@ -131,6 +132,7 @@ function showPage(page: PageName = shownPage): void {
   $("#workbench").hidden = page !== "home" || !view.isOpen;
   $("#library").hidden = page !== "library";
   $("#settings").hidden = page !== "settings";
+  if (page === "settings") void programs.load();
   $("#libraryButton").setAttribute("aria-current", page === "library" ? "page" : "false");
   $("#settingsButton").setAttribute("aria-current", page === "settings" ? "page" : "false");
   $(".brand").hidden = view.isOpen;
@@ -332,7 +334,26 @@ async function renderRecent(storage: Storage): Promise<void> {
         el("span", { className: "recent-name", textContent: record.name }),
         el("time", { textContent: formatDate(record.openedAt) })
       );
-      open.addEventListener("click", () => void openRecent(record, tool));
+      const { handle } = record;
+      // A drawing opens in its default program, as a game's files do.
+      const openers =
+        handle instanceof NativeFile
+          ? programs.for(record.name, true).map((target) => ({
+              name: target.name,
+              tool: "tool" in target,
+              open: () => {
+                if ("tool" in target) return void openRecent(record, tool);
+                say(`Opening ${record.name} in ${target.name}.`);
+                openDesignFile(handle, target.path).catch((error: Error) => say(error.message));
+              },
+            }))
+          : [];
+      const [main] = openers;
+      if (main) open.title = `Open ${record.name} in ${main.name}`;
+      if (main && !main.tool) {
+        open.firstChild!.replaceWith(el("span", { className: "badge", textContent: main.name }));
+      }
+      open.addEventListener("click", main?.open ?? (() => void openRecent(record, tool)));
       const remove = el("button", {
         className: "btn btn-icon btn-small",
         textContent: "✕",
@@ -342,17 +363,8 @@ async function renderRecent(storage: Storage): Promise<void> {
       remove.addEventListener("click", () => {
         void storage.recentFiles.delete(record.id).then(() => renderRecent(storage));
       });
-      // The row opens the tool that had it; Aseprite is a button, as for a game's drawings.
-      const program = desktopToolFor(record.name);
-      const { handle } = record;
-      if (!program || !(handle instanceof NativeFile)) return el("li", {}, open, remove);
-      const other = el("button", { className: "btn btn-small", textContent: `Open in ${program}` });
-      other.setAttribute("aria-label", `Open ${record.name} in ${program}`);
-      other.addEventListener("click", () => {
-        say(`Opening ${record.name} in ${program}.`);
-        void openDesignFile(handle).catch((error: Error) => say(error.message));
-      });
-      return el("li", {}, open, other, remove);
+      const choices = openers.length > 1 ? openButton(record.name, openers, "btn-small") : [];
+      return el("li", {}, open, ...choices, remove);
     })
   );
 }
@@ -415,6 +427,10 @@ sayUnopened();
 renderToolLinks();
 const library = new Library(storage);
 bindStorage(storage);
+const programs = new DefaultPrograms($("#programsSection"), say, () => {
+  view.refresh();
+  void renderRecent(storage);
+});
 
 /** A game changed (here or in another window): every link follows it. */
 async function gameChanged(): Promise<void> {
@@ -437,7 +453,12 @@ const view = new GameView(
     reports: $("#reports"),
     details: $("#details"),
   },
-  { say, changed: () => void gameChanged(), newWork }
+  {
+    say,
+    changed: () => void gameChanged(),
+    newWork,
+    programsFor: (name, native) => programs.for(name, native),
+  }
 );
 setUpPages();
 const openFile = el("button", { className: "btn", textContent: "Open a file…" });
