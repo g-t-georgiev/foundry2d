@@ -827,6 +827,11 @@ Decision 15 built, in steps that each leave the game playable. Levels are drawn 
   - **Done** ✅ (2026-12-26): **Show the game here** opens the game's `devServer` in a frame beside the hub (`apps/studio/src/preview.ts`), once the server answers. The pane has a list of the levels in the game's LDtk projects (choosing one plays it through 13.4's link), **Reload**, **Close**, and an edge to drag. The frame stands outside the Game section, so the hub drawing itself anew doesn't restart the game.
   - **Kept apart:** the frame is sandboxed, so the game can't lead the studio's window elsewhere, and the core refuses its page the studio's commands (a desktop test asks for a file from inside the frame).
   - **Not checked:** macOS and Linux, where the system also asks about a frame's address and the core lets the game's through (`preview_game`).
+- **13.7 The workbench** ✅ (2026-12-27; the owner chose it from mock-ups of three layouts): an open game fills the hub's window, its files on the left, the running game in the middle, the chosen file on the right, with **Changes**, **Problems** and **Dev server** under the game. The start page only opens games and single files; saved projects and settings are pages of their own.
+  - **Pictures:** drawings, their clips (playing), an LDtk project's first level and a pack's sheet, read from the game's files.
+  - **The game's server:** started, shown and stopped in one place; one started elsewhere is noticed and shown.
+  - **Left out:** a button that opens the game in a browser (the owner's call), and the pane's movable edge, since the game has the whole middle.
+  - **Next:** default programs per file type, chosen in the settings.
 
 ### Phase 14: Sound tools ⚠️ (planned)
 
@@ -871,3 +876,4 @@ Built on the existing Flutter and Rust sound project, whose DSP core moves into 
 16. **A desktop app only** (2026-12-26, the owner's call): the studio is the Tauri app. The installable web app (PWA) and what only a browser needed are gone: web manifests and service workers, one active game shared by every tab (**Join**, **Switch back**), opening files through the game's dev server, and the import of the storage from before Game Studio 2D. The pages are still web pages, and run in Chromium for development and the end-to-end tests. Older entries here describe the browser version as it was. Work kept in a browser isn't carried into the app; save it to files to move it. The old work-file formats still open.
 17. **Repository renamed** (2026-12-26): `foundry2d` is now `game-studio-2d` on GitHub. The app's icon is Packer's packed rectangles on a transparent background (`apps/desktop/icon.svg`).
 18. **The pilot game is Nombit** (2026-12-27, the owner's call): its player is Nibble, its enemies are VEX, LOOM, DRIFT and MOPE, and the Arcade maze preset follows. Older entries here keep the names of their time. A game keeps its id in the studio when it is renamed.
+19. **The hub is a workbench** (2026-12-27, the owner's call): an open game's window shows its files, the running game and the chosen file together (13.7), in place of one long page.

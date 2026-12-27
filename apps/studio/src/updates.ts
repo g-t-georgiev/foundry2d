@@ -8,14 +8,21 @@ import { appUpdates, isNative } from "@gs2d/workspace";
 
 const RELEASES = "https://github.com/g-t-georgiev/game-studio-2d/releases/tag/v";
 
-/** `news` stands at the top while there is a newer version; `about` names this one. */
-export function setUpUpdates(news: HTMLElement, about: HTMLElement): void {
+/**
+ * `news` offers a newer version while there is one, and `button`, in the bar
+ * of every page, leads there; `about` names this version.
+ */
+export function setUpUpdates(
+  news: HTMLElement,
+  about: HTMLElement,
+  button: HTMLButtonElement
+): void {
   if (!isNative()) return;
   const status = el("p", { className: "hint", id: "updateStatus" });
   status.setAttribute("role", "status");
   const check = el("button", {
     id: "checkUpdate",
-    className: "btn btn-small",
+    className: "btn",
     textContent: "Check for updates",
   });
   const version = el("p", { className: "hint", id: "appVersion" });
@@ -26,7 +33,7 @@ export function setUpUpdates(news: HTMLElement, about: HTMLElement): void {
     said.setAttribute("role", "status");
     const install = el("button", {
       id: "installUpdate",
-      className: "btn btn-small",
+      className: "btn btn-primary",
       textContent: "Update and restart",
     });
     install.addEventListener("click", () => {
@@ -54,6 +61,8 @@ export function setUpUpdates(news: HTMLElement, about: HTMLElement): void {
       said
     );
     news.hidden = false;
+    button.textContent = `Update to ${newer}`;
+    button.hidden = false;
   };
 
   const look = async (again: boolean) => {
@@ -64,7 +73,7 @@ export function setUpUpdates(news: HTMLElement, about: HTMLElement): void {
       version.textContent = `Game Studio 2D ${current}`;
       check.hidden = !enabled;
       if (newer) offer(newer);
-      else news.hidden = true;
+      else news.hidden = button.hidden = true;
       if (!enabled) status.textContent = "This build doesn't look for updates.";
       else if (again) {
         status.textContent = newer ? `Version ${newer} is here.` : "This is the newest version.";

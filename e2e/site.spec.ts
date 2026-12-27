@@ -14,7 +14,7 @@ test.beforeEach(async ({ page }) => {
   // The first-run tours would cover the pages; the hub's has its own test.
   await page.addInitScript(() => {
     for (const app of ["studio", "pixel", "levels", "packer"]) {
-      localStorage.setItem(`gs2d.tours.${app}`, JSON.stringify(["intro"]));
+      localStorage.setItem(`gs2d.tours.${app}`, JSON.stringify(["intro", "workbench"]));
     }
   });
 });
@@ -35,6 +35,16 @@ const hubReady = async (page: Page) => {
     await (window as unknown as Window2).studio.ready;
   });
 };
+
+/** Something of the open game's menu, or of a "New…" menu. */
+const fromMenu = async (page: Page, menu: "game" | "new", name: string | RegExp) => {
+  const button = page.locator(menu === "game" ? ".game-button" : ".new-button");
+  await button.filter({ visible: true }).click();
+  await page.getByRole("menuitem", { name }).click();
+};
+
+/** What the hub said last. */
+const said = (page: Page) => page.locator("#message");
 
 const toolReady = (page: Page) => page.waitForFunction(() => "foundry" in window);
 
@@ -62,9 +72,12 @@ test("new work starts from the hub, and saved work comes back to it", async ({ p
   await hubReady(page);
   await expect(page.locator("#libraryEmpty")).toContainText("Nothing saved");
   // Levels are made in LDtk now: its templates left New, and its own Open keeps them.
-  const news = page.locator("#newList");
-  await expect(news.locator("h3")).toHaveText(["LDtk", "Pixel", "Packer"]);
-  await news.getByRole("link", { name: /32 × 32/ }).click();
+  await page.locator(".new-button").filter({ visible: true }).click();
+  const news = page.getByRole("menu");
+  await expect(news.locator("p")).toHaveText(["Pixel", "Packer"]);
+  await page.keyboard.press("Escape");
+  await expect(news).toBeHidden();
+  await fromMenu(page, "new", "32 × 32");
   await toolReady(page);
   await expect(page).toHaveURL(/\/pixel\/$/);
   await expect(page.locator("#documentSizeSelect")).toHaveValue("32x32");
@@ -102,6 +115,7 @@ test("new work starts from the hub, and saved work comes back to it", async ({ p
   await page.goto("./");
   await hubReady(page);
   await expect(page.locator("#continueList")).toContainText("unsaved pack");
+  await page.getByRole("button", { name: "Saved in the studio" }).click();
   const cards = page.locator("#libraryList .card");
   await expect(cards).toHaveCount(2);
   await page.locator("#libraryFilters").getByRole("button", { name: "Pixel" }).click();
@@ -129,6 +143,7 @@ test("new work starts from the hub, and saved work comes back to it", async ({ p
   // Deleting from the hub asks first (accepted here).
   await page.goto("./");
   await hubReady(page);
+  await page.getByRole("button", { name: "Saved in the studio" }).click();
   await page.locator(".card-wrap", { hasText: "hero" }).hover();
   await page.getByRole("button", { name: 'Delete "hero" from the studio' }).click();
   await expect(cards).toHaveText([/pacman/]);
@@ -192,6 +207,7 @@ test("the hub has its own first-run tour", async ({ page: shared }) => {
 test("storage: what it keeps is said, and unused images can be removed", async ({ page }) => {
   await page.goto("./");
   await hubReady(page);
+  await page.getByRole("button", { name: "Settings" }).click();
   await expect(page.locator("#storageUsage")).toContainText("used");
   await page.getByRole("button", { name: "Remove unused images" }).click();
   await expect(page.locator("#storageMessage")).toHaveText("Every stored image is in use.");
@@ -229,26 +245,30 @@ test("the hub keeps the game's gs2d.json, and the tools check their exports agai
 
   await page.goto("./");
   await hubReady(page);
-  const section = page.locator("#gameSection");
-  await expect(section).toContainText("Open your game's folder");
+  const start = page.locator("#startGames");
+  await expect(start).toContainText("Open your game's folder");
 
   // A broken one is kept and its problems listed.
   await write(JSON.stringify({ ...manifest, version: 2, assets: { level: "../x" } }));
-  await section.getByRole("button", { name: "Open gs2d.json…" }).click();
-  await expect(section.locator(".game-problems li")).toHaveText([
+  await start.getByRole("button", { name: "Open just a gs2d.json…" }).click();
+  await expect(page.locator("#reports .game-problems li")).toHaveText([
     "version must be 1.",
     "assets.level must be a path inside the game's folder.",
   ]);
 
   // Fixed and read again: where each kind goes, and what the game needs.
   await write(JSON.stringify(manifest));
-  await section.getByRole("button", { name: "Read again" }).click();
-  await expect(section.locator(".game-name")).toHaveText("Nombit");
-  await expect(section.locator(".game-places tbody tr")).toHaveText([
+  await fromMenu(page, "game", "Read again");
+  await expect(page.locator(".game-name")).toHaveText("Nombit");
+  await fromMenu(page, "game", "Game details");
+  const facts = page.getByRole("dialog", { name: "Nombit" });
+  await expect(facts.locator(".game-places tbody tr")).toHaveText([
     /Sprite sheets.*version 1.*public\/sprites\/\{id\}\.sheet\.json.*Packer/,
     /Levels.*public\/levels\/maze-\{id\}\.level\.json.*Levels/,
   ]);
-  await expect(section).toContainText("collision (wall, warp)");
+  await expect(facts).toContainText("collision (wall, warp)");
+  await facts.getByRole("button", { name: "Close" }).click();
+  await expect(facts).toHaveCount(0);
 
   // Levels, opened from the hub, works for the game and says what the game won't take.
   await page.locator("#toolLinks").getByRole("link", { name: "Levels" }).click();
@@ -269,11 +289,12 @@ test("the hub keeps the game's gs2d.json, and the tools check their exports agai
     /doesn't know the entity types: Enemy, Fruit, ScatterTarget, OneUpLabel, .*, Replay\./
   );
 
-  // Forgotten, the hub asks for a gs2d.json again.
-  await page.goto("./?game=nombit");
+  // Forgotten, the start page doesn't list it any more.
+  page.once("dialog", (dialog) => void dialog.accept());
+  await page.goto("./");
   await hubReady(page);
-  await section.getByRole("button", { name: "Forget" }).click();
-  await expect(section).toContainText("Open your game's folder");
+  await start.getByRole("button", { name: "Forget Nombit" }).click();
+  await expect(start.locator(".game-card")).toHaveCount(0);
 });
 
 test("a game's folder: its gs2d.json, its work files, and export on save", async ({ page }) => {
@@ -299,13 +320,13 @@ test("a game's folder: its gs2d.json, its work files, and export on save", async
 
   await page.goto("./");
   await hubReady(page);
-  const section = page.locator("#gameSection");
+  const section = page.locator("#startGames");
   await section.getByRole("button", { name: "Open game folder…" }).click();
   await expect(section).toContainText("game has no gs2d.json");
   await section.getByRole("button", { name: "Create gs2d.json here" }).click();
-  await expect(section.locator(".game-name")).toHaveText("game");
+  await expect(page.locator(".game-name")).toHaveText("game");
   expect(JSON.parse(await read("gs2d.json"))).toMatchObject({ version: 1, game: "game" });
-  await expect(section.locator(".game-work")).toContainText("No work files yet");
+  await expect(page.locator("#files")).toContainText("No work files yet");
 
   // A level saved into the game's work files writes the game's level file
   // (opened from the hub's link, the tab works for the game: ?game=).
@@ -344,9 +365,9 @@ test("a game's folder: its gs2d.json, its work files, and export on save", async
   // The hub lists the work files, and opens one in its tool.
   await page.goto("./?game=game");
   await hubReady(page);
-  const files = section.locator(".game-files li");
-  await expect(files).toHaveText([/art\/pacman\.gs2dlevel/, /art\/untitled\.aseprite/]);
-  await files.filter({ hasText: "gs2dlevel" }).locator(".recent-open").click();
+  const files = page.locator(".tree-file");
+  await expect(files).toHaveText([/pacman\.gs2dlevel/, /untitled\.aseprite/]);
+  await files.filter({ hasText: "gs2dlevel" }).dblclick();
   await toolReady(page);
   await expect(page.locator("#projectName")).toHaveValue("pacman");
 });
@@ -428,37 +449,43 @@ test("the hub plays LDtk levels in the running game", async ({ page }) => {
     { devServer, bytes: [...plain], ldtk: JSON.stringify(two) }
   );
 
-  const section = page.locator("#gameSection");
-  await section.getByRole("button", { name: "Open game folder…" }).click();
-  await expect(section.locator(".game-places")).toContainText("LDtk projects");
-  const files = section.locator(".game-files li");
-  await expect(files).toHaveText([/Pixel\s*art\/hero\.aseprite/, /LDtk\s*levels\/maze\.ldtk/]);
+  await page.getByRole("button", { name: "Open game folder…" }).click();
+  const files = page.locator(".tree-file");
+  await expect(files).toHaveText(["hero.aseprite", "maze.ldtk"]);
+  // Both have a picture: the drawing's first frame, and the first level.
+  await expect(files.locator("canvas")).toHaveCount(2);
+  await fromMenu(page, "game", "Game details");
+  await expect(page.locator(".game-places")).toContainText("LDtk projects");
+  await page.keyboard.press("Escape");
 
   // Play is there while a game that plays levels runs.
-  const play = files.getByRole("button", { name: "Play levels/maze.ldtk in the game" });
-  await expect(section.locator("#runningGame")).toContainText("isn't running");
-  await expect(play).toBeHidden();
+  await files.filter({ hasText: "maze.ldtk" }).click();
+  const details = page.locator("#details");
+  const running = page.locator("#runningGame");
+  const play = (level: string) =>
+    details.getByRole("button", { name: `Play ${level} of levels/maze.ldtk in the game` });
+  await expect(details.locator(".level-list li")).toHaveCount(2);
+  await expect(play("First")).toBeHidden();
   await expect.poll(() => studios.size).toBe(1);
   const level = { file: "levels/maze.ldtk", level: "First" };
   tell({ type: "hello", protocol: 1, game: "Maze", can: ["level"], level, page: 1 });
-  await expect(section.locator("#runningGame")).toHaveText("Maze plays First (levels/maze.ldtk).");
-  await play.click();
-  await expect(section.getByRole("status")).toHaveText("The game plays First.");
+  await expect(running).toHaveText("Maze plays First (levels/maze.ldtk).");
+  await play("First").click();
+  await expect(said(page)).toHaveText("The game plays First.");
   expect(asked).toMatchObject([{ type: "level", ...level }]);
-  await files.getByLabel("Level of levels/maze.ldtk").selectOption("Broken");
-  await play.click();
-  await expect(section.getByRole("status")).toHaveText(
-    "The game can't play Broken. It has no player."
-  );
+  await play("Broken").click();
+  await expect(said(page)).toHaveText("The game can't play Broken. It has no player.");
 
-  // The game beside the hub (roadmap 13.6).
+  // The game in the middle (roadmap 13.6), in place of the pictures.
+  const stage = page.locator("#stage");
+  const gallery = page.locator("#gallery");
+  await expect(gallery.locator(".gallery-card")).toHaveText(["maze", "hero"]);
+  await stage.getByRole("button", { name: "Show the game" }).click();
+  await expect(gallery).toBeHidden();
   const pane = page.locator("#preview");
-  await section.getByRole("button", { name: "Show the game here" }).click();
-  await expect(section.locator("#showGame")).toBeHidden();
-  await expect(pane.getByRole("heading")).toHaveText("Maze");
   const counter = pane.frameLocator("iframe").getByRole("button");
   await counter.click();
-  const levels = pane.getByLabel("Level", { exact: true });
+  const levels = stage.getByLabel("Level", { exact: true });
   await expect(levels.locator("option")).toHaveText(["First", "Broken"]);
   await expect(levels.locator("option:checked")).toHaveText("First");
   await levels.selectOption("Broken");
@@ -468,37 +495,29 @@ test("the hub plays LDtk levels in the running game", async ({ page }) => {
   // The list goes back to what is played, and the keys to the game.
   await expect(levels.locator("option:checked")).toHaveText("First");
   await expect(pane.locator("iframe")).toBeFocused();
-  // The hub drawing itself anew leaves the game alone.
-  await section.getByRole("button", { name: "Read again" }).click();
-  await expect(section.getByRole("status")).toContainText("Maze is open.");
+  await stage.getByRole("button", { name: "Restart level" }).click();
+  await expect.poll(() => asked.length).toBe(4);
+  expect(asked[3]).toMatchObject(level);
+  // Drawing the window anew, or another page of it, leaves the game alone.
+  await fromMenu(page, "game", "Read again");
+  await expect(said(page)).toContainText("Maze is open.");
+  await page.getByRole("button", { name: "Settings" }).click();
+  await expect(pane).toBeHidden();
+  await page.locator("#settings").getByRole("button", { name: "Back" }).click();
   await expect(counter).toHaveText("1");
-
-  const width = async () => (await pane.boundingBox())!.width;
-  const edge = pane.getByRole("separator", { name: "Width of the game" });
-  const before = await width();
-  await edge.press("ArrowLeft");
-  expect(await width()).toBe(before + 24);
-  const box = (await edge.boundingBox())!;
-  await page.mouse.move(box.x + 4, 400);
-  await page.mouse.down();
-  // Over the frame, which would take the pointer.
-  await page.mouse.move(box.x + 104, 400, { steps: 4 });
-  await page.mouse.up();
-  expect(Math.abs((await width()) - (before - 76))).toBeLessThanOrEqual(2);
-  await counter.click();
-  await expect(counter).toHaveText("2");
-  await pane.getByRole("button", { name: "Reload" }).click();
+  await stage.getByRole("button", { name: "Reload" }).click();
   await expect(counter).toHaveText("0");
-  await pane.getByRole("button", { name: "Close" }).click();
+  await stage.getByRole("button", { name: "Hide" }).click();
   await expect(pane).toBeHidden();
   await expect(pane.locator("iframe")).toHaveCount(0);
-  await expect(section.locator("#showGame")).toBeVisible();
+  await expect(gallery).toBeVisible();
 
   tell({ type: "bye", page: 1 });
-  await expect(play).toBeHidden();
+  await expect(play("First")).toBeHidden();
 
   // Nothing starts Aseprite from a browser: Pixel opens the drawing.
-  await files.filter({ hasText: "hero.aseprite" }).locator(".recent-open").click();
+  await files.filter({ hasText: "hero.aseprite" }).click();
+  await details.getByRole("button", { name: "Open art/hero.aseprite in Pixel" }).click();
   await toolReady(page);
   await expect(page.locator("#spriteName")).toHaveValue("hero");
   await expect(page.locator("#fileDisplay")).toHaveText("hero.aseprite");
@@ -516,7 +535,6 @@ test("the hub checks a game and starts LDtk levels for it", async ({ page }) => 
   });
   await page.goto("./");
   await hubReady(page);
-  await expect(page.locator("#newLdtk")).toHaveCount(0); // no game reads LDtk yet
   await page.evaluate(
     async (bytes) => {
       const root = await navigator.storage.getDirectory();
@@ -545,9 +563,9 @@ test("the hub checks a game and starts LDtk levels for it", async ({ page }) => 
     [...drawing]
   );
 
-  const section = page.locator("#gameSection");
-  await section.getByRole("button", { name: "Open game folder…" }).click();
-  const check = section.locator(".game-check");
+  await page.getByRole("button", { name: "Open game folder…" }).click();
+  await page.getByRole("tab", { name: "Problems 1" }).click();
+  const check = page.locator(".game-check");
   await expect(check.locator(".game-problems li")).toHaveText([/^art\/broken\.aseprite: /]);
   await expect(check.locator(".game-notes")).toContainText(
     "drawn but not packed yet: player.move.left (art/hero.aseprite)"
@@ -555,6 +573,19 @@ test("the hub checks a game and starts LDtk levels for it", async ({ page }) => 
   await expect(check.locator(".game-notes")).toContainText(
     "in no sheet, animation or drawing (the game draws its own): player.death"
   );
+
+  // The file it names is marked, and has no picture; the other one shows its clips.
+  const files = page.locator(".tree-file");
+  await expect(files.getByRole("img", { name: "Has a problem" })).toHaveCount(1);
+  await expect(files.locator("canvas")).toHaveCount(1);
+  await files.filter({ hasText: "hero" }).click();
+  const clips = page.locator("#details .clip");
+  await expect(clips.first()).toHaveAttribute("aria-pressed", "true");
+  await clips.last().click();
+  await expect(clips.last()).toHaveAttribute("aria-pressed", "true");
+  await page.getByLabel("Find a file").fill("brok");
+  await expect(files).toHaveText(["broken.aseprite"]);
+  await page.getByLabel("Find a file").fill("");
 
   // A starter from what gs2d.json asks for; the next one follows the game's own project.
   const levels = () =>
@@ -570,12 +601,11 @@ test("the hub checks a game and starts LDtk levels for it", async ({ page }) => 
         ) as Project;
       return found;
     });
-  const column = page.locator(".tool-column", { hasText: "LDtk" });
-  await column.getByRole("button", { name: /New level file/ }).click();
-  await expect(column.getByRole("status")).toHaveText(
+  await fromMenu(page, "new", "Level file");
+  await expect(said(page)).toHaveText(
     "Wrote levels/level_1.ldtk. Open levels/level_1.ldtk from the game's folder yourself."
   );
-  await expect(section.locator(".game-files")).toContainText("levels/level_1.ldtk");
+  await expect(page.locator("#files")).toContainText("level_1.ldtk");
   const first = (await levels())["level_1.ldtk"];
   expect(first.defs.layers.map((l) => l.identifier)).toEqual(["entities", "collision"]);
 
@@ -593,8 +623,8 @@ test("the hub checks a game and starts LDtk levels for it", async ({ page }) => 
   await expect(check.locator(".game-problems")).toContainText(
     'levels/level_1.ldtk: Level "level_1": The "collision" grid needs the values: gate.'
   );
-  await column.getByRole("button", { name: /New level file/ }).click();
-  await expect(column.getByRole("status")).toContainText("Wrote levels/level_2.ldtk");
+  await fromMenu(page, "new", "Level file");
+  await expect(said(page)).toContainText("Wrote levels/level_2.ldtk");
   expect(JSON.stringify((await levels())["level_2.ldtk"].defs)).toContain('"door"');
 });
 
@@ -676,9 +706,8 @@ test("Send to: tags made in Pixel name the sprites in Packer, and the game sugge
     );
     await file.close();
   });
-  const section = page.locator("#gameSection");
-  await section.getByRole("button", { name: "Open game folder…" }).click();
-  await expect(section.locator(".game-name")).toHaveText("Tags");
+  await page.getByRole("button", { name: "Open game folder…" }).click();
+  await expect(page.locator(".game-name")).toHaveText("Tags");
   await page.locator("#toolLinks").getByRole("link", { name: "Pixel" }).click();
   await toolReady(page);
   await page.keyboard.press("Shift+N");
@@ -734,10 +763,9 @@ test("game sessions: tabs work for the game in their address, detached work stay
   // Open a game; the hub's links now carry it.
   await page.goto("./");
   await hubReady(page);
-  const section = page.locator("#gameSection");
-  await section.getByRole("button", { name: "Open game folder…" }).click();
-  await section.getByRole("button", { name: "Create gs2d.json here" }).click();
-  await expect(section.locator(".game-name")).toHaveText("maze-game");
+  await page.getByRole("button", { name: "Open game folder…" }).click();
+  await page.getByRole("button", { name: "Create gs2d.json here" }).click();
+  await expect(page.locator(".game-name")).toHaveText("maze-game");
   await page.locator("#toolLinks").getByRole("link", { name: "Pixel" }).click();
   await expect(page).toHaveURL(/\/pixel\/\?game=maze-game$/);
   await toolReady(page);
@@ -769,16 +797,32 @@ test("game sessions: tabs work for the game in their address, detached work stay
   // The game's window lists only its own work; closing it leaves the start window.
   await hub.goto("./?game=maze-game");
   await hubReady(hub);
-  await expect(cards).toHaveCount(1);
-  await hub.locator("#gameSection").getByRole("button", { name: "Close game" }).click();
+  const unsaved = hub.locator("#unsavedFiles .tree-item");
+  await expect(unsaved).toHaveText([/hero/]);
+  await unsaved.click();
+  await expect(hub.getByRole("link", { name: "Continue in Pixel" })).toHaveAttribute(
+    "href",
+    /game=maze-game/
+  );
+  await fromMenu(hub, "game", "Close game");
   await expect(hub).toHaveURL(/\/$/);
   await hubReady(hub);
-  await expect(hub.locator("#gameSection .game-name")).toHaveCount(0);
+  await expect(hub.locator(".game-name")).toBeHidden();
   await expect(page.locator(".game-badge-name")).toHaveText("maze-game");
 
   // Forgotten, the tool says so and stops writing into it.
-  await hub.getByRole("button", { name: "maze-game" }).click();
-  await hub.getByRole("button", { name: "Forget" }).click();
+  hub.once("dialog", (dialog) => void dialog.accept());
+  await hub.getByRole("button", { name: "Forget maze-game" }).click();
   await expect(page.locator(".game-badge-warning")).toContainText("doesn't know");
   await expect(page.locator('#sendButton option[value="game"]')).toBeDisabled();
+});
+
+test("a click on the hub's bar counts while the page still loads", async ({ page }) => {
+  await page.route(/\/src\/main\.ts/, async (route) => {
+    await new Promise((done) => setTimeout(done, 1000));
+    await route.continue();
+  });
+  await page.goto("./", { waitUntil: "commit" });
+  await page.getByRole("button", { name: "Settings" }).click();
+  await expect(page.locator("#settings")).toBeVisible();
 });

@@ -3,22 +3,14 @@ import { el } from "@gs2d/ui";
 import { gameWindows, isNative, type RunningGame } from "@gs2d/workspace";
 
 /*
- * The preview pane (roadmap 13.6): the running game beside the hub, in a
- * frame of its own. It stands outside the Game section, which is drawn anew
- * when files change, so the game keeps running and its state stays. Taking
- * saved assets is the game's part (its dev server's hot reload).
+ * The running game in the middle of the workbench (roadmap 13.6), in a frame
+ * of its own. It stands outside what is drawn anew when files change, so the
+ * game keeps running and its state stays. Taking saved assets is the game's
+ * part (its dev server's hot reload).
  */
 
-const WIDTH_KEY = "gs2d.preview.width";
-const DEFAULT_WIDTH = 480;
-const MIN_WIDTH = 280;
-/** What the hub keeps beside the pane. */
-const HUB_WIDTH = 380;
 /** How often a dev server that isn't there yet is tried, in ms. */
 const RETRY = 1000;
-/** Pixels an arrow key moves the edge by. */
-const STEP = 24;
-
 export interface PreviewGame {
   name: string;
   /** Its dev server's address. */
@@ -36,13 +28,23 @@ export class PreviewPane {
   private listed = "";
   /** Counts what the pane was asked to show, so an older wait for a server ends. */
   private turn = 0;
-  private width = Number(localStorage.getItem(WIDTH_KEY)) || DEFAULT_WIDTH;
-
-  private readonly title = el("h2", { id: "previewTitle" });
-  private readonly choice = el("select", { id: "previewLevel", hidden: true });
+  private readonly choice = el("select", { id: "previewLevel", className: "input", hidden: true });
+  private readonly again = el("button", {
+    id: "restartLevel",
+    className: "btn",
+    textContent: "Restart level",
+    hidden: true,
+  });
+  private readonly reload = el("button", {
+    id: "reloadPreview",
+    className: "btn",
+    textContent: "Reload",
+    hidden: true,
+  });
   private readonly status = el("p", { className: "hint preview-status", hidden: true });
   private readonly place = el("div", { className: "preview-place" });
-  private readonly edge = el("div", { className: "preview-edge", tabIndex: 0 });
+  /** What its bar holds: the level, and loading the game again. */
+  readonly controls: readonly HTMLElement[] = [this.choice, this.again, this.reload];
 
   constructor(
     private readonly root: HTMLElement,
@@ -53,26 +55,10 @@ export class PreviewPane {
   ) {
     this.choice.setAttribute("aria-label", "Level");
     this.choice.addEventListener("change", () => void this.playChosen());
+    this.again.addEventListener("click", () => void this.playChosen());
+    this.reload.addEventListener("click", () => void this.show());
     this.status.setAttribute("role", "status");
-    const button = (id: string, label: string, action: () => void) => {
-      const made = el("button", { id, className: "btn btn-small", textContent: label });
-      made.addEventListener("click", action);
-      return made;
-    };
-    root.replaceChildren(
-      this.edge,
-      el(
-        "div",
-        { className: "preview-head" },
-        this.title,
-        this.choice,
-        button("reloadPreview", "Reload", () => void this.show()),
-        button("closePreview", "Close", () => this.close())
-      ),
-      this.status,
-      this.place
-    );
-    this.setUpEdge();
+    root.replaceChildren(this.status, this.place);
   }
 
   get isOpen(): boolean {
@@ -83,7 +69,6 @@ export class PreviewPane {
   setGame(game: PreviewGame | null): void {
     const moved = game?.url !== this.game?.url;
     this.game = game;
-    this.title.textContent = game?.name ?? "";
     if (moved && this.isOpen) this.close();
   }
 
@@ -102,7 +87,8 @@ export class PreviewPane {
   open(): void {
     if (!this.game) return;
     this.root.hidden = false;
-    this.setWidth(this.width);
+    this.reload.hidden = false;
+    this.renderLevels();
     this.changed();
     void this.show();
   }
@@ -110,6 +96,8 @@ export class PreviewPane {
   close(): void {
     this.turn++;
     this.root.hidden = true;
+    this.reload.hidden = true;
+    this.renderLevels();
     this.frame?.remove();
     this.frame = null;
     this.say("");
@@ -152,7 +140,7 @@ export class PreviewPane {
 
   private renderLevels(): void {
     const players = this.pages.filter((p) => p.can.includes("level"));
-    this.choice.hidden = !players.length || !this.levels.length;
+    this.choice.hidden = !this.isOpen || !players.length || !this.levels.length;
     // Opened last: most likely the pane's own page.
     const playing = players.filter((p) => p.level).at(-1)?.level ?? null;
     const files = new Set(this.levels.map((l) => l.file));
@@ -169,6 +157,7 @@ export class PreviewPane {
       this.listed = shown;
     }
     this.choice.value = at < 0 ? "" : String(at);
+    this.again.hidden = this.choice.hidden || at < 0;
   }
 
   private async playChosen(): Promise<void> {
@@ -187,57 +176,10 @@ export class PreviewPane {
     this.status.textContent = text;
     this.status.hidden = !text;
   }
-
-  // ------------------------------------------------------------------ its width
-
-  private setWidth(width: number): void {
-    const most = Math.max(MIN_WIDTH, innerWidth - HUB_WIDTH);
-    const shown = Math.round(Math.min(most, Math.max(MIN_WIDTH, width)));
-    this.root.style.width = `${shown}px`;
-    this.edge.setAttribute("aria-valuemin", String(MIN_WIDTH));
-    this.edge.setAttribute("aria-valuemax", String(most));
-    this.edge.setAttribute("aria-valuenow", String(shown));
-  }
-
-  private keepWidth(width: number): void {
-    this.setWidth(width);
-    this.width = Number(this.edge.getAttribute("aria-valuenow"));
-    localStorage.setItem(WIDTH_KEY, String(this.width));
-  }
-
-  private setUpEdge(): void {
-    const { edge } = this;
-    edge.setAttribute("role", "separator");
-    edge.setAttribute("aria-orientation", "vertical");
-    edge.setAttribute("aria-label", "Width of the game");
-    edge.addEventListener("pointerdown", (e) => {
-      if (e.button !== 0) return;
-      e.preventDefault();
-      edge.setPointerCapture(e.pointerId);
-      // The frame would take the pointer's moves.
-      this.root.classList.add("is-resizing");
-    });
-    edge.addEventListener("pointermove", (e) => {
-      if (edge.hasPointerCapture(e.pointerId)) {
-        this.keepWidth(this.root.getBoundingClientRect().right - e.clientX);
-      }
-    });
-    edge.addEventListener("lostpointercapture", () => this.root.classList.remove("is-resizing"));
-    edge.addEventListener("keydown", (e) => {
-      const way = { ArrowLeft: 1, ArrowRight: -1 }[e.key];
-      if (!way) return;
-      e.preventDefault();
-      this.keepWidth(this.root.getBoundingClientRect().width + way * STEP);
-    });
-    // A smaller window shows less of it; a larger one what was chosen.
-    addEventListener("resize", () => {
-      if (this.isOpen) this.setWidth(this.width);
-    });
-  }
 }
 
 /** Whether something answers at the address; what it says can't be read from here. */
-async function answers(url: string): Promise<boolean> {
+export async function answers(url: string): Promise<boolean> {
   try {
     await fetch(url, { mode: "no-cors", cache: "no-store" });
     return true;

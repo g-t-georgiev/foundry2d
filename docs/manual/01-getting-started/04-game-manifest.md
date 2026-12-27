@@ -2,18 +2,26 @@
 
 A game tells the studio what it reads with a **`gs2d.json`** file at the root of its folder: which kinds of asset it takes (sprite sheets, animations, levels, sounds), where each goes and under which name, which tools may write it, and what the game needs. The tools check their Game Studio 2D exports against it, so a problem shows up in the studio rather than in the game.
 
-## In the studio
+## Opening a game
 
-The start page's **Game** section shows the open game:
+On the studio's start page:
 
 - **Open game folder…** picks your game's folder and reads the `gs2d.json` at its root. A folder without one offers **Create gs2d.json here**, which writes a starter to edit.
-- **Open gs2d.json…** picks just the file: the tools then check their exports, but nothing is written into the game.
+- **Open just a gs2d.json…** picks only the file: the tools then check their exports, but nothing is written into the game.
 - **Download a starter gs2d.json** gives a file to put in your game's folder and edit.
-- With a game open, a table shows what it reads, the contract version, where each kind is written (`{id}` is the asset's id) and by which tools, followed by what the game needs. The studio keeps it for every tool, even when it has problems, which are then listed one by one.
-- **Work files** (with a folder) lists the `.gs2dsprite`, `.gs2dlevel` and `.gs2dpack` files under the game's `workFiles` folder; a click opens one in its tool. LDtk projects (`.ldtk`) and Aseprite drawings (`.aseprite`, `.ase`) are listed too, and open in LDtk and Aseprite (see [Levels in LDtk](#levels-in-ldtk)). The buttons beside a file name the programs that open it: a drawing has **Open in Aseprite** and **Open in Pixel**.
-- **Check** (with a folder) goes through the game's files: every asset against its contract and what the game needs, and the clips in its Aseprite drawings. It names what is wrong with its file, and which clips are drawn but not packed yet, or nowhere. **Check again** repeats it after a change; `vp run game:check -- <game folder>` in the studio's folder does the same in a terminal.
-- **Read again** reads `gs2d.json` again after you edit it. **Close game** ends the game session (below); **Forget** removes the game from the studio (nothing on disk changes).
-- **Games opened before** lists the games the studio knows; a click opens one again.
+- The games you opened before are listed above; a click opens one again, and **Forget** takes it off the list (nothing on disk changes).
+
+## The game's window
+
+An open game fills the window: its files on the left, the game in the middle, the file you choose on the right. A narrow window puts the chosen file under the list, and a very narrow one switches between **Files** and **Game**.
+
+- **The files** are those under the game's `workFiles` folder (`.gs2dsprite`, `.gs2dlevel`, `.gs2dpack`, and Aseprite's `.aseprite` and `.ase`), and the LDtk projects of a game that reads them. Unsaved work comes first. A yellow dot marks a file with unsaved changes, a red one a file with a problem. **Find a file** shortens the list.
+- **New…** starts a sprite or a pack, and a level file (see [Levels in LDtk](#levels-in-ldtk)).
+- **The chosen file** shows its picture. A drawing plays its clips; click one to see it. A level file lists its levels. There is a button for each program that opens the file: a drawing has **Open in Aseprite** and **Open in Pixel**. A double-click on a file does what its first button does.
+- **In the middle** are pictures of the levels, drawings and packs until the game shows there (see [The dev server](#the-dev-server)).
+- **Changes** lists the work files and assets that change on disk, and which of them the running game was told about.
+- **Problems** is the check of the game's files: every asset against its contract and what the game needs, and the clips in its Aseprite drawings. It names what is wrong with its file, and which clips are drawn but not packed yet, or nowhere. It runs again when files change, or with **Check again**; `vp run game:check -- <game folder>` in the studio's folder does the same in a terminal.
+- **The menu under the game's name:** **Game details** shows what the game reads, the contract version, where each kind is written (`{id}` is the asset's id) and by which tools, and what the game needs. **Read again** reads `gs2d.json` and the files again. You can open another game here, and **Close game** ends the game session (below).
 - **Renaming a game:** change `game` in its `gs2d.json`. The studio knows the game by its folder, so your saved work and recent files stay with it.
 
 ## Working for a game (game sessions)
@@ -41,29 +49,28 @@ Only the kinds the game reads, and lets that tool write, are written. Images go 
 
 ## Levels in LDtk
 
-A game can read its levels straight from [LDtk](https://ldtk.io) projects. Say `"level": 2` under `contracts`, and keep the `.ldtk` files in the game's levels folder: saving in LDtk changes the game's file, with nothing to export. The start page lists them under **Work files**.
+A game can read its levels straight from [LDtk](https://ldtk.io) projects. Say `"level": 2` under `contracts`, and keep the `.ldtk` files in the game's levels folder: saving in LDtk changes the game's file, with nothing to export. The game's window lists them with its files.
 
-**New level file**, under **New** on the start page while such a game is open, writes a starting project into that folder (`level_1.ldtk`, then the next free number) with one empty level. It copies the layers, values, entities, fields and enums of the game's first LDtk project. A game without one gets the grids and entity types `requires` names, on 16 pixel cells; set sizes, colours and fields in LDtk. A game that only gave its `gs2d.json` gets the file as a download.
+**Level file**, under **New…** in such a game's window, writes a starting project into that folder (`level_1.ldtk`, then the next free number) with one empty level. It copies the layers, values, entities, fields and enums of the game's first LDtk project. A game without one gets the grids and entity types `requires` names, on 16 pixel cells; set sizes, colours and fields in LDtk. A game that only gave its `gs2d.json` gets the file as a download.
 
-A click on an LDtk or Aseprite file under **Work files** opens it in its program. Keep **Save levels to separate files** off in LDtk's project settings. For entities that stand between two cells, use a layer of their own with an offset of half a cell, so LDtk's grid lock lands between the cells.
+Keep **Save levels to separate files** off in LDtk's project settings. For entities that stand between two cells, use a layer of their own with an offset of half a cell, so LDtk's grid lock lands between the cells.
 
 ## The dev server
 
-A game with a `devServer` in its `gs2d.json` gets a **Dev server** section on the start page. **Start** runs the `dev` script of the game's `package.json`, or `start` without one, with the package manager the game uses (its `packageManager` field, or its lock file). The first time, the app shows the command and asks, since it runs the game's own code: only agree for a game you trust.
+With a `devServer` in the game's `gs2d.json`, **Start the game** runs the `dev` script of the game's `package.json`, or `start` without one, with the package manager the game uses (its `packageManager` field, or its lock file). The first time, the app shows the command and asks, since it runs the game's own code: only agree for a game you trust.
 
-While it runs, a link opens the game in your browser. **Stop** ends it, and so does closing the studio. When it stops, the last lines it wrote are shown. A server you started in a terminal isn't shown, and starting a second one may fail because its port is taken.
+The game then shows in the middle of the window, as soon as its server answers. **Stop** ends it, and so does closing the studio. What the server writes is under **Dev server**.
+
+A server you started yourself, for example in a terminal, is noticed too: **Show the game** shows the game from it, and **Hide** puts it away.
+
+The game keeps running while you draw and edit in the other windows, and shows what you save as far as its own hot reload does.
 
 ### Playing levels in the running game
 
-The start page can also talk to the game while it runs from its dev server. **Running game** says which level it plays, and **Play** beside an LDtk project under **Work files** starts one of its levels in the game from the beginning (with several levels, choose one first). A level the game can't play says why. This also works with a server you started yourself.
+The studio can talk to the game while it runs from its dev server, when the game is linked as below. **Play** beside a level of the chosen LDtk project starts it in the game from the beginning. A level the game can't play says why.
 
-### The game beside the start page
-
-**Show the game here**, under **Running game**, opens the game next to the start page. It waits until the dev server answers, so you can press it before **Start**. The game keeps running while you draw and edit in the other windows, and shows what you save as far as its own hot reload does.
-
-- **The level list** has every level of the game's LDtk projects and shows the one being played; choose another to play it. It's there for a game linked as below.
-- **Reload** starts the game again, **Close** puts it away.
-- **Drag the pane's left edge** to make it wider or narrower, or move it with the arrow keys once it has the focus. The width is remembered.
+- **The level list** over the game has every level of the game's LDtk projects and shows the one being played; choose another to play it, or **Restart level**.
+- **Reload** starts the game again.
 
 Links that ask for a new window open in your browser. A game that forbids being shown in a frame (an `X-Frame-Options` header) stays empty here; open it in the browser instead.
 
@@ -147,7 +154,7 @@ When you export in the **Game Studio 2D** format (Pixel, Packer) or with **Expor
 | `contracts` | The kinds the game reads and their version (1; levels can also be 2, for LDtk projects). Sounds list the optional features the game's sound engine plays: `harmonicWaves`, `envelope`, `noise`. The studio writes nothing else.                                                                                                                       |
 | `assets`    | Where each kind goes, relative to the game's folder: a folder, or `{ dir, file, tools }`. `file` is the file name with `{id}` (by default `{id}.sheet.json`, `{id}.animation.json`, `{id}.level.json` or `{id}.ldtk`, `{id}.sound.json`); `tools` the tools that may write it (`pixel`, `packer`, `levels`, `sound`; by default every tool that can). |
 | `workFiles` | Where the tools' work files (`.aseprite`, `.gs2dsprite`, `.gs2dlevel`, `.gs2dpack`) live in the game's repository.                                                                                                                                                                                                                                    |
-| `devServer` | The game's dev server on this computer, which the start page starts, and through which it plays levels in the running game (see [The dev server](#the-dev-server)).                                                                                                                                                                                   |
+| `devServer` | The game's dev server on this computer, which the studio starts, and through which it plays levels in the running game (see [The dev server](#the-dev-server)).                                                                                                                                                                                       |
 | `requires`  | What the game needs: animation `clips` (found in the sheets' frame names or in animation files), and for levels the `grids` with the value names each must have and the `entities` types a level may hold.                                                                                                                                            |
 
 Paths stay inside the game's folder: no drive letters, no leading `/` and no `..`. For a Vite game, prefer folders the game imports (for example `assets/` at its root, read with `import.meta.glob`) over `public/`: a game can't list what's in `public/`, and Vite reloads imported files in a running dev build, so **Send to game** shows up without a restart. The file's JSON schema is `gs2d.schema.json` in the studio's `packages/contracts/schemas/`.

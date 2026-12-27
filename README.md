@@ -32,7 +32,7 @@ For development, the same pages run in a browser. Start the studio with every to
 vp run dev
 ```
 
-and open http://localhost:3000/: the studio's start page, with unsaved work to continue, each tool's templates, everything saved in the studio and recent files. The tools are at `/pixel/`, `/levels/` and `/packer/`, the manual at `/docs/`, all on one site so they share your saved work. To build the whole site into `build/site/`:
+and open http://localhost:3000/: the studio's start page, with unsaved work, your games, new work and recent files; an open game gets a window with its files, the running game and its problems. The tools are at `/pixel/`, `/levels/` and `/packer/`, the manual at `/docs/`, all on one site so they share your saved work. To build the whole site into `build/site/`:
 
 ```bash
 vp run build:site
