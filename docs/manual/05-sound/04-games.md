@@ -5,7 +5,7 @@
 A sound can go to a game in two ways:
 
 - **Notes** (`.sound.json`): a small text file the game's own sound engine plays. The game can speed it up or change it while it runs. It needs an engine that reads these files.
-- **Audio** (`.wav`): the finished sound, which every engine plays. Loops are cut so that the end meets the start.
+- **Audio** (`.wav` or `.ogg`): the finished sound, which every engine plays. OGG files are about a tenth the size. Loops are cut so that the end meets the start; use WAV for them, because OGG changes the sound a little at its ends.
 
 **Export** in the toolbar writes either one to your disk. The work file (`.gs2dsound`) keeps the sound itself; games don't read it.
 
@@ -15,7 +15,8 @@ Open Sound from the game's window in the studio, and the list on the left shows 
 
 - A sound with a **work file** opens that.
 - A sound the game only has as **notes** opens as a copy. The first **Save** asks where its work file goes; keep it in the game's work files folder.
-- **Audio files** only play for now.
+- An **audio file** opens as a [recording](03-recordings.md), whole, to trim or cut. Its first **Save** asks for its work file too.
+- The sounds cut out of one recording are listed each by itself, and open the same work file.
 
 ## Saving into the game
 
@@ -29,4 +30,4 @@ The game says in its `gs2d.json` which files it reads, the one it likes best fir
 }
 ```
 
-Without `formats` it reads notes. **Written as** in the panel picks one for this sound; **What it reads** takes the first that can hold it. A sound may use things the game's engine can't play (a **Loudness** other than flat, or noise): the panel says so, and a game that also reads audio gets the audio file instead.
+Without `formats` it reads notes. **Written as** in the panel picks one for this sound; **What it reads** takes the first that can hold it. A recording stays audio when the game reads any, and becomes notes when it reads only those. A sound may use things the game's engine can't play (a **Loudness** other than flat, or noise): the panel says so, and a game that also reads audio gets the audio file instead.

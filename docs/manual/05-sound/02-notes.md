@@ -8,7 +8,7 @@
 
 With **Snap** on, pitches keep to the notes of a piano; hold **Alt** while you drag to go in between.
 
-The strip at the bottom shows the loudness of each note: drag a line up or down. The keyboard does it all too: `,` and `.` choose a note, the arrow keys move it, **Ctrl+D** repeats it after itself (see [Keyboard shortcuts](04-shortcuts.md)).
+The strip at the bottom shows the loudness of each note: drag a line up or down. The keyboard does it all too: `,` and `.` choose a note, the arrow keys move it, **Ctrl+D** repeats it after itself (see [Keyboard shortcuts](05-shortcuts.md)).
 
 The wheel goes along the sound, **Ctrl** and the wheel zoom, and **Fit** (F) shows all of it.
 

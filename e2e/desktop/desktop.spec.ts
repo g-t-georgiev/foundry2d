@@ -14,6 +14,7 @@ import { readAseprite, readAsepriteLayers, writeAseprite } from "../../packages/
 import { gs2dStudioLink } from "../../packages/workspace/vite/studioLink";
 import { connectAgent } from "../../apps/mcp/tests/agent";
 import { runOption } from "../helpers";
+import { encodeWav } from "../../apps/sound/src/audio/wav";
 
 const EXE = "apps/desktop/src-tauri/target/debug/gs2d-studio.exe";
 
@@ -483,6 +484,34 @@ test("a game's sound is opened, changed and saved back into the game", async () 
     .toMatchObject(sweep(440));
   // The game's window lists the work file.
   await expect(hub.locator('.tree-file[data-id="art/Coin.gs2dsound"]')).toBeVisible();
+});
+
+test("a recording in the game is trimmed and written back as OGG", async () => {
+  const wanted = JSON.parse(manifest("http://localhost:4998")) as {
+    contracts: object;
+    assets: object;
+  };
+  Object.assign(wanted.contracts, { sound: { version: 1, formats: ["ogg", "wav"] } });
+  Object.assign(wanted.assets, { sound: "sounds" });
+  writeFileSync(join(game, "gs2d.json"), JSON.stringify(wanted));
+  mkdirSync(join(game, "sounds"));
+  const samples = Float32Array.from({ length: 48_000 }, (_, i) => 0.5 * Math.sin(i / 17));
+  writeFileSync(join(game, "sounds/hit.wav"), encodeWav([samples], 48_000));
+
+  const hub = await start();
+  await openGame(hub);
+  await hub.locator("#toolLinks").getByRole("link", { name: "Sound" }).click();
+  const sound = await windowAt(at("sound", "desk"));
+  await toolReady(sound);
+  await sound.locator('[data-id="hit"]').click();
+  const begins = sound.getByLabel("Starts at (s)", { exact: true });
+  await begins.fill("0.5");
+  await begins.press("Enter");
+  answer(join(game, "art"));
+  await sound.keyboard.press("Control+s");
+  await expect(sound.locator("#statMessage")).toContainText("sounds/hit.ogg", { timeout: 5_000 });
+  expect(readFileSync(join(game, "sounds/hit.ogg")).toString("latin1", 0, 4)).toBe("OggS");
+  await expect(hub.locator('.tree-file[data-id="art/hit.gs2dsound"]')).toBeVisible();
 });
 
 test("a game that is renamed keeps its work, its open tools and its place in the list", async () => {

@@ -5,7 +5,7 @@ import {
   type GameManifest,
   type SoundAsset,
 } from "@gs2d/contracts";
-import type { Storage } from "@gs2d/core";
+import { createZip, dataUrlToBytes, type Storage } from "@gs2d/core";
 import {
   bindProjectBrowser,
   SplitButtonEvents,
@@ -24,19 +24,45 @@ import {
   ProjectSession,
   sendToGame,
 } from "@gs2d/workspace";
+import { Analyst } from "./analysis/Analyst";
+import type { Analysis } from "./analysis/analyzer";
+import { cutOut, decodeAudio, mixed, openAudio, Recordings, secondsOf } from "./audio/audioFile";
+import { canEncodeOgg, encodeOgg } from "./audio/ogg";
 import { Player } from "./audio/Player";
-import { render, type Rendered } from "./audio/render";
+import { render, SAMPLE_RATE, type Rendered } from "./audio/render";
 import { peakOf } from "./audio/wav";
-import { exportFile, FORMAT_NAMES, gameFiles, type Format } from "./export";
 import {
+  exportFiles,
+  featuresOf,
+  FORMAT_NAMES,
+  gameFiles,
+  playable,
+  type Format,
+  type Maker,
+} from "./export";
+import {
+  cutId,
   fromGameSound,
   fromSoundFile,
+  idOf,
+  recordingWork,
   SOUND_EXTENSION,
   SOUND_MIME,
   SoundFormatError,
+  StoredAudio,
   toSoundFile,
 } from "./io/soundFile";
 import { bindKeys } from "./keys";
+import {
+  changeCut,
+  cutAt,
+  cutUnder,
+  joinCuts,
+  moveEdge,
+  splitCut,
+  whole,
+  type Recording,
+} from "./model/recording";
 import {
   addNotes,
   basisOf,
@@ -58,15 +84,18 @@ import { SoundProject, type SoundWork } from "./model/SoundProject";
 import { TEMPLATES } from "./templates";
 import { GameSounds, type GameSound } from "./ui/GameSounds";
 import { Panel } from "./ui/Panel";
-import { drawPicture } from "./ui/picture";
+import { drawPicture, drawRecording } from "./ui/picture";
+import type { Finding } from "./ui/recordingPanel";
+import { RecordingView } from "./ui/RecordingView";
 import { Timeline, type TimelineTool } from "./ui/Timeline";
 
 const $ = <T extends Element = HTMLElement>(selector: string) =>
   document.querySelector<T>(selector)!;
 
+/** Longer parts of a recording aren't listened to for notes unasked, in seconds. */
+const LONGEST_NOTES = 60;
+
 const fresh = (): SoundWork => ({ sound: TEMPLATES[0].sound, output: "game" });
-/** The file name a sound's name gives. */
-const idOf = (name: string) => safeId(name.toLowerCase());
 
 /** Composition root of Sound. */
 export default class Application {
@@ -84,7 +113,29 @@ export default class Application {
   readonly muted = new Set<number>();
   readonly solo = new Set<number>();
 
+  /** The chosen cut of the open recording; -1 for none. */
+  cut = -1;
+  heardNotes: Analysis | null = null;
+  finding: Finding = { silence: null, pause: 85 };
+
+  private readonly recordings = new Recordings();
+  private readonly analyst = new Analyst();
+  private readonly maker: Maker = {
+    render: (sound) => render(sound),
+    heard: (recording) => this.recordings.heard(recording),
+    notes: async (heard, name) =>
+      (await this.analyst.notes(mixed(heard), heard.sampleRate, name)).asset,
+    ogg: encodeOgg,
+    canOgg: canEncodeOgg,
+  };
+  /** The open recording's samples, both ears mixed; `null` until they are read. */
+  private heard: { audio: string; samples: Float32Array } | null = null;
+  /** Which part of the recording `heardNotes` are of. */
+  private notesOf = "";
+  private notesTimer: ReturnType<typeof setTimeout> | undefined;
+
   private readonly timeline: Timeline;
+  private readonly waveform: RecordingView;
   private readonly panel: Panel;
   private readonly sounds: GameSounds;
   /** The open game's gs2d.json, when there is one. */
@@ -104,6 +155,11 @@ export default class Application {
   constructor(storage: Storage) {
     const { project } = this;
     this.timeline = new Timeline($<HTMLCanvasElement>("#timeline"), this);
+    this.waveform = new RecordingView(
+      $<HTMLCanvasElement>("#waveform"),
+      $<HTMLCanvasElement>("#heardNotes"),
+      this
+    );
     this.panel = new Panel($("#panel"), this);
     this.sounds = new GameSounds($("#gameSoundsPane"), {
       storage,
@@ -111,6 +167,7 @@ export default class Application {
       play: (sound) => void this.playAside(sound),
     });
 
+    const stored = new StoredAudio(storage.assets);
     this.session = new ProjectSession({
       app: "sound",
       game: addressGameId(location.search),
@@ -121,9 +178,11 @@ export default class Application {
         mimeType: SOUND_MIME,
         extensions: [SOUND_EXTENSION],
       },
-      serialize: () => toSoundFile({ sound: project.sound, output: project.output }),
+      serialize: () => toSoundFile(project.work),
+      toStored: stored.toStored,
+      fromStored: stored.fromStored,
       getName: () => project.name,
-      thumbnail: () => drawPicture(project.sound, 160, 100).toDataURL("image/png"),
+      thumbnail: () => this.picture()?.toDataURL("image/png"),
       saveStartIn: () => gameWorkFolder(storage),
       onChange: (state) => {
         const where = state.fileName ?? (state.libraryId ? "studio library" : "not saved yet");
@@ -175,7 +234,21 @@ export default class Application {
   }
 
   get gameReads(): string | null {
-    return this.manifest && readsOf(this.manifest, this.project.sound);
+    const { sound, recording } = this.project;
+    return this.manifest && readsOf(this.manifest, recording ? null : sound);
+  }
+
+  /** How long the open sound or recording is, in seconds. */
+  private get length(): number {
+    return this.project.recording?.seconds ?? durationOf(this.project.sound);
+  }
+
+  private picture(): HTMLCanvasElement | undefined {
+    const { recording, sound } = this.project;
+    if (!recording) return drawPicture(sound, 160, 100);
+    return this.heard?.audio === recording.audio
+      ? drawRecording(recording, this.heard.samples, 160, 100)
+      : undefined;
   }
 
   get snap(): boolean {
@@ -189,24 +262,26 @@ export default class Application {
     this.player.stop();
     this.selection = [];
     this.track = 0;
-    this.cue = 0;
+    this.cue = work.recording?.cuts[0]?.start ?? 0;
+    this.cut = 0;
     this.muted.clear();
     this.solo.clear();
     this.project.load(work);
     this.loading = false;
-    this.timeline.setHead(0);
-    this.timeline.fit();
+    this.showHead(this.cue);
+    this.fit();
   }
 
   private onChanged(): void {
     const { project } = this;
-    const { sound } = project;
+    const { sound, recording } = project;
+    $("#recording").hidden = $("#cutTools").hidden = !recording;
+    $("#timelineBox").hidden = $("#tools").hidden = recording !== null;
+    if (recording) return this.onRecordingChanged(recording);
     this.selection = this.selection.filter((ref) => noteAt(sound, ref));
     const tracks = tracksOf(sound);
     this.track = Math.min(this.track, Math.max(0, tracks.length - 1));
-    if (!this.loading && !project.dragging) this.session.markDirty();
-    const name = $<HTMLInputElement>("#projectName");
-    if (document.activeElement !== name) name.value = project.name;
+    this.showWork();
     const notes = tracks.reduce((sum, t) => sum + t.events.length, 0);
     const siren = kindOf(sound) === "siren";
     $("#statNotes").textContent = siren
@@ -216,7 +291,6 @@ export default class Application {
     for (const button of document.querySelectorAll<HTMLButtonElement>("[data-tool]")) {
       button.disabled = siren;
     }
-    if (!this.player.playing) this.showTime(this.cue);
     this.sounds.setCurrent(safeId(sound.id));
     this.panel.render();
     this.timeline.update();
@@ -224,13 +298,184 @@ export default class Application {
     this.session.refresh();
   }
 
+  /** What every change of the open work asks for. */
+  private showWork(): void {
+    const { project } = this;
+    if (!this.loading && !project.dragging) this.session.markDirty();
+    const name = $<HTMLInputElement>("#projectName");
+    if (document.activeElement !== name) name.value = project.name;
+    if (!this.player.playing) this.showTime(this.cue);
+  }
+
   private rename(name: string): void {
-    const { sound } = this.project;
+    const { sound, recording } = this.project;
     const next = name.trim();
     if (!next || next === sound.name) return;
     // The file's name follows, until it was given one of its own.
     const id = sound.id === idOf(sound.name) ? idOf(next) : sound.id;
-    this.project.edit("Rename the sound", { ...sound, name: next, id });
+    // A recording that is one sound has one name.
+    const one = recording?.cuts.length === 1 && recording.cuts[0].name === sound.name;
+    this.project.change("Rename the sound", {
+      sound: { ...sound, name: next, id },
+      ...(one ? { recording: changeCut(recording, 0, { name: next }) } : {}),
+    });
+  }
+
+  // ------------------------------------------------------------------ a recording
+
+  private onRecordingChanged(recording: Recording): void {
+    this.selection = [];
+    this.cut = Math.min(this.cut, recording.cuts.length - 1);
+    this.showWork();
+    const ticked = recording.cuts.filter((c) => c.on).length;
+    $("#statNotes").textContent =
+      `Recording, ${recording.seconds.toFixed(1)} s, ${ticked} sound${ticked === 1 ? "" : "s"}`;
+    $("#statLoud").hidden = true;
+    clearTimeout(this.renderTimer);
+    this.renderRun++;
+    this.rendered = null;
+    if (this.heard?.audio !== recording.audio) void this.readRecording(recording);
+    this.showCut();
+    this.session.refresh();
+  }
+
+  private async readRecording(recording: Recording): Promise<void> {
+    this.heard = null;
+    this.heardNotes = null;
+    this.waveform.setAudio(null);
+    try {
+      const heard = await this.recordings.heard(recording);
+      if (this.project.recording?.audio !== recording.audio) return;
+      this.heard = { audio: recording.audio, samples: mixed(heard) };
+      this.waveform.setAudio({ samples: this.heard.samples, sampleRate: heard.sampleRate });
+      this.listenSoon();
+    } catch (error) {
+      this.notify((error as Error).message, 8000);
+    }
+  }
+
+  chooseCut(index: number): void {
+    const { recording } = this.project;
+    const cut = recording?.cuts[index];
+    this.cut = cut ? index : -1;
+    if (cut && !this.project.dragging) this.seek(cut.start);
+    this.showCut();
+  }
+
+  private showCut(): void {
+    const { recording } = this.project;
+    const cut = recording?.cuts[this.cut];
+    this.sounds.setCurrent(cut ? cutId(cut.name) : "");
+    $<HTMLButtonElement>('[data-command="join"]').disabled = !recording?.cuts[this.cut + 1] || !cut;
+    $("#notesTitle").textContent = cut
+      ? `${cut.name}: the pitch heard in it (grey) and the notes made from it`
+      : "Choose a part to see its notes.";
+    this.listenSoon();
+    this.panel.render();
+    this.waveform.draw();
+  }
+
+  /** Finds the chosen cut's notes, once it stays the same for a moment. */
+  private listenSoon(): void {
+    const { recording } = this.project;
+    const cut = recording?.cuts[this.cut];
+    const wanted = cut ? `${cut.start}-${cut.end}` : "";
+    if (this.notesOf === wanted && this.heardNotes) return;
+    this.notesOf = wanted;
+    this.heardNotes = null;
+    clearTimeout(this.notesTimer);
+    if (!recording || !cut || cut.end - cut.start > LONGEST_NOTES) return;
+    this.notesTimer = setTimeout(() => {
+      void this.listen(recording, cut.name).then(
+        (notes) => {
+          const { recording: now } = this.project;
+          if (this.notesOf !== wanted || now?.audio !== recording.audio) return;
+          this.heardNotes = notes;
+          this.panel.render();
+          this.waveform.draw();
+        },
+        (error: Error) => this.notify(`Its notes can't be heard: ${error.message}`, 5000)
+      );
+    }, 250);
+  }
+
+  private async listen(recording: Recording, name: string): Promise<Analysis> {
+    const cut = recording.cuts.find((c) => c.name === name)!;
+    const heard = cutOut(await this.recordings.heard(recording), recording, cut);
+    return this.analyst.notes(mixed(heard), heard.sampleRate, { id: cutId(name), name });
+  }
+
+  get tooLongForNotes(): boolean {
+    const cut = this.project.recording?.cuts[this.cut];
+    return cut !== undefined && cut.end - cut.start > LONGEST_NOTES;
+  }
+
+  playCut(index: number): void {
+    this.chooseCut(index);
+    void this.play();
+  }
+
+  playNotes(): void {
+    if (!this.heardNotes) return;
+    const { asset } = this.heardNotes;
+    void this.playOther(asset.name, () => render(asset));
+  }
+
+  editNotes(): void {
+    const { heardNotes, manifest } = this;
+    const cut = this.project.recording?.cuts[this.cut];
+    if (!heardNotes || !cut) return;
+    // Named as the cut is now; without what the game's engine can't play.
+    const named = { ...heardNotes.asset, id: cutId(cut.name), name: cut.name };
+    const sound = manifest ? playable(named, featuresOf(manifest)) : named;
+    this.files.startFrom({ sound, output: "game" }, `The notes of ${cut.name}`);
+  }
+
+  private async spansOf({ audio }: Recording) {
+    const heard = this.heard;
+    if (heard?.audio !== audio) return null;
+    const { silence, pause } = this.finding;
+    return this.analyst.find(heard.samples, SAMPLE_RATE, {
+      minSilenceGapMs: pause,
+      adaptiveGate: silence === null,
+      ...(silence === null ? {} : { silenceThresholdDbfs: silence }),
+    });
+  }
+
+  findSounds(): void {
+    const { recording, name } = this.project;
+    if (!recording) return;
+    void this.spansOf(recording).then((spans) => {
+      if (!spans || this.project.recording !== recording) return;
+      if (!spans.length) return this.notify("Nothing but silence was found.", 4000);
+      this.project.editRecording("Find sounds", cutAt(recording, spans, name));
+      this.chooseCut(0);
+      this.notify(`${spans.length} sound${spans.length === 1 ? "" : "s"} found`, 4000);
+    });
+  }
+
+  asOne(): void {
+    const { recording, name } = this.project;
+    if (!recording) return;
+    const { audio, seconds } = recording;
+    this.project.editRecording("Take it as one sound", whole(audio, seconds, name));
+    this.chooseCut(0);
+  }
+
+  private split(): void {
+    const { recording } = this.project;
+    const next = recording && splitCut(recording, this.cue);
+    if (next) {
+      this.project.editRecording("Cut in two", next);
+      this.cut = cutUnder(next, this.cue + 0.001);
+      this.showCut();
+    } else if (recording) this.notify("Put the red line inside a sound first.", 4000);
+  }
+
+  private join(): void {
+    const { recording } = this.project;
+    if (recording && this.cut >= 0)
+      this.project.editRecording("Join sounds", joinCuts(recording, this.cut));
   }
 
   // ------------------------------------------------------------------ the notes
@@ -271,10 +516,20 @@ export default class Application {
   }
 
   seek(seconds: number): void {
-    this.cue = Math.min(seconds, durationOf(this.project.sound));
-    this.timeline.setHead(this.cue);
+    this.cue = Math.min(seconds, this.length);
+    this.showHead(this.cue);
     this.showTime(this.cue);
     if (this.player.playing && !this.aside) void this.play();
+  }
+
+  private showHead(at: number): void {
+    if (this.project.recording) this.waveform.setHead(at);
+    else this.timeline.setHead(at);
+  }
+
+  private fit(): void {
+    if (this.project.recording) this.waveform.fit();
+    else this.timeline.fit();
   }
 
   describe(text: string): void {
@@ -301,6 +556,12 @@ export default class Application {
 
   private step(by: number): void {
     const { notes } = this;
+    const { recording } = this.project;
+    if (recording) {
+      const next = this.cut < 0 ? 0 : this.cut + by;
+      if (recording.cuts[next]) this.chooseCut(next);
+      return;
+    }
     const [now] = this.selection;
     const at = now ? notes.findIndex((n) => n.track === now.track && n.note === now.note) : -1;
     const next = at < 0 ? (by > 0 ? 0 : notes.length - 1) : at + by;
@@ -308,7 +569,14 @@ export default class Application {
   }
 
   private nudge(time: number, semitones: number): void {
-    const { sound } = this.project;
+    const { sound, recording } = this.project;
+    const cut = recording?.cuts[this.cut];
+    if (recording && cut && time) {
+      // Shift, which makes notes go further, moves a cut's end.
+      const edge = Math.abs(time) > 1 ? "end" : "start";
+      const to = cut[edge] + Math.sign(time) / 100;
+      this.project.editRecording(`Move the ${edge}`, moveEdge(recording, this.cut, edge, to));
+    }
     if (!this.selection.length) return;
     const basis = basisOf(sound);
     const starts = this.selection.map((s) => startOf(noteAt(sound, s), basis));
@@ -324,6 +592,7 @@ export default class Application {
   }
 
   private removeSelected(): void {
+    if (this.project.recording) return this.waveform.remove();
     if (!this.selection.length) return;
     const gone = this.selection;
     this.selection = [];
@@ -360,9 +629,10 @@ export default class Application {
       void this.samples().then(
         (made) => {
           if (!made) return;
-          $("#statLoud").hidden = peakOf(made.samples) <= 1.0005;
+          $("#statLoud").hidden = peakOf(made.channels) <= 1.0005;
           const at = this.player.position;
-          if (at !== null && !this.aside) this.player.play(made, this.loop || made.loops, at);
+          if (at !== null && !this.aside)
+            this.player.play(made, { loop: this.loop || made.loops, from: at });
         },
         (error: Error) => this.notify(error.message, 5000)
       );
@@ -373,19 +643,27 @@ export default class Application {
   private async samples(): Promise<Rendered | null> {
     if (this.rendered) return this.rendered;
     const run = this.renderRun;
-    const { sound } = this.project;
+    const { sound, recording } = this.project;
+    if (recording) return this.recordings.heard(recording);
     const silent = new Set(tracksOf(sound).flatMap((_, i) => (this.isSilent(i) ? [i] : [])));
     const made = await render(sound, silent);
     if (run !== this.renderRun) return null;
     return (this.rendered = made);
   }
 
-  private async play(): Promise<void> {
+  private async play(from = this.cue): Promise<void> {
     try {
       const made = await this.samples();
       if (!made) return;
       this.aside = false;
-      this.player.play(made, this.loop || made.loops, this.cue);
+      const cut = this.project.recording?.cuts[this.cut];
+      // From the red line; inside the chosen cut, up to its end.
+      const inside = cut && from >= cut.start && from < cut.end;
+      this.player.play(made, {
+        loop: this.loop || made.loops,
+        from,
+        ...(inside ? { start: cut.start, end: cut.end } : {}),
+      });
       this.showPlaying();
     } catch (error) {
       this.notify(`It can't be played: ${(error as Error).message}`, 5000);
@@ -398,16 +676,24 @@ export default class Application {
   }
 
   /** Plays a sound of the list without opening it. */
-  private async playAside(sound: GameSound): Promise<void> {
+  private playAside({ id, sound, handle, cut }: GameSound): Promise<void> {
+    return this.playOther(id, async () => {
+      if (sound) return render(sound);
+      const file = await handle.getFile();
+      if (!cut) return decodeAudio(new Uint8Array(await file.arrayBuffer()));
+      const { recording } = fromSoundFile(JSON.parse(await file.text()));
+      return cutOut(await decodeAudio(dataUrlToBytes(recording!.audio).bytes), recording!, cut);
+    });
+  }
+
+  private async playOther(name: string, make: () => Promise<Rendered>): Promise<void> {
     try {
-      const made = sound.sound
-        ? await render(sound.sound)
-        : await decoded(await (await sound.handle.getFile()).arrayBuffer());
+      const made = await make();
       this.aside = true;
-      this.player.play(made, made.loops);
+      this.player.play(made, { loop: made.loops });
       this.showPlaying();
     } catch (error) {
-      this.notify(`${sound.id} can't be played: ${(error as Error).message}`, 5000);
+      this.notify(`${name} can't be played: ${(error as Error).message}`, 5000);
     }
   }
 
@@ -415,14 +701,14 @@ export default class Application {
     const { playing } = this.player;
     $("#playButton").textContent = playing ? "Stop" : "Play";
     if (!playing) {
-      this.timeline.setHead(this.cue);
+      this.showHead(this.cue);
       this.showTime(this.cue);
       return;
     }
     const follow = () => {
       const at = this.player.position;
       if (at === null || this.aside) return;
-      this.timeline.setHead(at);
+      this.showHead(at);
       this.showTime(at);
       requestAnimationFrame(follow);
     };
@@ -430,26 +716,34 @@ export default class Application {
   }
 
   private showTime(at: number): void {
-    const length = durationOf(this.project.sound);
-    $("#time").textContent = `${at.toFixed(2)} / ${length.toFixed(2)} s`;
+    $("#time").textContent = `${at.toFixed(2)} / ${this.length.toFixed(2)} s`;
   }
 
   private toggleLoop(): void {
     this.loop = !this.loop;
     $("#loopButton").setAttribute("aria-pressed", String(this.loop));
-    if (this.player.playing && !this.aside) this.renderSoon();
+    if (!this.player.playing || this.aside) return;
+    if (this.project.recording) void this.play(this.player.position ?? this.cue);
+    else this.renderSoon();
   }
 
   // ------------------------------------------------------------------ files
 
   /** Opens a sound of the game: its work file, or a new one from what the game reads. */
   private async openGameSound(found: GameSound): Promise<void> {
-    if (found.from === "work") return this.files.openHandle(found.handle);
-    if (found.from === "audio") {
-      this.notify(`${found.path} is audio: it has no notes to change.`, 5000);
-      return this.playAside(found);
+    if (found.from === "work") {
+      await this.files.openHandle(found.handle);
+      const cuts = this.project.recording?.cuts ?? [];
+      const cut = found.cut ? cuts.findIndex((c) => c.name === found.cut!.name) : -1;
+      if (cut >= 0) this.chooseCut(cut);
+      return;
     }
     try {
+      if (found.from === "audio") {
+        // The game has it as one sound: cutting it up is for the user to ask for.
+        await this.startFromAudio(await found.handle.getFile(), found.id, found.path, false);
+        return;
+      }
       this.startFromGame(await (await found.handle.getFile()).text(), found.path);
     } catch (error) {
       this.notify(`${found.path}: ${(error as Error).message}`, 5000);
@@ -460,9 +754,26 @@ export default class Application {
     this.files.startFrom(fromGameSound(text), `Opened a copy of ${path}`);
   }
 
+  /** Opens an audio file as a recording; `find` cuts it where it is silent. */
+  private async startFromAudio(file: Blob, name: string, path: string, find = true): Promise<void> {
+    const { audio, heard } = await openAudio(file);
+    this.recordings.know(audio, heard);
+    let recording = whole(audio, secondsOf(heard), name);
+    if (find) {
+      const spans = await this.analyst.find(mixed(heard), heard.sampleRate, {});
+      if (spans.length > 1) recording = cutAt(recording, spans, name);
+    }
+    const { length } = recording.cuts;
+    this.files.startFrom(
+      recordingWork(recording, name),
+      length > 1 ? `Opened a copy of ${path}: ${length} sounds found` : `Opened a copy of ${path}`
+    );
+  }
+
   private async importFile(file: File): Promise<void> {
     try {
-      this.startFromGame(await file.text(), file.name);
+      if (/\.json$/i.test(file.name)) this.startFromGame(await file.text(), file.name);
+      else await this.startFromAudio(file, file.name.replace(/\.\w+$/, ""), file.name);
     } catch (error) {
       this.notify(`${file.name}: ${(error as Error).message}`, 5000);
     }
@@ -474,7 +785,11 @@ export default class Application {
    */
   private async save(): Promise<void> {
     const { fileName, libraryId } = this.session.state;
-    if (this.sounds.needsWorkFile(safeId(this.project.sound.id)) && !fileName && !libraryId)
+    const { sound, recording } = this.project;
+    const ids = recording
+      ? recording.cuts.filter((c) => c.on).map((c) => cutId(c.name))
+      : [safeId(sound.id)];
+    if (ids.some((id) => this.sounds.needsWorkFile(id)) && !fileName && !libraryId)
       await this.files.saveAs();
     else await this.files.save();
   }
@@ -490,17 +805,27 @@ export default class Application {
         void this.sounds.refresh();
         return;
       }
-      const { name, mime, bytes } = await exportFile(this.project.sound, output as Format, render);
-      downloadBlob(new Blob([bytes], { type: mime }), name);
-      this.notify(`Exported ${name}`, 4000);
+      const files = await exportFiles(this.project.work, output as Format, this.maker);
+      const [{ name, mime, bytes }] = files;
+      if (files.length === 1) {
+        downloadBlob(new Blob([bytes], { type: mime }), name);
+        this.notify(`Exported ${name}`, 4000);
+        return;
+      }
+      const zip = createZip(files.map((f) => ({ name: f.name, data: f.bytes })));
+      const zipName = `${idOf(this.project.name)}.zip`;
+      downloadBlob(
+        new Blob([zip as Uint8Array<ArrayBuffer>], { type: "application/zip" }),
+        zipName
+      );
+      this.notify(`Exported ${files.length} sounds as ${zipName}`, 4000);
     } catch (error) {
       this.notify(`Export failed: ${(error as Error).message}`, 8000);
     }
   }
 
   private gameFiles(manifest: GameManifest) {
-    const { sound, output } = this.project;
-    return gameFiles(manifest, { sound, output }, render);
+    return gameFiles(manifest, this.project.work, this.maker);
   }
 
   private notify(message: string, timeout = 2500): void {
@@ -518,7 +843,9 @@ export default class Application {
       save: () => this.save(),
       undo: () => this.history.undo(),
       redo: () => this.history.redo(),
-      fit: () => this.timeline.fit(),
+      fit: () => this.fit(),
+      split: () => this.split(),
+      join: () => this.join(),
     };
     for (const button of document.querySelectorAll<HTMLElement>("[data-command]")) {
       button.addEventListener("click", () => void commands[button.dataset.command!]?.());
@@ -576,14 +903,17 @@ export default class Application {
       setTool: (tool) => this.setTool(tool),
       selectAll: () => this.select(this.notes),
       cancel: () => {
-        if (!this.timeline.cancel()) this.select([]);
+        if (this.project.recording) this.waveform.cancel();
+        else if (!this.timeline.cancel()) this.select([]);
       },
       remove: () => this.removeSelected(),
       duplicate: () => this.duplicate(),
       nudge: (time, semitones) => this.nudge(time, semitones),
       step: (by) => this.step(by),
-      fit: () => this.timeline.fit(),
-      zoom: (by) => this.timeline.zoom(by),
+      split: () => this.split(),
+      join: () => this.join(),
+      fit: () => this.fit(),
+      zoom: (by) => (this.project.recording ? this.waveform : this.timeline).zoom(by),
     });
     window.addEventListener("keydown", (ev) => {
       // Space presses the button that has the keyboard, as everywhere.
@@ -625,23 +955,11 @@ export default class Application {
 }
 
 /** What a game reads, and whether it plays this sound's notes. */
-function readsOf(manifest: GameManifest, sound: SoundAsset): string {
+function readsOf(manifest: GameManifest, sound: SoundAsset | null): string {
   const { game } = manifest;
   if (!assetPlace(manifest, "sound")) return `${game} doesn't read sounds yet (gs2d.json).`;
   const reads = soundFormats(manifest).map((f) => FORMAT_NAMES[f]);
-  const ready = forGame(sound);
+  const ready = sound && forGame(sound);
   const problems = ready ? soundProblems(manifest, ready) : [];
   return [`${game} reads ${reads.join(", ")}.`, ...problems].join(" ");
-}
-
-/** An audio file's samples, both ears mixed. */
-async function decoded(bytes: ArrayBuffer): Promise<Rendered> {
-  const audio = await new OfflineAudioContext(1, 1, 48_000).decodeAudioData(bytes);
-  const samples = new Float32Array(audio.length);
-  for (let channel = 0; channel < audio.numberOfChannels; channel++) {
-    audio.getChannelData(channel).forEach((v, i) => {
-      samples[i] += v / audio.numberOfChannels;
-    });
-  }
-  return { samples, sampleRate: audio.sampleRate, loops: false };
 }

@@ -8,7 +8,8 @@ import {
   type FileHandleLike,
   type GameFolder,
 } from "@gs2d/workspace";
-import { fromGameSound, fromSoundFile, SOUND_EXTENSION } from "../io/soundFile";
+import { fromGameSound, fromSoundFile, cutId, SOUND_EXTENSION } from "../io/soundFile";
+import type { Cut } from "../model/recording";
 import { durationOf, safeId } from "../model/sound";
 import { whenCalm } from "./calm";
 import { button } from "./fields";
@@ -20,9 +21,20 @@ export interface GameSound {
   path: string;
   handle: FileHandleLike;
   from: "work" | "notes" | "audio";
-  /** Its notes; `null` for audio files. */
+  /** Its notes; `null` for audio files and recordings. */
   sound: SoundAsset | null;
+  /** The cut of the work file's recording that it is. */
+  cut?: Cut;
 }
+
+const lengthOf = ({ sound, cut }: GameSound) =>
+  cut
+    ? `${(cut.end - cut.start).toFixed(1)} s`
+    : !sound
+      ? "audio"
+      : sound.kind === "loop"
+        ? "loop"
+        : `${durationOf(sound).toFixed(1)} s`;
 
 export interface GameSoundsHost {
   readonly storage: Storage;
@@ -71,7 +83,15 @@ async function soundsOf(game: GameFolder): Promise<GameSound[]> {
   const works = await listWorkFiles(game, (n) => n.toLowerCase().endsWith(SOUND_EXTENSION), 5);
   for (const { path, handle } of works) {
     try {
-      const { sound } = fromSoundFile(JSON.parse(await (await handle.getFile()).text()));
+      const { sound, recording } = fromSoundFile(JSON.parse(await (await handle.getFile()).text()));
+      if (recording) {
+        // Every cut of it is a sound of the game.
+        for (const cut of recording.cuts) {
+          const id = cutId(cut.name);
+          if (cut.on) found.set(id, { id, path, handle, from: "work", sound: null, cut });
+        }
+        continue;
+      }
       const id = safeId(sound.id);
       found.set(id, { id, path, handle, from: "work", sound });
     } catch {
@@ -116,7 +136,7 @@ export class GameSounds {
 
   /** Whether the game has this sound, but no work file of it. */
   needsWorkFile(id: string): boolean {
-    return this.sounds.some((s) => s.id === id && s.from === "notes");
+    return this.sounds.some((s) => s.id === id && s.from !== "work");
   }
 
   /** Marks the sound that is open. */
@@ -185,11 +205,7 @@ export class GameSounds {
             { className: "sound-open", title: s.path },
             el("span", { className: "sound-name", textContent: s.id }),
             el("small", {
-              textContent: !s.sound
-                ? "audio"
-                : s.sound.kind === "loop"
-                  ? "loop"
-                  : `${durationOf(s.sound).toFixed(1)} s`,
+              textContent: lengthOf(s),
             })
           );
           open.dataset.id = s.id;

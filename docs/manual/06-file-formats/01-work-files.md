@@ -6,7 +6,7 @@ Work files keep everything needed to continue editing. Pixel saves drawings as [
 | ------ | ------------- | ---------------------------------- | ------------- | ------- |
 | Pixel  | `.gs2dsprite` | `application/vnd.gs2d.sprite+json` | `gs2d.sprite` | 2       |
 | Packer | `.gs2dpack`   | `application/vnd.gs2d.pack+json`   | `gs2d.pack`   | 1       |
-| Sound  | `.gs2dsound`  | `application/vnd.gs2d.sound+json`  | `gs2d.sound`  | 1       |
+| Sound  | `.gs2dsound`  | `application/vnd.gs2d.sound+json`  | `gs2d.sound`  | 1, 2    |
 
 Files from before Game Studio 2D (named Foundry2D then: `.f2dsprite`, `.f2dpack`, and the even older `.f2d.json`) still open; saving writes the new names. Their `format` ids were `foundry2d.pixel` and `foundry2d.pack`. Every file can also carry an `editor` block with the view state (camera, tool…); it is restored on open and safe to ignore.
 
@@ -110,4 +110,25 @@ Sprites keep their original files as data URLs, so saving never recompresses the
 ```
 
 - `sound` is what the game's `.sound.json` holds, except that a track may be empty while it is worked on. A `sweep` is a note's pitch over its time: pairs of seconds from its start, and hertz.
-- `output` is the file the game gets: `game` (what its `gs2d.json` prefers), `json` or `wav`.
+- `output` is the file the game gets: `game` (what its `gs2d.json` prefers), `json`, `wav` or `ogg`.
+
+A recording is kept in version 2, with `recording` instead of `sound`:
+
+```json
+{
+  "format": "gs2d.sound",
+  "version": 2,
+  "name": "take",
+  "output": "game",
+  "recording": {
+    "audio": "data:audio/wav;base64,…",
+    "seconds": 2,
+    "cuts": [
+      { "name": "coin", "start": 0.3, "end": 0.8, "on": true },
+      { "name": "jump", "start": 1.2, "end": 1.7, "on": false }
+    ]
+  }
+}
+```
+
+- `audio` is the opened file, unchanged. `cuts` are the sounds in it, in time order and never overlapping, in seconds; those that are `on` are exported, each under its name.

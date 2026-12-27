@@ -31,9 +31,9 @@ import type { SoundOutput, SoundProject } from "../model/SoundProject";
 import { whenCalm } from "./calm";
 import { button, choiceField, numberField, section, textField } from "./fields";
 import { colourOf } from "./picture";
+import { recordingSections, type RecordingPanelHost } from "./recordingPanel";
 
-export interface PanelHost {
-  readonly project: SoundProject;
+export interface PanelHost extends RecordingPanelHost {
   readonly selection: readonly NoteRef[];
   /** The track whose settings are shown. */
   readonly track: number;
@@ -94,7 +94,11 @@ export class Panel {
 
   private build(): void {
     const focused = this.focusedField();
-    const { sound } = this.host.project;
+    const { sound, recording } = this.host.project;
+    if (recording) {
+      this.root.replaceChildren(...recordingSections(this.host, recording), this.exportSection());
+      return focused?.();
+    }
     const siren = kindOf(sound) === "siren";
     this.root.replaceChildren(
       ...(siren
@@ -463,6 +467,7 @@ export class Panel {
     const names: Record<(typeof FORMATS)[number], string> = {
       json: "Notes (.sound.json)",
       wav: "Audio (.wav)",
+      ogg: "Small audio (.ogg)",
     };
     return section(
       "For the game",

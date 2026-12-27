@@ -51,6 +51,7 @@
             Export notes
           </option>
           <option value="wav" data-hint=".wav, plays in any engine">Export audio</option>
+          <option value="ogg" data-hint=".ogg, a tenth of the size">Export small audio</option>
           <option value="game" data-hint="where gs2d.json says">Send to game</option>
         </split-button>
         <span class="divider"></span>
@@ -84,11 +85,11 @@
           <button
             class="btn btn-small"
             id="importSound"
-            title="Work on a copy of a .sound.json file; the file itself stays as it is"
+            title="Work on a copy of a recording (WAV, OGG, MP3…) or a .sound.json file; the file itself stays as it is"
           >
-            From a .sound.json…
+            From a file…
           </button>
-          <input type="file" id="soundInput" accept=".json" hidden />
+          <input type="file" id="soundInput" accept=".json,audio/*" hidden />
         </section>
       </aside>
 
@@ -107,6 +108,25 @@
               Repeat
             </button>
             <span class="time" id="time">0.00 s</span>
+          </div>
+          <div class="button-row" id="cutTools" role="group" aria-label="Cutting" hidden>
+            <button
+              class="btn btn-small"
+              data-command="split"
+              title="Cut the sound in two at the red line (S)"
+            >
+              Split here
+            </button>
+            <button
+              class="btn btn-small"
+              data-command="join"
+              title="Make one sound of the chosen one and the next (J)"
+            >
+              Join with next
+            </button>
+            <button class="btn btn-small" data-command="fit" title="Show the whole recording (F)">
+              Fit
+            </button>
           </div>
           <div class="button-row" id="tools" role="group" aria-label="Tools">
             <button class="btn btn-small" data-tool="select" title="Select and move notes (V)">
@@ -137,7 +157,21 @@
             </button>
           </div>
         </div>
-        <div class="timeline-box">
+        <div class="recording" id="recording" hidden>
+          <canvas
+            id="waveform"
+            tabindex="0"
+            role="application"
+            aria-label="The recording over time, with the sounds cut out of it. Comma and full stop choose one, the arrow keys move its start, and with Shift its end."
+          ></canvas>
+          <p class="recording-notes hint" id="notesTitle"></p>
+          <canvas
+            id="heardNotes"
+            role="img"
+            aria-label="The notes heard in the chosen part"
+          ></canvas>
+        </div>
+        <div class="timeline-box" id="timelineBox">
           <canvas
             id="timeline"
             tabindex="0"

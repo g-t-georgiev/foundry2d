@@ -1,13 +1,25 @@
 import type { SoundAsset } from "@gs2d/contracts";
 import { EventEmitter, HistoryManager } from "@gs2d/core";
+import type { Recording } from "./recording";
 
 /** What a game gets: what it reads, preferably, or always the same kind of file. */
-export type SoundOutput = "game" | "json" | "wav";
-export const OUTPUTS: readonly SoundOutput[] = ["game", "json", "wav"];
+export type SoundOutput = "game" | "json" | "wav" | "ogg";
+export const OUTPUTS: readonly SoundOutput[] = ["game", "json", "wav", "ogg"];
 
 export interface SoundWork {
+  /** The notes; a recording's are empty and only carry its name. */
   sound: SoundAsset;
   output: SoundOutput;
+  /** The recording that is worked on instead of notes. */
+  recording?: Recording;
+}
+
+/** Whether two works are the same; a recording's audio, which is long, isn't read for it. */
+function same(a: SoundWork, b: SoundWork): boolean {
+  if (a.recording?.audio !== b.recording?.audio) return false;
+  const text = ({ recording, ...work }: SoundWork) =>
+    JSON.stringify([work.sound, work.output, recording?.cuts, recording?.seconds]);
+  return text(a) === text(b);
 }
 
 /**
@@ -21,14 +33,22 @@ export class SoundProject {
   /** The work before the drag that goes on. */
   private before: SoundWork | null = null;
 
-  constructor(private work: SoundWork) {}
+  constructor(private current: SoundWork) {}
+
+  get work(): SoundWork {
+    return this.current;
+  }
 
   get sound(): SoundAsset {
-    return this.work.sound;
+    return this.current.sound;
+  }
+
+  get recording(): Recording | null {
+    return this.current.recording ?? null;
   }
 
   get output(): SoundOutput {
-    return this.work.output;
+    return this.current.output;
   }
 
   get name(): string {
@@ -41,27 +61,39 @@ export class SoundProject {
   }
 
   edit(label: string, sound: SoundAsset): void {
-    this.commit(label, { ...this.work, sound });
+    this.change(label, { sound });
+  }
+
+  editRecording(label: string, recording: Recording): void {
+    this.change(label, { recording });
   }
 
   setOutput(output: SoundOutput): void {
-    this.commit("Change what is exported", { ...this.work, output });
+    this.change("Change what is exported", { output });
+  }
+
+  /** Changes several parts of the work in one step. */
+  change(label: string, parts: Partial<SoundWork>): void {
+    this.commit(label, { ...this.current, ...parts });
   }
 
   /** Shows a step of a drag; `endDrag` makes the whole of it one edit. */
   drag(sound: SoundAsset): void {
-    this.before ??= this.work;
-    this.apply({ ...this.work, sound });
+    this.step({ ...this.current, sound });
+  }
+
+  dragRecording(recording: Recording): void {
+    this.step({ ...this.current, recording });
   }
 
   /** Ends a drag; without a label it is taken back. */
   endDrag(label: string | null): void {
-    const { before, work } = this;
+    const { before, current } = this;
     if (!before) return;
     this.before = null;
-    this.work = before;
-    if (label !== null) this.commit(label, work);
-    if (this.work === before) this.events.emit("changed");
+    this.current = before;
+    if (label !== null) this.commit(label, current);
+    if (this.current === before) this.events.emit("changed");
   }
 
   /** Opens another sound in place (clears undo). */
@@ -71,15 +103,20 @@ export class SoundProject {
     this.apply(work);
   }
 
+  private step(work: SoundWork): void {
+    this.before ??= this.current;
+    this.apply(work);
+  }
+
   private apply(work: SoundWork): void {
-    this.work = work;
+    this.current = work;
     this.events.emit("changed");
   }
 
   private commit(label: string, after: SoundWork): void {
     this.before = null;
-    const before = this.work;
-    if (JSON.stringify(after) === JSON.stringify(before)) return;
+    const before = this.current;
+    if (same(after, before)) return;
     this.history.execute({
       label,
       execute: () => this.apply(after),

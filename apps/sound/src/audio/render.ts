@@ -21,7 +21,8 @@ const LONGEST = 10 * 60;
 const SIREN = 2;
 
 export interface Rendered {
-  samples: Float32Array<ArrayBuffer>;
+  /** One for each ear, or a single one for both. */
+  channels: readonly Float32Array<ArrayBuffer>[];
   sampleRate: number;
   /** Whether it is played over and over: its end then meets its start. */
   loops: boolean;
@@ -180,7 +181,7 @@ export async function render(
     const period = lfoPeriod(sound);
     const offline = context(period * Math.ceil(SIREN / period));
     playSiren(offline, sound, offline.length / SAMPLE_RATE);
-    return { samples: await samplesOf(offline), sampleRate: SAMPLE_RATE, loops: true };
+    return { channels: [await samplesOf(offline)], sampleRate: SAMPLE_RATE, loops: true };
   }
 
   const tracks = (sound.kind === "loop" ? sound.pattern!.tracks : sound.tracks).filter(
@@ -203,10 +204,10 @@ export async function render(
     const offline = context((frames * rounds) / SAMPLE_RATE);
     for (let i = 0; i < rounds; i++) play(offline, (frames * i) / SAMPLE_RATE);
     const samples = (await samplesOf(offline)).slice(-frames);
-    return { samples, sampleRate: SAMPLE_RATE, loops: true };
+    return { channels: [samples], sampleRate: SAMPLE_RATE, loops: true };
   }
 
   const offline = context(Math.max(0.05, sound.durationSec, end + 0.015));
   play(offline, 0);
-  return { samples: await samplesOf(offline), sampleRate: SAMPLE_RATE, loops: false };
+  return { channels: [await samplesOf(offline)], sampleRate: SAMPLE_RATE, loops: false };
 }

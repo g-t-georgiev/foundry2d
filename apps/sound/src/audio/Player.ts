@@ -1,12 +1,21 @@
 import type { Rendered } from "./render";
 
+/** How a sound is played: from where, and which part of it (all of it, unless said). */
+export interface Playing {
+  loop: boolean;
+  from?: number;
+  start?: number;
+  end?: number;
+}
+
 /** Plays one rendered sound at a time, and knows where it is. */
 export class Player {
   private context: AudioContext | null = null;
   private source: AudioBufferSourceNode | null = null;
   private startedAt = 0;
   private from = 0;
-  private length = 0;
+  /** The part that plays. */
+  private part = { start: 0, end: 0 };
   private looping = false;
 
   /** `ended` is called when a sound stops, by itself or not. */
@@ -20,27 +29,31 @@ export class Player {
   get position(): number | null {
     if (!this.source || !this.context) return null;
     const at = this.from + Math.max(0, this.context.currentTime - this.startedAt);
-    return this.looping ? at % this.length : Math.min(at, this.length);
+    const { start, end } = this.part;
+    return this.looping && at > end ? start + ((at - start) % (end - start)) : Math.min(at, end);
   }
 
-  play({ samples, sampleRate }: Rendered, loop: boolean, from = 0): void {
+  play({ channels, sampleRate }: Rendered, { loop, from = 0, start = 0, end }: Playing): void {
     this.context ??= new AudioContext();
     void this.context.resume();
     this.silence();
-    const buffer = this.context.createBuffer(1, samples.length, sampleRate);
-    buffer.copyToChannel(samples, 0);
-    this.length = buffer.duration;
-    this.from = from < buffer.duration ? from : 0;
+    const buffer = this.context.createBuffer(channels.length, channels[0].length, sampleRate);
+    channels.forEach((samples, i) => buffer.copyToChannel(samples, i));
+    this.part = { start, end: Math.min(end ?? Infinity, buffer.duration) };
+    this.from = from >= start && from < this.part.end ? from : start;
     this.looping = loop;
     const source = this.context.createBufferSource();
     source.buffer = buffer;
     source.loop = loop;
+    source.loopStart = this.part.start;
+    source.loopEnd = this.part.end;
     source.connect(this.context.destination);
     source.onended = () => {
       if (this.source === source) this.stop();
     };
     this.startedAt = this.context.currentTime;
-    source.start(0, this.from);
+    if (loop) source.start(0, this.from);
+    else source.start(0, this.from, this.part.end - this.from);
     this.source = source;
   }
 

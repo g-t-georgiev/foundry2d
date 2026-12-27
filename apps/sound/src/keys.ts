@@ -22,6 +22,9 @@ export interface SoundCommands {
   nudge(time: number, semitones: number): void;
   /** Chooses the note before or after. */
   step(by: number): void;
+  /** Cuts a recording at the red line, or joins the chosen cut with the next. */
+  split(): void;
+  join(): void;
   fit(): void;
   zoom(by: number): void;
 }
@@ -95,6 +98,18 @@ export function bindKeys(keymap: Keymap, app: SoundCommands): void {
     keymap.bind(key, () => app.nudge(0, semitones), { repeat, label, group });
     keymap.bind(`shift+${key}`, () => app.nudge(0, semitones * 12), { repeat });
   }
+
+  group = "Recordings";
+  for (const key of ["arrowleft", "arrowright"]) {
+    keymap.describe(key, { label: "Move the cut's start by a hundredth of a second", group });
+    keymap.describe(`shift+${key}`, { label: "Move the cut's end", group });
+  }
+  for (const key of [",", "."]) {
+    keymap.describe(key, { label: "Choose the cut before or after", group });
+  }
+  keymap.bind("s", () => app.split(), { label: "Cut in two at the red line", group });
+  keymap.bind("j", () => app.join(), { label: "Join the chosen cut with the next", group });
+  keymap.describe("delete", { label: "Remove the chosen cut", group });
 
   group = "View";
   keymap.bind("f", () => app.fit(), { label: "Show the whole sound", group });

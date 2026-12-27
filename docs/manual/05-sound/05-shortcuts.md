@@ -44,6 +44,17 @@ Ctrl means Cmd on macOS. Letter keys work while the canvas or a panel has the fo
 | ←, → | Move notes by a hundredth of a second (a tenth with Shift) |
 | ↑, ↓ | Move notes by a semitone (an octave with Shift) |
 
+### Recordings
+
+| Keys | Action |
+| --- | --- |
+| ←, → | Move the cut's start by a hundredth of a second |
+| Shift+←, Shift+→ | Move the cut's end |
+| ,, . | Choose the cut before or after |
+| S | Cut in two at the red line |
+| J | Join the chosen cut with the next |
+| Delete | Remove the chosen cut |
+
 ### View
 
 | Keys | Action |
