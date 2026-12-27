@@ -1,8 +1,9 @@
-import { assetPlace, soundFormats, type SoundAsset } from "@gs2d/contracts";
+import { assetPlace, isSetName, soundFormats, type SoundAsset } from "@gs2d/contracts";
 import type { Storage } from "@gs2d/core";
 import { el } from "@gs2d/ui";
 import {
   currentGameFolder,
+  foldersIn,
   listWorkFiles,
   type DirectoryHandleLike,
   type FileHandleLike,
@@ -25,7 +26,11 @@ export interface GameSound {
   sound: SoundAsset | null;
   /** The cut of the work file's recording that it is. */
   cut?: Cut;
+  /** The sound set it belongs to; the game's own without one. */
+  set?: string;
 }
+
+const keyOf = (id: string, set?: string) => `${set ?? ""}/${id}`;
 
 const lengthOf = ({ sound, cut }: GameSound) =>
   cut
@@ -38,8 +43,11 @@ const lengthOf = ({ sound, cut }: GameSound) =>
 
 export interface GameSoundsHost {
   readonly storage: Storage;
-  open(sound: GameSound): void;
+  /** Opens a sound; with `set`, a version of it for that set, which has none yet. */
+  open(sound: GameSound, set?: string): void;
   play(sound: GameSound): void;
+  /** The game's sets may be others now. */
+  setsRead(): void;
 }
 
 /** The files of a folder of the game; none when it isn't there yet. */
@@ -57,25 +65,38 @@ async function filesIn(dir: DirectoryHandleLike, path: string): Promise<FileHand
   return files;
 }
 
-async function soundsOf(game: GameFolder): Promise<GameSound[]> {
+async function soundsOf(game: GameFolder): Promise<{ sounds: GameSound[]; sets: string[] | null }> {
   const found = new Map<string, GameSound>();
+  const add = (sound: GameSound) => found.set(keyOf(sound.id, sound.set), sound);
   const { manifest, dir } = game;
   const place = manifest && assetPlace(manifest, "sound");
-  if (place) {
-    const audio = soundFormats(manifest).filter((f) => f !== "json");
-    for (const handle of await filesIn(dir, place.dir)) {
-      const path = place.dir ? `${place.dir}/${handle.name}` : handle.name;
+  const sets = new Set<string>();
+  const readFolder = async (folder: string, set?: string) => {
+    const audio = soundFormats(manifest!).filter((f) => f !== "json");
+    const more = set === undefined ? {} : { set };
+    for (const handle of await filesIn(dir, folder)) {
+      const path = folder ? `${folder}/${handle.name}` : handle.name;
       const ending = audio.find((f) => handle.name.toLowerCase().endsWith(`.${f}`));
       if (ending) {
         const id = handle.name.slice(0, -ending.length - 1);
-        if (!found.has(id)) found.set(id, { id, path, handle, from: "audio", sound: null });
+        if (!found.has(keyOf(id, set)))
+          add({ id, path, handle, from: "audio", sound: null, ...more });
       } else if (/\.json$/i.test(handle.name)) {
         try {
           const { sound } = fromGameSound(await (await handle.getFile()).text());
-          found.set(sound.id, { id: sound.id, path, handle, from: "notes", sound });
+          add({ id: sound.id, path, handle, from: "notes", sound, ...more });
         } catch {
           // Not a sound, or a broken one: the hub's check says what is wrong with it.
         }
+      }
+    }
+  };
+  if (place) {
+    await readFolder(place.dir);
+    if (place.sets !== undefined) {
+      for (const set of (await foldersIn(dir, place.sets)).filter(isSetName)) {
+        sets.add(set);
+        await readFolder(place.sets ? `${place.sets}/${set}` : set, set);
       }
     }
   }
@@ -83,31 +104,42 @@ async function soundsOf(game: GameFolder): Promise<GameSound[]> {
   const works = await listWorkFiles(game, (n) => n.toLowerCase().endsWith(SOUND_EXTENSION), 5);
   for (const { path, handle } of works) {
     try {
-      const { sound, recording } = fromSoundFile(JSON.parse(await (await handle.getFile()).text()));
+      const { sound, recording, set } = fromSoundFile(
+        JSON.parse(await (await handle.getFile()).text())
+      );
+      const more = set === undefined ? {} : { set };
+      if (set !== undefined) sets.add(set);
       if (recording) {
         // Every cut of it is a sound of the game.
         for (const cut of recording.cuts) {
           const id = cutId(cut.name);
-          if (cut.on) found.set(id, { id, path, handle, from: "work", sound: null, cut });
+          if (cut.on) add({ id, path, handle, from: "work", sound: null, cut, ...more });
         }
         continue;
       }
-      const id = safeId(sound.id);
-      found.set(id, { id, path, handle, from: "work", sound });
+      add({ id: safeId(sound.id), path, handle, from: "work", sound, ...more });
     } catch {
       // As above; opening it says why.
     }
   }
-  return [...found.values()].sort((a, b) => a.id.localeCompare(b.id, "en", { numeric: true }));
+  return {
+    sounds: [...found.values()].sort((a, b) => a.id.localeCompare(b.id, "en", { numeric: true })),
+    sets: place?.sets === undefined ? null : [...sets].sort(),
+  };
 }
 
 /** The left side: the open game's sounds. */
 export class GameSounds {
   private sounds: GameSound[] = [];
+  /** The game's sound sets; `null` when it takes none. */
+  sets: readonly string[] | null = null;
+  /** The set that is shown; the game's own sounds when empty. */
+  private shown = "";
   private current: string | null = null;
   private turn = 0;
   private readonly render: () => void;
   private readonly search: HTMLInputElement;
+  private readonly choice = el("select", { className: "input", id: "soundSet" });
   private readonly list = el("ul", { className: "game-sounds", id: "gameSounds" });
   private readonly note = el("p", { className: "hint" });
   private readonly count = el("span");
@@ -125,8 +157,15 @@ export class GameSounds {
     });
     this.search.setAttribute("aria-label", "Search sounds");
     this.search.addEventListener("input", () => this.render());
+    this.choice.setAttribute("aria-label", "Sound set");
+    this.choice.title = "The game's own sounds, or a set that replaces some of them";
+    this.choice.addEventListener("change", () => {
+      this.shown = this.choice.value;
+      this.render();
+    });
     root.replaceChildren(
       el("h3", { className: "section-title" }, "The game's sounds", this.count),
+      this.choice,
       this.search,
       this.list,
       this.note
@@ -135,23 +174,32 @@ export class GameSounds {
   }
 
   /** Whether the game has this sound, but no work file of it. */
-  needsWorkFile(id: string): boolean {
-    return this.sounds.some((s) => s.id === id && s.from !== "work");
+  needsWorkFile(id: string, set?: string): boolean {
+    return this.sounds.some((s) => s.id === id && s.set === set && s.from !== "work");
   }
 
   /** Marks the sound that is open. */
-  setCurrent(id: string): void {
-    if (id === this.current) return;
-    this.current = id;
+  setCurrent(id: string, set?: string): void {
+    const key = keyOf(id, set);
+    if (key === this.current) return;
+    this.current = key;
     for (const item of this.list.querySelectorAll<HTMLElement>("[data-id]")) {
-      item.setAttribute("aria-current", String(item.dataset.id === id));
+      item.setAttribute("aria-current", String(item.dataset.key === key));
     }
+  }
+
+  /** Shows the sounds of a set, or the game's own. */
+  showSet(set?: string): void {
+    if (this.shown === (set ?? "")) return;
+    this.shown = set ?? "";
+    this.render();
   }
 
   /** Reads the game's folder again. `ask` may ask for permission, so it needs a click. */
   async refresh(ask = false): Promise<void> {
     const turn = ++this.turn;
     let sounds: GameSound[] = [];
+    let sets: readonly string[] | null = null;
     let note: (Node | string)[] = [];
     try {
       const game = await currentGameFolder(this.host.storage);
@@ -160,7 +208,7 @@ export class GameSounds {
       } else if (!(await this.allowed(game.dir, ask))) {
         note = [button("Show its sounds", "Read the game's folder", () => void this.refresh(true))];
       } else {
-        sounds = await soundsOf(game);
+        ({ sounds, sets } = await soundsOf(game));
         if (!sounds.length) {
           note = [
             assetPlace(
@@ -177,6 +225,8 @@ export class GameSounds {
     }
     if (turn !== this.turn) return;
     this.sounds = sounds;
+    this.sets = sets;
+    this.host.setsRead();
     this.note.replaceChildren(...note);
     this.render();
   }
@@ -192,25 +242,52 @@ export class GameSounds {
       ? (document.activeElement as HTMLElement).dataset.id
       : undefined;
     const words = this.search.value.trim().toLowerCase();
-    this.count.textContent = this.sounds.length ? ` · ${this.sounds.length}` : "";
-    this.search.hidden = !this.sounds.length;
+    const sets = [...(this.sets ?? [])];
+    if (this.shown && !sets.includes(this.shown)) sets.push(this.shown);
+    this.choice.hidden = !sets.length;
+    this.choice.replaceChildren(
+      el("option", { value: "", textContent: "The game's own" }),
+      ...sets.map((set) => el("option", { value: set, textContent: `Set: ${set}` }))
+    );
+    this.choice.value = this.shown;
+    const set = this.shown || undefined;
+    const own = this.sounds.filter((s) => s.set === undefined);
+    const versions = new Map(
+      this.sounds.filter((s) => set && s.set === set).map((s) => [s.id, s] as const)
+    );
+    // A set shows every sound the game then plays: its own versions, and the rest.
+    const all = [
+      ...own.map((s) => versions.get(s.id) ?? s),
+      ...[...versions.values()].filter((v) => !own.some((s) => s.id === v.id)),
+    ];
+    this.count.textContent = !all.length
+      ? ""
+      : set
+        ? ` · ${versions.size} of ${all.length}`
+        : ` · ${all.length}`;
+    this.search.hidden = !all.length;
     this.list.replaceChildren(
-      ...this.sounds
+      ...all
         .filter((s) => `${s.id} ${s.sound?.name ?? ""}`.toLowerCase().includes(words))
         .map((s) => {
+          const inherited = set !== undefined && s.set !== set;
           const play = button("▶", `Play ${s.id}`, () => this.host.play(s), "sound-play");
           play.setAttribute("aria-label", `Play ${s.id}`);
           const open = el(
             "button",
-            { className: "sound-open", title: s.path },
+            {
+              className: `sound-open${inherited ? " inherited" : ""}`,
+              title: inherited ? `The game's own. Click to make a version for ${set}.` : s.path,
+            },
             el("span", { className: "sound-name", textContent: s.id }),
             el("small", {
-              textContent: lengthOf(s),
+              textContent: inherited ? "the game's" : lengthOf(s),
             })
           );
           open.dataset.id = s.id;
-          open.setAttribute("aria-current", String(s.id === this.current));
-          open.addEventListener("click", () => this.host.open(s));
+          open.dataset.key = keyOf(s.id, s.set);
+          open.setAttribute("aria-current", String(open.dataset.key === this.current));
+          open.addEventListener("click", () => this.host.open(s, inherited ? set : undefined));
           return el("li", {}, play, open);
         })
     );

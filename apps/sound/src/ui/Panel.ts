@@ -29,7 +29,7 @@ import {
 } from "../model/sound";
 import type { SoundOutput, SoundProject } from "../model/SoundProject";
 import { whenCalm } from "./calm";
-import { button, choiceField, numberField, section, textField } from "./fields";
+import { button, choiceField, numberField, section, suggestField, textField } from "./fields";
 import { colourOf } from "./picture";
 import { recordingSections, type RecordingPanelHost } from "./recordingPanel";
 
@@ -41,6 +41,10 @@ export interface PanelHost extends RecordingPanelHost {
   readonly solo: ReadonlySet<number>;
   /** What the open game reads its sounds from, in words; `null` without a game. */
   readonly gameReads: string | null;
+  /** The open game's sound sets; `null` when it takes none. */
+  readonly sets: readonly string[] | null;
+  /** Moves the open sound to a set, or to the game's own sounds. */
+  setSet(set: string): void;
   setTrack(track: number): void;
   toggle(which: "muted" | "solo", track: number): void;
   /** A track was removed: what is remembered by index moves up. */
@@ -463,7 +467,7 @@ export class Panel {
   }
 
   private exportSection(): HTMLElement {
-    const { project, gameReads } = this.host;
+    const { project, gameReads, sets } = this.host;
     const names: Record<(typeof FORMATS)[number], string> = {
       json: "Notes (.sound.json)",
       wav: "Audio (.wav)",
@@ -479,6 +483,21 @@ export class Panel {
         (output) => project.setOutput(output as SoundOutput),
         "Notes are played by the game's own sound engine; audio plays in any engine"
       ),
+      ...(sets || project.set !== undefined
+        ? [
+            suggestField(
+              "Set",
+              project.set ?? "",
+              sets ?? [],
+              {
+                placeholder: "The game's own",
+                title:
+                  "The sound set it belongs to: pick one, or type a new one's name. Empty: the game's own sound.",
+              },
+              (set) => this.host.setSet(set)
+            ),
+          ]
+        : []),
       el("p", { className: "hint", textContent: gameReads ?? "No game is open." })
     );
   }

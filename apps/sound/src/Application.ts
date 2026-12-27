@@ -1,5 +1,6 @@
 import {
   assetPlace,
+  isSetName,
   soundFormats,
   soundProblems,
   type GameManifest,
@@ -175,8 +176,9 @@ export default class Application {
     this.panel = new Panel($("#panel"), this);
     this.sounds = new GameSounds($("#gameSoundsPane"), {
       storage,
-      open: (sound) => void this.openGameSound(sound),
+      open: (sound, set) => void this.openGameSound(sound, set),
       play: (sound) => void this.playAside(sound),
+      setsRead: () => this.panel.render(),
     });
 
     const stored = new StoredAudio(storage.assets);
@@ -193,7 +195,7 @@ export default class Application {
       serialize: () => toSoundFile(project.work),
       toStored: stored.toStored,
       fromStored: stored.fromStored,
-      getName: () => project.name,
+      getName: () => (project.set ? `${project.name} (${project.set})` : project.name),
       thumbnail: () => this.picture()?.toDataURL("image/png"),
       saveStartIn: () => gameWorkFolder(storage),
       onChange: (state) => {
@@ -250,6 +252,28 @@ export default class Application {
     return this.manifest && readsOf(this.manifest, recording ? null : sound);
   }
 
+  get sets(): readonly string[] | null {
+    return this.sounds.sets;
+  }
+
+  /**
+   * Another set's version is another sound: it lets go of its file, so that
+   * saving it doesn't replace the one it was made from.
+   */
+  setSet(name: string): void {
+    const set = name || undefined;
+    if (set !== undefined && !isSetName(set)) {
+      this.notify("A set's name has only letters, digits, - and _.", 5000);
+      this.panel.render();
+      return;
+    }
+    if (set === this.project.set) return;
+    this.project.change("Change the set", { set });
+    this.session.resetIdentity();
+    this.session.markDirty();
+    this.sounds.showSet(set);
+  }
+
   /** How long the open sound or recording is, in seconds. */
   private get length(): number {
     return this.project.recording?.seconds ?? durationOf(this.project.sound);
@@ -279,6 +303,7 @@ export default class Application {
     this.muted.clear();
     this.solo.clear();
     this.project.load(work);
+    this.sounds.showSet(work.set);
     this.loading = false;
     this.showHead(this.cue);
     this.fit();
@@ -303,7 +328,7 @@ export default class Application {
     for (const button of document.querySelectorAll<HTMLButtonElement>("[data-tool]")) {
       button.disabled = siren;
     }
-    this.sounds.setCurrent(safeId(sound.id));
+    this.sounds.setCurrent(safeId(sound.id), project.set);
     this.panel.render();
     this.timeline.update();
     this.renderSoon();
@@ -390,7 +415,7 @@ export default class Application {
   private showCut(): void {
     const { recording } = this.project;
     const cut = recording?.cuts[this.cut];
-    this.sounds.setCurrent(cut ? cutId(cut.name) : "");
+    this.sounds.setCurrent(cut ? cutId(cut.name) : "", this.project.set);
     $<HTMLButtonElement>('[data-command="join"]').disabled = !recording?.cuts[this.cut + 1] || !cut;
     $("#notesTitle").textContent = cut
       ? `${cut.name}: the pitch heard in it (grey) and the notes made from it`
@@ -456,7 +481,11 @@ export default class Application {
     // Named as the cut is now; without what the game's engine can't play.
     const named = { ...heardNotes.asset, id: cutId(cut.name), name: cut.name };
     const sound = manifest ? playable(named, featuresOf(manifest)) : named;
-    this.files.startFrom({ sound, output: "game" }, `The notes of ${cut.name}`);
+    const { set } = this.project;
+    this.files.startFrom(
+      { sound, output: "game", ...(set === undefined ? {} : { set }) },
+      `The notes of ${cut.name}`
+    );
   }
 
   /** The recording's samples as they are heard now, both ears mixed; `null` when it changed. */
@@ -835,7 +864,8 @@ export default class Application {
   // ------------------------------------------------------------------ files
 
   /** Opens a sound of the game: its work file, or a new one from what the game reads. */
-  private async openGameSound(found: GameSound): Promise<void> {
+  private async openGameSound(found: GameSound, set?: string): Promise<void> {
+    if (set !== undefined) return this.startVersion(found, set);
     if (found.from === "work") {
       await this.files.openHandle(found.handle);
       const cuts = this.project.recording?.cuts ?? [];
@@ -850,6 +880,29 @@ export default class Application {
         return;
       }
       this.startFromGame(await (await found.handle.getFile()).text(), found.path);
+    } catch (error) {
+      this.notify(`${found.path}: ${(error as Error).message}`, 5000);
+    }
+  }
+
+  /** Starts a set's version of a sound that is the game's own there. */
+  private async startVersion(found: GameSound, set: string): Promise<void> {
+    const message = `A version of ${found.id} for the set ${set}`;
+    try {
+      const file = await found.handle.getFile();
+      if (found.from === "audio") {
+        await this.startFromAudio(file, found.id, found.path, false, { set, message });
+        return;
+      }
+      const text = await file.text();
+      const work = found.from === "work" ? fromSoundFile(JSON.parse(text)) : fromGameSound(text);
+      const { recording } = work;
+      const cuts = recording?.cuts.map((c) => ({ ...c, on: c.name === found.cut?.name }));
+      this.files.startFrom(
+        { ...work, set, ...(recording ? { recording: { ...recording, cuts: cuts! } } : {}) },
+        message
+      );
+      if (cuts) this.chooseCut(cuts.findIndex((c) => c.on));
     } catch (error) {
       this.notify(`${found.path}: ${(error as Error).message}`, 5000);
     }
@@ -880,7 +933,13 @@ export default class Application {
   }
 
   /** Opens audio as a recording, a copy of the file at `path`; `find` cuts it where it is silent. */
-  private async startFromAudio(file: Blob, name: string, path = "", find = true): Promise<void> {
+  private async startFromAudio(
+    file: Blob,
+    name: string,
+    path = "",
+    find = true,
+    version?: { set: string; message: string }
+  ): Promise<void> {
     const { audio, heard } = await openAudio(file);
     this.recordings.know(audio, heard);
     let recording = whole(audio, secondsOf(heard), name);
@@ -890,9 +949,10 @@ export default class Application {
     }
     const { length } = recording.cuts;
     this.files.startFrom(
-      recordingWork(recording, name),
-      (path ? `Opened a copy of ${path}` : `Recorded ${recording.seconds.toFixed(1)} s`) +
-        (length > 1 ? `: ${length} sounds found` : ""),
+      { ...recordingWork(recording, name), ...(version ? { set: version.set } : {}) },
+      version?.message ??
+        (path ? `Opened a copy of ${path}` : `Recorded ${recording.seconds.toFixed(1)} s`) +
+          (length > 1 ? `: ${length} sounds found` : ""),
       !path // a new recording: asked before it was made
     );
   }
@@ -912,11 +972,11 @@ export default class Application {
    */
   private async save(): Promise<void> {
     const { fileName, libraryId } = this.session.state;
-    const { sound, recording } = this.project;
+    const { sound, recording, set } = this.project;
     const ids = recording
       ? recording.cuts.filter((c) => c.on).map((c) => cutId(c.name))
       : [safeId(sound.id)];
-    if (ids.some((id) => this.sounds.needsWorkFile(id)) && !fileName && !libraryId)
+    if (ids.some((id) => this.sounds.needsWorkFile(id, set)) && !fileName && !libraryId)
       await this.files.saveAs();
     else await this.files.save();
   }

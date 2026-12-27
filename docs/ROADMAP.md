@@ -858,7 +858,8 @@ A tool of the studio, **Sound** (`apps/sound`), in TypeScript like the others, w
   - **Microphone:** through the web view, unfiltered (no echo or noise removal, no automatic level).
   - **The computer's own sound:** `recorder.rs` in the desktop app, on Windows (WASAPI loopback, through `cpal`). Windows sends nothing while nothing plays, so pauses are filled with silence. Tried on a real output with a tone too quiet to hear. The desktop tests get a made-up tone and never the user's sound.
   - **macOS and Linux:** the microphone may work but wasn't tried (macOS asks with the text in `Info.plist`; Linux depends on WebKitGTK). Their own sound isn't offered: `cpal` can record it from macOS 14.6 on, with the user's permission; on Linux it needs PulseAudio or PipeWire.
-- **14.5 Finishing:** sound sets as skins, sound tools in the MCP server.
+- **14.5 Finishing** (under way; sound tools in the MCP server come next):
+  - **Sound sets**, as skins are for art: a game names a folder for them (`assets.sound.sets`), and a set holds only the sounds it replaces. Sound shows each set with what it lacks, and makes a version of a sound for it. The pilot can take it up when it wants one: its `gs2d.json` names no sets yet, and its engine would load them.
 - **Later:** real source separation (a voice out of a mix) needs a trained model (e.g. Demucs through ONNX).
 
 ### Phase 15: MCP servers ✅ (2026-12-27; moved before Phase 14, whose tools join it)

@@ -37,6 +37,34 @@ export function textField(
   return row(label, input, title);
 }
 
+/** Like a text field, but it may be empty, and offers what is there already. */
+export function suggestField(
+  label: string,
+  value: string,
+  suggestions: readonly string[],
+  { placeholder, title }: { placeholder: string; title: string },
+  change: (value: string) => void
+): HTMLElement {
+  const list = el(
+    "datalist",
+    { id: `${label.toLowerCase().replaceAll(" ", "-")}-list` },
+    ...suggestions.map((s) => el("option", { value: s }))
+  );
+  const input = el("input", {
+    className: "input",
+    type: "text",
+    value,
+    placeholder,
+    spellcheck: false,
+  });
+  input.setAttribute("list", list.id);
+  input.addEventListener("change", () => change(input.value.trim()));
+  leaveOnEnter(input);
+  const field = row(label, input, title);
+  field.append(list);
+  return field;
+}
+
 export function choiceField(
   label: string,
   value: string,

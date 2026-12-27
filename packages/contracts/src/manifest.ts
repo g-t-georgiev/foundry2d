@@ -68,6 +68,11 @@ export interface AssetPlace {
   file?: string;
   /** The studio's tools that may write it. Defaults to every tool that can (none for `.ldtk`). */
   tools?: ToolName[];
+  /**
+   * Sounds only: the folder of the game's sound sets, relative to the game's. Each folder in it
+   * is a set, named after it, with the sounds that are different in it, named as in `dir`.
+   */
+  sets?: string;
 }
 
 export interface Requirements {
@@ -86,6 +91,8 @@ export interface ResolvedPlace {
   dir: string;
   file: string;
   tools: ToolName[];
+  /** Where the sound sets are, when the game has them. */
+  sets?: string;
 }
 
 const KINDS = ["spritesheet", "animation", "level", "sound"] as const;
@@ -179,6 +186,11 @@ function checkPlace(kind: ManifestKind, place: unknown, ldtk: boolean, errors: s
   const ending = ldtk ? ".ldtk" : ".json";
   if (place.file !== undefined && !isFilePattern(place.file, ending)) {
     errors.push(`${where}.file must be a file name with {id} in it, ending in ${ending}.`);
+  }
+  if (place.sets !== undefined) {
+    if (kind !== "sound") errors.push(`${where}.sets: only sounds have sets.`);
+    else if (!isInsidePath(place.sets))
+      errors.push(`${where}.sets must be a path inside the game's folder.`);
   }
   if (place.tools !== undefined) {
     const allowed = ldtk ? [] : WRITERS[kind];
@@ -299,6 +311,7 @@ export function assetPlace(manifest: GameManifest, kind: ManifestKind): Resolved
     dir: given.dir.replace(/[\\/]+$/, ""),
     file: given.file ?? (ldtk ? LDTK_FILE : DEFAULT_FILES[kind]),
     tools: ldtk ? [] : (given.tools ?? [...WRITERS[kind]]),
+    ...(given.sets === undefined ? {} : { sets: given.sets.replace(/[\\/]+$/, "") }),
   };
 }
 
@@ -309,11 +322,29 @@ export function soundFormats(manifest: GameManifest): readonly SoundFormat[] {
   return (typeof use === "number" ? undefined : use.formats) ?? ["json"];
 }
 
-/** Where the sound `id` goes in one format; audio files are named after the `.json`'s pattern. */
-export function soundPath(manifest: GameManifest, id: string, format: SoundFormat): string | null {
-  const path = assetPath(manifest, "sound", id);
-  if (path === null || format === "json") return path;
-  return path.replace(/(\.sound)?\.json$/, `.${format}`);
+/** Whether a sound set can have this name: a folder's, without spaces and signs. */
+export const isSetName = (name: string): boolean => /^[A-Za-z0-9_-]+$/.test(name);
+
+/**
+ * Where the sound `id` goes in one format, or its version in a sound set; audio files are named
+ * after the `.json`'s pattern. `null` when the game reads no sounds, or has no sets.
+ */
+export function soundPath(
+  manifest: GameManifest,
+  id: string,
+  format: SoundFormat,
+  set?: string
+): string | null {
+  const place = assetPlace(manifest, "sound");
+  if (!place) return null;
+  let { dir } = place;
+  if (set !== undefined) {
+    if (place.sets === undefined || !isSetName(set)) return null;
+    dir = `${place.sets}/${set}`;
+  }
+  const json = place.file.replaceAll("{id}", id);
+  const file = format === "json" ? json : json.replace(/(\.sound)?\.json$/, `.${format}`);
+  return dir ? `${dir}/${file}` : file;
 }
 
 /** The path, relative to the game's folder, of the asset `id` of `kind`; `null` when not read. */

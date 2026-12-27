@@ -223,6 +223,20 @@ describe("what a game gets", () => {
     expect(await paths({ version: 1, formats: ["ogg", "wav"] })).toEqual(["sounds/effect.ogg"]);
   });
 
+  it("goes to its sound set, when the game has those", async () => {
+    const arcade = { ...work, set: "arcade" };
+    const sets: GameManifest = {
+      ...manifest(1),
+      assets: { sound: { dir: "sounds", sets: "sounds/sets" } },
+    };
+    expect((await gameFiles(sets, arcade, silence)).map((f) => f.path)).toEqual([
+      "sounds/sets/arcade/effect.sound.json",
+    ]);
+    await expect(gameFiles(manifest(1), arcade, silence)).rejects.toThrow("assets.sound.sets");
+    expect(fromSoundFile(JSON.parse(JSON.stringify(toSoundFile(arcade))))).toEqual(arcade);
+    expect(fromSoundFile({ ...toSoundFile(work), set: "../x" })).toEqual(work);
+  });
+
   it("is audio when its engine can't play the notes", () => {
     const both = manifest({ version: 1, formats: ["json", "wav"] });
     expect(formatFor(both, { ...work, sound: noisy })).toBe("wav");

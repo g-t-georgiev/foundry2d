@@ -5,6 +5,7 @@ import { validateLevel, type LevelAsset } from "./level";
 import {
   assetPlace,
   clipsOfSprites,
+  isSetName,
   levelProblems,
   readsLdtk,
   soundFormats,
@@ -47,16 +48,42 @@ const KINDS: ManifestKind[] = ["spritesheet", "animation", "level", "sound"];
 
 const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-/** The audio files among the game's sounds, in the formats it reads. */
-function audioOf(manifest: GameManifest, files: GameFiles): string[] {
+/** The game's own sounds, and those of its sets, by the files it reads. */
+function soundsOf(manifest: GameManifest, files: GameFiles) {
   const place = assetPlace(manifest, "sound");
-  const endings = soundFormats(manifest).filter((f) => f !== "json");
-  if (!place || !endings.length) return [];
-  const name = new RegExp(
-    `^${literal(place.dir ? `${place.dir}/` : "")}[^/]+\\.(${endings.join("|")})$`,
+  const own = { json: [] as string[], audio: [] as string[] };
+  const sets: { set: string; id: string; path: string; json: boolean }[] = [];
+  const ids = new Set<string>();
+  if (!place) return { ...own, sets, ids };
+  const reads = soundFormats(manifest);
+  const endings = reads.filter((f) => f !== "json");
+  const [before, after] = place.file.split("{id}").map(literal);
+  const jsonName = new RegExp(`^${before}([^/]+)${after}$`);
+  // Audio may be the game's own, named as it likes.
+  const audioName = new RegExp(
+    `^(?:${before})?([^/]+?)(?:${after.replace(/(\\\.sound)?\\\.json$/, "")})?\\.(?:${endings.join("|")})$`,
     "i"
   );
-  return [...files.keys()].filter((path) => name.test(path)).sort();
+  const idOf = (name: string) => {
+    const json = reads.includes("json") ? jsonName.exec(name) : null;
+    const audio = !json && endings.length ? audioName.exec(name) : null;
+    return json ? { id: json[1], json: true } : audio && { id: audio[1], json: false };
+  };
+  const below = (dir: string, path: string) =>
+    !dir ? path : path.startsWith(`${dir}/`) ? path.slice(dir.length + 1) : null;
+  for (const path of [...files.keys()].sort()) {
+    const mine = below(place.dir, path);
+    const found = mine === null ? null : idOf(mine);
+    if (found) {
+      ids.add(found.id);
+      own[found.json ? "json" : "audio"].push(path);
+    }
+    const [set, name, ...deeper] =
+      (place.sets === undefined ? null : below(place.sets, path))?.split("/") ?? [];
+    const version = name === undefined || deeper.length ? null : idOf(name);
+    if (version) sets.push({ set, path, ...version });
+  }
+  return { ...own, sets, ids };
 }
 
 /** The files of a kind: in its folder (not below), matching its file name. */
@@ -97,10 +124,13 @@ export function checkGame(files: GameFiles, drawings: GameDrawings = new Map()):
   }
   const manifest = raw as GameManifest;
 
+  const sounds = soundsOf(manifest, files);
   const parsed = new Map<string, unknown>();
   for (const kind of KINDS) {
-    if (kind === "sound" && !soundFormats(manifest).includes("json")) continue;
-    const paths = filesOf(manifest, kind, files);
+    const paths =
+      kind === "sound"
+        ? [...sounds.json, ...sounds.sets.filter((s) => s.json).map((s) => s.path)].sort()
+        : filesOf(manifest, kind, files);
     report.found[kind] = paths;
     for (const path of paths) {
       try {
@@ -161,8 +191,17 @@ export function checkGame(files: GameFiles, drawings: GameDrawings = new Map()):
     if (!errors.length) problems(path, soundProblems(manifest, asset));
   }
 
-  const audio = audioOf(manifest, files);
-  if (audio.length) report.found.sound = [...(report.found.sound ?? []), ...audio].sort();
+  report.found.sound = [
+    ...report.found.sound!,
+    ...sounds.audio,
+    ...sounds.sets.filter((s) => !s.json).map((s) => s.path),
+  ].sort();
+  // A set only replaces sounds: one the game doesn't have is hardly ever meant.
+  for (const { set, id, path } of sounds.sets) {
+    if (!isSetName(set)) report.errors.push(`${path}: a set can't be called "${set}".`);
+    if (!sounds.ids.has(id))
+      report.warnings.push(`${path}: the game has no sound "${id}" of its own.`);
+  }
 
   /** Clip → the first drawing that has it. */
   const drawn = new Map<string, string>();

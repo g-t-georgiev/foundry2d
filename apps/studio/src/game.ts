@@ -112,7 +112,14 @@ function placesTable(manifest: GameManifest): HTMLElement {
         {},
         el("th", { scope: "row", textContent: label }),
         el("td", { textContent: contractText(manifest, kind) }),
-        el("td", {}, el("code", { textContent: path })),
+        el(
+          "td",
+          {},
+          el("code", { textContent: path }),
+          ...(place.sets === undefined
+            ? []
+            : [", sets in ", el("code", { textContent: place.sets })])
+        ),
         el("td", {
           textContent:
             kind === "level" && readsLdtk(manifest)
@@ -723,7 +730,10 @@ export class GameView {
   private assetsChanged(paths: string[]): void {
     const manifest = this.game?.manifest;
     if (!manifest) return;
-    const folders = KINDS.flatMap(({ kind }) => assetPlace(manifest, kind)?.dir ?? []);
+    const folders = KINDS.flatMap(({ kind }) => {
+      const place = assetPlace(manifest, kind);
+      return place ? [place.dir, ...(place.sets ? [place.sets] : [])] : [];
+    });
     const isAsset = (p: string) => folders.some((dir) => !dir || p.startsWith(`${dir}/`));
     const told = this.link?.pages.some((p) => p.can.includes("assets")) ?? false;
     this.reports.add(

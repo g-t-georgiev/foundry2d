@@ -5,7 +5,7 @@ import { drawingNames, isDrawingPath } from "../src/io/drawings";
 
 /** Checks a game's folder against its gs2d.json, reading only. */
 export async function checkFolder(folder: string) {
-  /** JSON files, LDtk projects and the images next to them, without node_modules and hidden folders. */
+  /** JSON files, LDtk projects, images and sounds, without node_modules and hidden folders. */
   const files = new Map<string, string>();
   const drawingPaths: string[] = [];
   const walk = (dir: string, depth: number) => {
@@ -18,7 +18,7 @@ export async function checkFolder(folder: string) {
       }
       const key = relative(folder, path).split("\\").join("/");
       if (/\.(json|ldtk)$/.test(name)) files.set(key, readFileSync(path, "utf8"));
-      else if (/\.(png|webp|jpe?g|gif)$/i.test(name)) files.set(key, "");
+      else if (/\.(png|webp|jpe?g|gif|wav|ogg|mp3)$/i.test(name)) files.set(key, "");
       else if (isDrawingPath(name)) drawingPaths.push(key);
     }
   };

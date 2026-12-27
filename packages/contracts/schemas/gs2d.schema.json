@@ -195,6 +195,10 @@
             "$ref": "#/definitions/ToolName"
           },
           "description": "The studio's tools that may write it. Defaults to every tool that can (none for `.ldtk`)."
+        },
+        "sets": {
+          "type": "string",
+          "description": "Sounds only: the folder of the game's sound sets, relative to the game's. Each folder in it is a set, named after it, with the sounds that are different in it, named as in `dir`."
         }
       },
       "required": [

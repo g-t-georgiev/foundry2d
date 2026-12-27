@@ -699,6 +699,135 @@ test("a game's sounds: listed, played, opened, and written back on save", async 
   await expect(list.nth(3).locator(".sound-open")).toHaveAttribute("aria-current", "true");
 });
 
+test("a sound set replaces some of a game's sounds, and nothing else", async ({ page }) => {
+  const sound = (id: string, name: string) => ({
+    version: 1,
+    id,
+    name,
+    kind: "sequence",
+    durationSec: 0.2,
+    tracks: [
+      {
+        id: "t",
+        wave: "soft",
+        level: 0.2,
+        events: [
+          {
+            sweep: [
+              [0, 440],
+              [0.1, 440],
+            ],
+          },
+        ],
+      },
+    ],
+  });
+  await page.addInitScript(() => {
+    for (const app of ["studio", "sound"]) {
+      localStorage.setItem(`gs2d.tours.${app}`, JSON.stringify(["intro", "workbench"]));
+    }
+    const game = async () =>
+      (await navigator.storage.getDirectory()).getDirectoryHandle("sets", { create: true });
+    Object.assign(window, {
+      showDirectoryPicker: game,
+      showSaveFilePicker: async ({ suggestedName }: { suggestedName: string }) =>
+        (await (await game()).getDirectoryHandle("art", { create: true })).getFileHandle(
+          suggestedName,
+          { create: true }
+        ),
+    });
+  });
+  const read = (path: string) =>
+    page.evaluate(async (path) => {
+      let dir = await (await navigator.storage.getDirectory()).getDirectoryHandle("sets");
+      const parts = path.split("/");
+      for (const part of parts.slice(0, -1)) dir = await dir.getDirectoryHandle(part);
+      return (await (await dir.getFileHandle(parts.at(-1)!)).getFile()).text();
+    }, path);
+  await page.goto("/");
+  await page.waitForFunction(() => "studio" in window);
+  const coin = JSON.stringify(sound("coin", "Coin"));
+  await page.evaluate(
+    async ({ manifest, files }) => {
+      const root = await navigator.storage.getDirectory();
+      const game = await root.getDirectoryHandle("sets", { create: true });
+      const write = async (dir: FileSystemDirectoryHandle, name: string, text: string) => {
+        const out = await (await dir.getFileHandle(name, { create: true })).createWritable();
+        await out.write(text);
+        await out.close();
+      };
+      await write(game, "gs2d.json", manifest);
+      const sounds = await game.getDirectoryHandle("sounds", { create: true });
+      for (const [name, text] of Object.entries(files)) await write(sounds, name, text);
+    },
+    {
+      manifest: JSON.stringify({
+        version: 1,
+        game: "sets",
+        contracts: { sound: 1 },
+        assets: { sound: { dir: "sounds", sets: "sounds/sets" } },
+        workFiles: "art",
+      }),
+      files: {
+        "coin.sound.json": coin,
+        "jump.sound.json": JSON.stringify(sound("jump", "Jump")),
+      },
+    }
+  );
+  await page.getByRole("button", { name: "Open game folder…" }).click();
+  await expect(page.locator(".game-name")).toHaveText("sets");
+  await page.locator("#toolLinks").getByRole("link", { name: "Sound" }).click();
+  await page.waitForFunction(() => window.foundry !== undefined);
+  const list = page.locator("#gameSounds li");
+  const choice = page.locator("#soundSet");
+  const message = page.locator("#statMessage");
+  const setField = page.locator("#panel").getByLabel("Set", { exact: true });
+  await expect(list).toHaveText([/coin/, /jump/]);
+  await expect(choice).toBeHidden(); // no sets yet
+
+  // A new set starts with a version of one sound.
+  await list.nth(0).locator(".sound-open").click();
+  await setField.fill("no such/name");
+  await setField.press("Enter");
+  await expect(message).toContainText("only letters");
+  await expect(setField).toHaveValue("");
+  await setField.fill("arcade");
+  await setField.press("Enter");
+  await expect(choice).toHaveValue("arcade");
+  await page.keyboard.press("Control+a");
+  await page.keyboard.press("Shift+ArrowUp");
+  await page.keyboard.press("Control+Shift+s");
+  await expect(message).toContainText("Exported to sets: sounds/sets/arcade/coin.sound.json");
+  expect(JSON.parse(await read("sounds/sets/arcade/coin.sound.json"))).toMatchObject({
+    id: "coin",
+    tracks: [
+      {
+        events: [
+          {
+            sweep: [
+              [0, 880],
+              [0.1, 880],
+            ],
+          },
+        ],
+      },
+    ],
+  });
+  expect(await read("sounds/coin.sound.json")).toBe(coin);
+  expect(JSON.parse(await read("art/Coin (arcade).gs2dsound"))).toMatchObject({ set: "arcade" });
+
+  // The set shows what the game plays with it; its own sounds are there too.
+  await expect(list).toHaveText([/coin.*0\.2 s/, /jump.*the game's/]);
+  await expect(list.nth(0).locator(".sound-open")).toHaveAttribute("aria-current", "true");
+  await list.nth(1).locator(".sound-open").click();
+  await expect(message).toContainText("A version of jump for the set arcade");
+  await expect(setField).toHaveValue("arcade");
+  await choice.selectOption("");
+  await expect(list).toHaveText([/coin.*0\.2 s/, /jump.*0\.2 s/]);
+  await list.nth(0).locator(".sound-open").click();
+  await expect(setField).toHaveValue("");
+});
+
 test("the first-run tour, and the Help menu", async ({ page }) => {
   await expectFirstRunTour(page);
 });
