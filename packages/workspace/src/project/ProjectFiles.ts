@@ -41,6 +41,8 @@ export interface ProjectFilesOptions<Project> {
   load(project: Project): void;
   /** After a file, or unsaved work on one, was opened: `load` ran and the session has it. */
   fileOpened?(handle: FileHandleLike): void;
+  /** The same for any saved project, with or without a file; comes first. */
+  projectOpened?(): void;
   /**
    * What a file has that the tool can't keep, from its opened JSON. Such a
    * file is opened as a copy only, and `showLosses` tells the user.
@@ -258,6 +260,7 @@ export class ProjectFiles<Project> {
     this.options.notify(losses.length ? `Opened a copy of ${name}` : `Opened ${name}`);
     this.options.startScreen.close();
     if (losses.length) this.options.showLosses?.(name, losses);
+    this.options.projectOpened?.();
     if (handle) this.options.fileOpened?.(handle);
   }
 
@@ -283,6 +286,7 @@ export class ProjectFiles<Project> {
       }
       this.options.load(this.options.parse(opened));
       this.session.adoptLibrary(id);
+      this.options.projectOpened?.();
       this.options.notify(`Opened ${opened.name}`);
     });
   }
@@ -533,6 +537,7 @@ export class ProjectFiles<Project> {
         this.options.load(this.options.parse(recovered));
         await this.session.adoptRecovered(recovered.snapshot);
         this.options.notify("Restored unsaved work from the last session");
+        this.options.projectOpened?.();
         const handle = this.session.fileHandle;
         if (handle) this.options.fileOpened?.(handle);
       } catch (error) {

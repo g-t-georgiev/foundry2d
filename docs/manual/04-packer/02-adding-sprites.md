@@ -43,7 +43,8 @@ The image is found by the name the data gives it, or by the data file's own name
 **Live folder** (Chrome, Edge and the desktop app) watches a folder: its images, Aseprite and Piskel drawings and Pixel sprites are added, and kept up to date as you save them in other programs, rename or delete them. Each change is one undo step.
 
 - The watched folders are listed under the buttons; **✕** stops watching one, and its sprites stay.
-- Watching ends when you open another pack, and when the folder can't be read any more (moved or deleted).
+- In the desktop app, a saved pack remembers its folders: when you open it again, it watches them and takes over what changed meanwhile. This is kept in the studio on this computer, not in the pack's file.
+- Watching ends when you open another pack, and for good when the folder can't be read any more (moved or deleted).
 - The folder is checked every second and a half while the page is visible.
 
 ## The sprite list
