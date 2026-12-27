@@ -28,6 +28,20 @@ fn data_folder(app: &App) -> tauri::Result<PathBuf> {
     app.path().app_data_dir()
 }
 
+/// Keeps the pages' own `confirm` and `alert`. The dialog plugin, here for
+/// its file pickers, puts a `confirm` in their place that answers later: the
+/// pages would take every question as answered with yes.
+fn own_dialogs() -> tauri::plugin::TauriPlugin<tauri::Wry> {
+    tauri::plugin::Builder::new("own-dialogs")
+        .js_init_script(
+            "for (const name of ['confirm', 'alert']) {
+                const own = window[name].bind(window);
+                Object.defineProperty(window, name, { get: () => own, set: () => {} });
+            }",
+        )
+        .build()
+}
+
 fn main() {
     tauri::Builder::default()
         // First: a second start only shows the running studio, whose storage it would share.
@@ -46,6 +60,7 @@ fn main() {
         }))
         .plugin(tauri_plugin_window_state::Builder::default().build())
         .plugin(tauri_plugin_opener::init())
+        .plugin(own_dialogs()) // before the next one
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(windows::Windows::default())
