@@ -331,8 +331,9 @@ fn take_picture(webview: &PlatformWebview, send: mpsc::Sender<Picture>) {
 
 #[cfg(target_os = "macos")]
 fn take_picture(webview: &PlatformWebview, send: mpsc::Sender<Picture>) {
+    use objc2::MainThreadMarker;
     use objc2_app_kit::{NSBitmapImageFileType, NSBitmapImageRep, NSImage};
-    use objc2_foundation::{MainThreadMarker, NSDictionary, NSError};
+    use objc2_foundation::{NSDictionary, NSError};
     use objc2_web_kit::{WKSnapshotConfiguration, WKWebView};
 
     fn png(image: &NSImage) -> Option<Vec<u8>> {
