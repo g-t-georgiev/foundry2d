@@ -1,10 +1,18 @@
-# Builds the desktop app's installers on each system (roadmap 13.1): Tauri
-# can't make one system's installer on another. Run it by hand from the
-# Actions tab; the installers are the run's artifacts. Nothing is published.
+# Tests the desktop app and builds its installers on each system (roadmap 13.1
+# and 15.4): Tauri can't make one system's installer on another. It runs around
+# a release only, never on a merge: the Release workflow starts it for macOS
+# and Linux, and it can be run by hand from the Actions tab. The installers are
+# the run's artifacts. Nothing is published.
 name: Desktop installers
 
 on:
   workflow_dispatch:
+    inputs:
+      windows:
+        description: Windows too
+        type: boolean
+        default: false
+  workflow_call:
 
 permissions:
   contents: read
@@ -14,20 +22,34 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest, ubuntu-22.04]
+        os: ${{ fromJSON(inputs.windows && '["windows-latest","macos-latest","ubuntu-22.04"]' || '["macos-latest","ubuntu-22.04"]') }}
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
       - uses: voidzero-dev/setup-vp@v1
-      - name: Install the web view and packaging libraries
+      - name: Install the web view, packaging libraries and a screen
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev librsvg2-dev patchelf
+          sudo apt-get install -y libwebkit2gtk-4.1-dev librsvg2-dev patchelf xvfb dbus-x11
       - run: vp install
+      - run: vp run -r test
+      # The app holds the pages, so it only compiles once they are built.
+      - run: vp run build:site
       - run: cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml
-      - run: vp run desktop:build
+      - run: vp run --filter ./apps/desktop tauri build
+      - name: Try the app
+        if: runner.os == 'macOS'
+        run: vpx scripts/try-desktop.ts apps/desktop/src-tauri/target/release/gs2d-studio
+      - name: Try the app
+        if: runner.os == 'Linux'
+        run: >
+          xvfb-run -a dbus-run-session --
+          vpx scripts/try-desktop.ts apps/desktop/src-tauri/target/release/gs2d-studio
       - uses: actions/upload-artifact@v7
+        # Also when trying it failed: someone may want to see for themselves.
+        if: ${{ !cancelled() }}
         with:
           name: game-studio-2d-${{ runner.os }}-${{ runner.arch }}
           path: |
@@ -35,4 +57,4 @@ jobs:
             apps/desktop/src-tauri/target/release/bundle/dmg/*.dmg
             apps/desktop/src-tauri/target/release/bundle/deb/*.deb
             apps/desktop/src-tauri/target/release/bundle/appimage/*.AppImage
-          if-no-files-found: error
+          if-no-files-found: warn

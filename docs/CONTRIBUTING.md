@@ -63,7 +63,7 @@ The first end-to-end run on a machine needs the browser: `vp exec playwright ins
 vp run desktop:build
 ```
 
-After changing it, run its tests. The first are the Rust unit tests; the second builds a debug app and drives its real windows (Windows only, storage in a temporary folder; close a running studio first, since only one runs at a time):
+After changing it, run its tests. The first are the Rust unit tests; the second builds a debug app and drives its real windows (Windows only, storage in a temporary folder; your own studio can stay open):
 
 ```bash
 cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml
@@ -95,7 +95,7 @@ vp exec tauri signer generate --write-keys "$HOME/.tauri/gs2d.key"
 **For each version:**
 
 1. Raise `version` in `apps/desktop/package.json`, and commit and push it.
-2. Run the **Release** workflow on that branch (GitHub's Actions tab). It runs the checks and drafts a release with the signed installer and `latest.json`.
+2. Run the **Release** workflow on that branch (GitHub's Actions tab). It runs the checks and drafts a release with the signed installer and `latest.json`. Beside it, GitHub's macOS and Linux computers test the studio, build it and try it (`scripts/try-desktop.ts`: it starts the built app, draws in Pixel and Piskel, and saves a file). A failure there shows on the run and doesn't hold back the Windows release. These two never run on a merge; to try them before a release, run the **Desktop installers** workflow by hand. Its installers are attached to the run, not to the release.
 3. Install the draft's installer and try it. Then edit the notes and publish the release, as the latest one and not as a pre-release: from then on installed apps offer it.
 
 A build without the public key, and a debug build, don't look for updates.

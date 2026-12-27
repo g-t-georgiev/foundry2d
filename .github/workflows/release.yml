@@ -16,6 +16,12 @@ permissions:
 concurrency: release
 
 jobs:
+  # The other systems, tested and built beside it. Their failure shows on the run,
+  # and doesn't hold back the Windows release.
+  others:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/desktop.yml
   windows:
     runs-on: windows-latest
     defaults:
