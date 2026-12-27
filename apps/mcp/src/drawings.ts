@@ -168,6 +168,16 @@ const hex = (color: ArrayLike<number>) => {
 };
 
 /** Pixels as rows of characters, in the form the "paint" change takes. */
+/** Which part of a frame to write out. */
+export const pixelsAt = z.object({
+  frame: z.number().int().min(1).default(1),
+  layer: z.string().optional().describe("All visible layers together without it"),
+  x: z.number().int().min(0).default(0),
+  y: z.number().int().min(0).default(0),
+  width: z.number().int().min(1).optional(),
+  height: z.number().int().min(1).optional(),
+});
+
 export function pixelText(
   drawing: AsepriteLayers,
   at: { frame: number; layer?: string; x: number; y: number; width?: number; height?: number }

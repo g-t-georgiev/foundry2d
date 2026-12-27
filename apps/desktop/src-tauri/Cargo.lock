@@ -1303,7 +1303,9 @@ dependencies = [
 name = "gs2d-studio"
 version = "0.1.0"
 dependencies = [
+ "base64 0.23.1",
  "dunce",
+ "getrandom 0.3.4",
  "notify",
  "percent-encoding",
  "serde",
@@ -1316,6 +1318,7 @@ dependencies = [
  "tauri-plugin-updater",
  "tauri-plugin-window-state",
  "tempfile",
+ "webview2-com",
  "win32job",
  "windows",
 ]

@@ -163,6 +163,10 @@ describe("the folder", () => {
       "level_picture",
       "drawing_read",
       "drawing_picture",
+      "studio_state",
+      "studio_look",
+      "studio_drawing",
+      "studio_sheet",
     ]);
     await client.close();
     await connect({ groups: ["levels"] });

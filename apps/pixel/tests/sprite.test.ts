@@ -5,6 +5,7 @@ import {
   AddFrameCommand,
   MoveFrameCommand,
   RemoveFrameCommand,
+  ReplaceSpriteCommand,
   SetFrameDurationCommand,
   addLayerToAllFrames,
   deleteLayerFromAllFrames,
@@ -35,6 +36,24 @@ describe("Sprite frames", () => {
     history.undo();
     expect(sprite.frames).toHaveLength(1);
     expect(sprite.currentIndex).toBe(0);
+  });
+
+  it("takes another sprite's contents as one step, with the edits around it", () => {
+    const sprite = Sprite.create(2, 2);
+    const history = new HistoryManager();
+    history.execute(new AddFrameCommand(sprite, sprite.createFrame(null), 1));
+    const other = Sprite.create(3, 3);
+    other.doc.layers[0].set(0, 0, RED);
+    history.execute(new ReplaceSpriteCommand(sprite, other));
+    expect([sprite.width, sprite.frames.length, sprite.currentIndex]).toEqual([3, 1, 0]);
+    history.execute(new AddFrameCommand(sprite, sprite.createFrame(0), 1));
+    expect(new Set(sprite.frames.map((f) => f.id)).size).toBe(2);
+
+    while (history.undo());
+    expect([sprite.width, sprite.frames.length]).toEqual([2, 1]);
+    while (history.redo());
+    expect([sprite.width, sprite.frames.length]).toEqual([3, 2]);
+    expect(sprite.frames[1].doc.layers[0].get(0, 0)).toBe(RED);
   });
 
   it("moves, retimes and deletes frames (keeping at least one)", () => {

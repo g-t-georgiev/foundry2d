@@ -13,6 +13,7 @@ import {
   looks,
   newDrawing,
   oneFrame,
+  pixelsAt,
   pixelText,
   readDrawing,
 } from "./drawings";
@@ -28,9 +29,10 @@ import {
   openProject,
 } from "./levels";
 import { contactSheet } from "./picture";
+import { addStudioTools } from "./studio";
 import { openIn, PROGRAMS, runScript, type Program } from "./programs";
 
-export const GROUPS = ["game", "levels", "drawings", "programs"] as const;
+export const GROUPS = ["game", "levels", "drawings", "programs", "studio"] as const;
 export type Group = (typeof GROUPS)[number];
 
 export interface ServerOptions {
@@ -46,7 +48,8 @@ const LEVELS = [".ldtk"] as const;
 
 const INSTRUCTIONS = `Works on the files of one 2D game: levels made with LDtk, drawings of Aseprite and Piskel, PNG images, and the packs of Game Studio 2D.
 Paths are relative to the game's folder. Look at a picture after you draw, and run game_check when you are done.
-Changes go straight into the files. If the user has a file open with unsaved work in LDtk, Aseprite or Piskel, saving there would undo yours: ask them to save first and to open it again after.`;
+Changes go straight into the files. If the user has a file open with unsaved work in LDtk, Aseprite or Piskel, saving there would undo yours: ask them to save first and to open it again after.
+The studio_ tools work in Game Studio 2D as it is open on the user's screen; the others need no program.`;
 
 const text = (value: string): CallToolResult => ({ content: [{ type: "text", text: value }] });
 
@@ -215,16 +218,7 @@ export function createServer({ folder, groups, readOnly, scripts }: ServerOption
           "A drawing's size, layers, frames and tags; with pixels, also a frame as rows of characters, in the form drawing_edit's paint takes.",
         inputSchema: z.object({
           path,
-          pixels: z
-            .object({
-              frame: z.number().int().min(1).default(1),
-              layer: z.string().optional().describe("All visible layers together without it"),
-              x: z.number().int().min(0).default(0),
-              y: z.number().int().min(0).default(0),
-              width: z.number().int().min(1).optional(),
-              height: z.number().int().min(1).optional(),
-            })
-            .optional(),
+          pixels: pixelsAt.optional(),
         }),
         annotations: reads,
       },
@@ -374,6 +368,7 @@ export function createServer({ folder, groups, readOnly, scripts }: ServerOption
         })
     );
   }
+  if (has("studio")) addStudioTools(server, { folder, readOnly, answer, text, picture });
   if (scripts && !readOnly) {
     server.registerTool(
       "aseprite_script",

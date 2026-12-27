@@ -43,6 +43,7 @@ import {
   gameWindows,
   isNative,
   NativeFile,
+  NativeFolder,
   openDesignFile,
   TOOL_FILES,
   withGame,
@@ -50,6 +51,7 @@ import {
 import { FilesPane, type ListedFile, type UnsavedWork } from "./files";
 import type { Opener } from "./opening";
 import { withMenu, type MenuEntry } from "./menu";
+import { toolUrl } from "./tools";
 import { kindOf, levelFacts, Pictures } from "./pictures";
 import { answers, PreviewPane } from "./preview";
 import { Reports } from "./reports";
@@ -823,6 +825,95 @@ export class GameView {
     if (!address || this.server?.running) return;
     this.elsewhere = await answers(address);
     this.showStage();
+  }
+
+  // ------------------------------------------------------------------ for AI agents
+
+  /** What this window shows, for an agent (roadmap 15.2). */
+  async agentState() {
+    const { game, server } = this;
+    const place = (handle: unknown) => (handle instanceof NativeFolder ? handle.path : null);
+    return {
+      game: game && { name: game.record.name, folder: place(game.record.handle) },
+      games: (await this.storage.games.list()).map((g) => ({
+        name: g.name,
+        folder: place(g.handle),
+      })),
+      files: this.files.listed.map(({ path, openers }) => ({
+        path,
+        programs: openers.map((o) => o.name),
+      })),
+      problems: this.reports.problems.innerText,
+      server: {
+        address: game?.manifest?.devServer ?? null,
+        command: server?.command ?? null,
+        running: Boolean(server?.running) || this.elsewhere,
+        startedHere: Boolean(server?.running),
+        lines: server?.lines.slice(-20) ?? [],
+      },
+      shown: this.preview.isOpen,
+      playing: this.link?.pages.map(({ game: name, level }) => ({ game: name, level })) ?? [],
+    };
+  }
+
+  /** Opens a game the studio knows by its folder, a work file in a program, or an empty tool. */
+  async agentOpen({ folder, path, program, tool }: Record<string, unknown>): Promise<string> {
+    if (typeof folder === "string") {
+      const same = (p: string) => p.replaceAll("\\", "/").toLowerCase();
+      const record = (await this.storage.games.list()).find(
+        ({ handle }) => handle instanceof NativeFolder && same(handle.path) === same(folder)
+      );
+      if (!record)
+        throw new Error(
+          "The studio doesn't know this game yet: the user has to open its folder once."
+        );
+      if (record.id !== this.game?.record.id) await this.reopen(record.id);
+      return `Opened ${record.name}.`;
+    }
+    if (typeof path === "string") {
+      const file = this.files.listed.find((f) => f.path === path);
+      if (!file) throw new Error(`"${path}" isn't among the game's work files.`);
+      const opener = program ? file.openers.find((o) => o.name === program) : file.openers[0];
+      if (!opener) {
+        throw new Error(
+          `It opens in ${file.openers.map((o) => o.name).join(", ") || "nothing here"}.`
+        );
+      }
+      opener.open();
+      return `Opening ${path} in ${opener.name}.`;
+    }
+    const wanted = ["pixel", "packer"].find((t) => t === tool);
+    if (!wanted) throw new Error("There is nothing to open.");
+    location.assign(toolUrl(wanted as ToolId, undefined, this.game?.record.id ?? null));
+    return `Opened ${wanted === "pixel" ? "Pixel" : "Packer"}.`;
+  }
+
+  /** Runs, shows or plays the game, as the buttons do; starting it may ask the user. */
+  async agentGame({ do: what, file, level }: Record<string, unknown>): Promise<string> {
+    const dir = folderOf(this.game);
+    if (!isNativeFolder(dir) || !this.game?.manifest?.devServer) {
+      throw new Error("The game's gs2d.json names no devServer.");
+    }
+    if (what === "start") {
+      return (await devServer.start(dir)) ? "Started." : "The user didn't want it to start.";
+    }
+    if (what === "stop") {
+      if (!this.server?.running) throw new Error("The studio didn't start the game.");
+      await this.stopServer();
+      return "Stopped.";
+    }
+    if (what === "show") {
+      this.preview.open();
+      return "Shown in the studio's window.";
+    }
+    if (what === "hide") {
+      this.preview.close();
+      return "Hidden.";
+    }
+    if (what === "play" && typeof file === "string" && typeof level === "string") {
+      return (await this.link?.playLevel({ file, level })) ?? "The game isn't running.";
+    }
+    throw new Error("Name the file and the level to play.");
   }
 
   // ------------------------------------------------------------------ drawing it

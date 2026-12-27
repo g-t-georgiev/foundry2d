@@ -252,6 +252,27 @@ export class Sprite {
     this.events.emit("frame:selected", { index: 0 });
   }
 
+  /** Trades contents with another sprite, staying at the same frame and layer as far as they are there. */
+  swapWith(other: Sprite): void {
+    const { frames, fps, palette, tags, drawing, index } = this;
+    const layer = this.doc.getActiveLayer()?.name;
+    this.frames = other.frames;
+    this.fps = other.fps;
+    this.palette = other.palette;
+    this.tags = other.tags;
+    this.drawing = other.drawing;
+    this.index = Math.min(index, this.frames.length - 1);
+    Object.assign(other, { frames, fps, palette, tags, drawing });
+    this.frameCounter = Math.max(this.frameCounter, other.frameCounter);
+    this.layerCounter = Math.max(this.layerCounter, other.layerCounter);
+    const same = this.doc.layers.find((l) => l.name === layer);
+    if (same) this.doc.setActiveLayer(same.id);
+    this.events.emit("replaced");
+    this.events.emit("palette:changed");
+    this.events.emit("frames:changed");
+    this.events.emit("frame:selected", { index: this.index });
+  }
+
   private selectFrameForce(index: number): void {
     const activeLayer = this.frames[this.index]?.doc.activeLayerId ?? null;
     this.index = index;

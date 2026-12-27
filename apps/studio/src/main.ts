@@ -7,6 +7,7 @@ import {
 } from "@gs2d/core";
 import { el, setupAppHelp, type GuidedTour, type HelpButton } from "@gs2d/ui";
 import {
+  answerAgents,
   ensurePermission,
   installNative,
   NativeFile,
@@ -18,6 +19,7 @@ import {
   onGameChange,
   onUnsavedChanged,
 } from "@gs2d/workspace";
+import { setUpAgents } from "./agents";
 import type { UnsavedWork } from "./files";
 import { GameView } from "./game";
 import { TOURS } from "./help";
@@ -477,6 +479,12 @@ const ready = Promise.all([
   renderStorage(storage),
 ]);
 
+setUpAgents($("#agentsSection"), say);
+answerAgents({
+  state: () => view.agentState(),
+  open: (args) => view.agentOpen(args),
+  game: (args) => view.agentGame(args),
+});
 setUpUpdates($("#updateSection"), $("#aboutSection"), $<HTMLButtonElement>("#updateButton"));
 
 setupAppHelp({

@@ -200,3 +200,20 @@ export class SetTagsCommand implements ICommand {
     this.sprite.setTags(this.previous);
   }
 }
+
+/** Puts another sprite's contents in place of this one's; both directions trade them. */
+export class ReplaceSpriteCommand implements ICommand {
+  constructor(
+    private readonly sprite: Sprite,
+    private readonly other: Sprite,
+    readonly label = "Change by an agent"
+  ) {}
+
+  execute(): void {
+    this.sprite.swapWith(this.other);
+  }
+
+  undo(): void {
+    this.sprite.swapWith(this.other);
+  }
+}

@@ -8,9 +8,11 @@ import { join } from "node:path";
 import process from "node:process";
 import { chromium, expect, test, type Browser, type Dialog, type Page } from "@playwright/test";
 import { createServer as createDevServer } from "vite-plus";
+import { decodePng } from "../../packages/atlas/src";
 import { ldtkText, starterLdtk } from "../../packages/contracts/src/ldtkStarter";
 import { readAseprite, readAsepriteLayers, writeAseprite } from "../../packages/formats/src";
 import { gs2dStudioLink } from "../../packages/workspace/vite/studioLink";
+import { connectAgent } from "../../apps/mcp/tests/agent";
 import { runOption } from "../helpers";
 
 const EXE = "apps/desktop/src-tauri/target/debug/gs2d-studio.exe";
@@ -615,6 +617,120 @@ test("a drawing changed in Aseprite and in Pixel reaches the game while it runs"
     expect(await redsIn(art)).toEqual([30]);
     expect(await frames()).toBeGreaterThan(played);
   } finally {
+    await stop();
+  }
+});
+
+test("an agent works in the open studio, once the settings let it", async () => {
+  test.setTimeout(90_000);
+  const levels = {
+    ...(JSON.parse(manifest("")) as object),
+    contracts: { spritesheet: 1, animation: 1, level: 2 },
+    assets: { spritesheet: "assets/sprites", animation: "assets/sprites", level: "levels" },
+  };
+  mkdirSync(join(game, "levels"));
+  writeFileSync(
+    join(game, "levels/maze.ldtk"),
+    ldtkText(starterLdtk(levels as never, { level: "First", newId: () => crypto.randomUUID() }))
+  );
+  const art = join(game, "art/hero.aseprite");
+  writeFileSync(art, readFileSync(plain));
+  const { page, stop } = await runningGame(levels);
+  process.env.GS2D_STUDIO_DATA = join(data, "studio");
+  const agent = await connectAgent(game);
+  const does = async (name: string, args?: Record<string, unknown>) => {
+    const { text, isError, image } = await agent.call(name, args);
+    expect(isError, text).toBe(false);
+    return { text, image: image ? await decodePng(Buffer.from(image, "base64")) : null };
+  };
+  try {
+    const hub = await start();
+    await openGame(hub);
+    // Nobody gets in until the user says so.
+    expect((await agent.call("studio_state")).text).toContain("can't be reached");
+    expect(existsSync(join(data, "studio/agents-door.json"))).toBe(false);
+    await hub.getByRole("button", { name: "Settings" }).click();
+    const allow = hub.getByLabel("Let AI agents work in the open studio");
+    await expect(allow).not.toBeChecked();
+    await allow.check();
+    await expect.poll(() => existsSync(join(data, "studio/agents-door.json"))).toBe(true);
+    await expect(allow).toBeEnabled();
+    await expect(allow).toBeChecked();
+    await hub.locator("#settings [data-home]").click();
+
+    expect((await does("studio_state")).text).toContain("art/hero.aseprite");
+    await does("studio_open", { path: "art/hero.aseprite", program: "Pixel" });
+    const pixel = await windowAt(at("pixel", "desk"));
+    const undo = pixel.locator('[data-command="undo"]');
+
+    // It draws in the user's window: one step, which the user can take back.
+    const before = readFileSync(art);
+    const dot = { do: "rect", layer: "Körper", x: 0, y: 0, width: 1, height: 1, color: "#123456" };
+    await does("studio_draw", { changes: [dot] });
+    const corner = () =>
+      pixel.evaluate(() => {
+        const { sprite } = (window as unknown as { foundry: Pixel }).foundry;
+        return sprite.doc.layers.find((l) => l.name === "Körper")!.data[0];
+      });
+    interface Pixel {
+      sprite: { doc: { layers: { name: string; data: Uint32Array }[] } };
+    }
+    expect(await corner()).toBe(0xff563412);
+    expect(
+      (await does("studio_drawing", { pixels: { layer: "Körper", width: 2, height: 2 } })).text
+    ).toContain("#123456");
+    expect(readFileSync(art).equals(before)).toBe(true); // not saved yet
+    await expect(undo).toBeEnabled();
+    await pixel.locator("body").press("Control+z");
+    expect(await corner()).not.toBe(0xff563412);
+    await does("studio_do", { tool: "pixel", do: "redo" });
+    expect((await does("studio_do", { tool: "pixel", do: "save" })).text).toContain("Saved to");
+    expect(
+      (
+        await agent.call("drawing_read", {
+          path: "art/hero.aseprite",
+          pixels: { layer: "Körper", width: 2, height: 2 },
+        })
+      ).text
+    ).toContain("#123456");
+    expect((await does("studio_look", { window: "pixel" })).image!.width).toBeGreaterThan(300);
+
+    // It packs that drawing.
+    await does("studio_open", { tool: "packer" });
+    const pack = await does("studio_pack", {
+      settings: { padding: 5 },
+      add: ["art/hero.aseprite"],
+    });
+    expect(JSON.parse(pack.text)).toMatchObject({ settings: { padding: 5 }, unsaved: true });
+    expect((await does("studio_sheet")).image!.width).toBeGreaterThan(1);
+
+    // It plays a level, and sees the game, whose page the studio itself can't read.
+    await does("studio_game", { do: "play", file: "levels/maze.ldtk", level: "First" });
+    await expect(page.locator("h1")).toHaveText("First");
+    await does("studio_game", { do: "show" });
+    const shown = hub.frameLocator("#preview iframe").locator("body");
+    await shown.evaluate((body) => (body.style.background = "rgb(1, 200, 3)"));
+    const { image } = await does("studio_look", { window: "studio" });
+    let green = 0;
+    for (let i = 0; i < image!.data.length; i += 4) {
+      if (image!.data[i] === 1 && image!.data[i + 1] === 200 && image!.data[i + 2] === 3) green++;
+    }
+    expect(green).toBeGreaterThan(10_000);
+
+    // The door closes with the studio, opens with the next one, and shuts at once when told.
+    await close(hub);
+    await exited();
+    expect((await agent.call("studio_state")).text).toContain("can't be reached");
+    const again = await start();
+    await does("studio_open");
+    await expect.poll(() => count(/game=desk/)).toBeGreaterThan(0);
+    await again.getByRole("button", { name: "Settings" }).click();
+    await again.getByLabel("Let AI agents work in the open studio").uncheck();
+    await expect.poll(() => existsSync(join(data, "studio/agents-door.json"))).toBe(false);
+    expect((await agent.call("studio_state")).text).toContain("can't be reached");
+  } finally {
+    delete process.env.GS2D_STUDIO_DATA;
+    await agent.close();
     await stop();
   }
 });

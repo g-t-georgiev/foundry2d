@@ -48,6 +48,13 @@ pub struct Sessions {
     work: Mutex<HashMap<String, Work>>,
 }
 
+impl Sessions {
+    /// The folder of every game whose studio window is open, by the game's id.
+    pub fn folders(&self) -> HashMap<String, PathBuf> {
+        self.folders.lock().unwrap().clone()
+    }
+}
+
 fn read(folder: &Path) -> Saved {
     fs::read(folder.join(STUDIO_FOLDER).join("session.json"))
         .ok()
