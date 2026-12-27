@@ -15,6 +15,7 @@
 
     <div class="hub-and-game">
       <main class="hub">
+        <p class="hint" id="launchMessage" role="status" hidden></p>
         <section
           class="hub-section update"
           id="updateSection"
@@ -24,7 +25,7 @@
 
         <section class="hub-section" id="continueSection" aria-labelledby="continueTitle" hidden>
           <h2 id="continueTitle">Continue</h2>
-          <p class="hint">Unsaved work from your last session, kept safe.</p>
+          <p class="hint">Unsaved work, kept safe until you save it or remove it here.</p>
           <div class="cards" id="continueList"></div>
         </section>
 
@@ -54,6 +55,7 @@
         <section class="hub-section" id="recentSection" aria-labelledby="recentTitle" hidden>
           <h2 id="recentTitle">Recent files</h2>
           <ul class="recent" id="recentList"></ul>
+          <p class="hint" id="recentMessage" role="status"></p>
         </section>
 
         <section class="hub-section storage" id="storageSection" aria-labelledby="storageTitle">

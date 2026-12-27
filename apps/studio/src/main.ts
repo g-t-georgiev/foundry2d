@@ -7,16 +7,17 @@ import {
 } from "@gs2d/core";
 import { el, setupAppHelp, type GuidedTour, type HelpButton } from "@gs2d/ui";
 import {
+  desktopToolFor,
   ensurePermission,
   installNative,
-  isNativeFolder,
+  NativeFile,
+  openDesignFile,
   openStudioStorage,
-  sendFileToTool,
-  toolForFile,
+  readRecoveryKey,
   type FileHandleLike,
   currentGame,
   onGameChange,
-  onLaunchedFiles,
+  onUnsavedChanged,
 } from "@gs2d/workspace";
 import { GameSection } from "./game";
 import { TOURS } from "./help";
@@ -49,8 +50,14 @@ const formatBytes = (bytes: number) => {
 const badge = (tool: Tool) =>
   el("span", { className: `badge badge-${tool.id}`, textContent: tool.name });
 
-/** Unsaved work kept for crash recovery: one per tool detached, and one per tool and game. */
+/**
+ * Unsaved work kept for crash recovery: what each tool opens with, detached
+ * and for each game, and what was set aside when something else was opened.
+ */
 interface Unsaved {
+  key: string;
+  /** Its id when it was set aside. */
+  aside: string | null;
   tool: Tool;
   name: string;
   where: string;
@@ -67,9 +74,10 @@ async function unsavedWork(storage: Storage): Promise<Unsaved[]> {
   const found: Unsaved[] = [];
   const games = new Map((await storage.games.list()).map((g) => [g.id, g.name]));
   for (const key of await storage.recovery.listRecovery()) {
-    const [app, kind, ...rest] = key.split(":");
-    const tool = toolOf(app);
-    const gameId = kind === "game" ? rest.join(":") : null;
+    const parts = readRecoveryKey(key);
+    if (!parts) continue;
+    const tool = toolOf(parts.tool);
+    const { aside, game: gameId } = parts;
     const game = gameId ? { id: gameId, name: games.get(gameId) ?? gameId } : null;
     const bytes = tool && (await storage.recovery.loadRecovery(key).catch(() => null));
     if (!tool || !bytes || !isListed(gameId)) continue;
@@ -82,7 +90,7 @@ async function unsavedWork(storage: Storage): Promise<Unsaved[]> {
       const name = typeof snapshot.data?.name === "string" ? snapshot.data.name : "untitled";
       const where =
         snapshot.fileName ?? (snapshot.libraryId ? "saved in the studio" : "never saved");
-      found.push({ tool, name, where, game });
+      found.push({ key, aside, tool, name, where, game });
     } catch {
       // An unreadable snapshot: the tool ignores it too.
     }
@@ -99,21 +107,45 @@ function renderToolLinks(): void {
   );
 }
 
-function renderContinue(items: readonly Unsaved[]): void {
+let shownUnsaved = "";
+
+/** Lists the unsaved work there is now; the cards stay as they are when nothing changed. */
+async function renderContinue(storage: Storage): Promise<void> {
+  const items = await unsavedWork(storage);
+  // A window gets the focus as a card in it is clicked: a new card would miss that click.
+  const shown = JSON.stringify([activeGameId, items]);
+  if (shown === shownUnsaved) return;
+  shownUnsaved = shown;
   $("#continueSection").hidden = items.length === 0;
   $("#continueList").replaceChildren(
-    ...items.map(({ tool, name, where, game }) =>
-      el(
-        "a",
-        { className: "card continue-card", href: toolUrl(tool.id, undefined, game?.id ?? null) },
-        badge(tool),
-        el("strong", { className: "card-name", textContent: name }),
-        el("span", {
-          className: "card-meta",
-          textContent: `Unsaved changes · ${where}${game ? ` · for ${game.name}` : ""}`,
-        })
-      )
-    )
+    ...items.map(({ key, aside, tool, name, where, game }) => {
+      const request = aside ? ({ kind: "aside", id: aside } as const) : undefined;
+      const remove = el("button", {
+        className: "btn btn-icon btn-small remove",
+        textContent: "✕",
+        title: `Remove the unsaved work in "${name}"`,
+      });
+      remove.setAttribute("aria-label", remove.title);
+      remove.addEventListener("click", () => {
+        if (!confirm(`Remove the unsaved work in "${name}"? It can't be brought back.`)) return;
+        void storage.recovery.clearRecovery(key).then(() => renderContinue(storage));
+      });
+      return el(
+        "div",
+        { className: "card-wrap" },
+        el(
+          "a",
+          { className: "card continue-card", href: toolUrl(tool.id, request, game?.id ?? null) },
+          badge(tool),
+          el("strong", { className: "card-name", textContent: name }),
+          el("span", {
+            className: "card-meta",
+            textContent: `Unsaved changes · ${where}${game ? ` · for ${game.name}` : ""}`,
+          })
+        ),
+        remove
+      );
+    })
   );
 }
 
@@ -302,7 +334,18 @@ async function renderRecent(storage: Storage): Promise<void> {
       remove.addEventListener("click", () => {
         void storage.recentFiles.delete(record.id).then(() => renderRecent(storage));
       });
-      return el("li", {}, open, remove);
+      // The row opens the tool that had it; Aseprite is a button, as for a game's drawings.
+      const program = desktopToolFor(record.name);
+      const { handle } = record;
+      if (!program || !(handle instanceof NativeFile)) return el("li", {}, open, remove);
+      const other = el("button", { className: "btn btn-small", textContent: `Open in ${program}` });
+      other.setAttribute("aria-label", `Open ${record.name} in ${program}`);
+      other.addEventListener("click", () => {
+        const say = (message: string) => ($("#recentMessage").textContent = message);
+        say(`Opening ${record.name} in ${program}.`);
+        void openDesignFile(handle).catch((error: Error) => say(error.message));
+      });
+      return el("li", {}, open, other, remove);
     })
   );
 }
@@ -342,34 +385,26 @@ function bindStorage(storage: Storage): void {
   });
 }
 
-/** The game a launched file is for: the one whose folder it is in. */
-async function gameOfFile(storage: Storage, file: FileHandleLike): Promise<string | null> {
-  for (const { id, handle } of await storage.games.list()) {
-    if (isNativeFolder(handle) && (await handle.resolve(file))) return id;
-  }
-  return null;
-}
-
 /** A game's window lists that game's work; the start window lists everything. */
 const isListed = (game: string | null | undefined) => !activeGameId || game === activeGameId;
 
-/** A file the app is started with goes to its tool; other kinds are named in the status line. */
-function openLaunched(storage: Storage, file: FileHandleLike): void {
-  const tool = toolForFile(file.name);
-  if (!tool) {
-    $("#storageMessage").textContent = `${file.name} isn't a Game Studio 2D work file.`;
-    return;
-  }
-  void gameOfFile(storage, file)
-    .then((game) => sendFileToTool(storage, file, tool, new URL("./", location.href), game))
-    .then((url) => location.assign(url));
+/** A file the app was started with that no tool opens (see open.ts): said here. */
+function sayUnopened(): void {
+  const params = new URLSearchParams(location.search);
+  const name = params.get("unopened");
+  if (!name) return;
+  params.delete("unopened");
+  history.replaceState(history.state, "", `${location.pathname}${params.size ? `?${params}` : ""}`);
+  const message = $("#launchMessage");
+  message.textContent = `${name} isn't a Game Studio 2D work file.`;
+  message.hidden = false;
 }
 
 installNative();
 
 const storage = await openStudioStorage();
 activeGameId = (await currentGame(storage))?.record.id ?? null;
-onLaunchedFiles((file) => openLaunched(storage, file));
+sayUnopened();
 renderToolLinks();
 renderNew();
 const library = new Library(storage);
@@ -380,11 +415,7 @@ async function gameChanged(): Promise<void> {
   activeGameId = (await currentGame(storage))?.record.id ?? null;
   renderToolLinks();
   renderNew();
-  await Promise.all([
-    unsavedWork(storage).then(renderContinue),
-    library.load(),
-    renderRecent(storage),
-  ]);
+  await Promise.all([renderContinue(storage), library.load(), renderRecent(storage)]);
 }
 
 const section = new GameSection(
@@ -395,9 +426,12 @@ const section = new GameSection(
 );
 game = section;
 onGameChange(() => void section.load().then(gameChanged));
+// The tools' windows keep, save and bring back work while this one is open.
+onUnsavedChanged(() => void renderContinue(storage));
+addEventListener("focus", () => void renderContinue(storage)); // names may have changed
 const ready = Promise.all([
   section.load().then(renderNew),
-  unsavedWork(storage).then(renderContinue),
+  renderContinue(storage),
   library.load(),
   renderRecent(storage),
   renderStorage(storage),

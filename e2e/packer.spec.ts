@@ -366,9 +366,11 @@ test("numbered sprites play as an animation and are exported as one", async ({ p
         .getImageData(canvas.width / 2, canvas.height / 2, 1, 1);
       return [data[0], data[1]].join();
     });
-  // Both frames come by, then it stands still while paused.
-  await expect.poll(shown).toBe("255,0");
-  await expect.poll(shown).toBe("0,255");
+  // Both frames come by, then it stands still while paused. The two take 200 ms: looking
+  // once a second, as polling ends up doing, could meet the same one every time.
+  const often = { intervals: [70] };
+  await expect.poll(shown, often).toBe("255,0");
+  await expect.poll(shown, often).toBe("0,255");
   await page.getByRole("button", { name: "Pause" }).click();
   const still = await shown();
   await page.waitForTimeout(400);

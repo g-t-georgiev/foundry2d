@@ -28,6 +28,20 @@ fn data_folder(app: &App) -> tauri::Result<PathBuf> {
     app.path().app_data_dir()
 }
 
+/// Keeps the pages' own `confirm` and `alert`. The dialog plugin, here for
+/// its file pickers, puts a `confirm` in their place that answers later: the
+/// pages would take every question as answered with yes.
+fn own_dialogs() -> tauri::plugin::TauriPlugin<tauri::Wry> {
+    tauri::plugin::Builder::new("own-dialogs")
+        .js_init_script(
+            "for (const name of ['confirm', 'alert']) {
+                const own = window[name].bind(window);
+                Object.defineProperty(window, name, { get: () => own, set: () => {} });
+            }",
+        )
+        .build()
+}
+
 fn main() {
     tauri::Builder::default()
         // First: a second start only shows the running studio, whose storage it would share.
@@ -35,17 +49,19 @@ fn main() {
             let app = app.clone();
             std::thread::spawn(move || {
                 let files = launch::files(&args, Path::new(&folder));
-                // Files go to a studio window that is open; without them, the start window.
-                if files.is_empty() || app.state::<windows::Windows>().any_hub().is_none() {
-                    if let Err(error) = windows::open_start(&app) {
-                        eprintln!("could not open the start window: {error}");
-                    }
+                if let Err(error) = launch::open(&app, files) {
+                    eprintln!("could not open a window: {error}");
                 }
-                launch::add(&app, files);
             });
         }))
-        .plugin(tauri_plugin_window_state::Builder::default().build())
+        .plugin(
+            tauri_plugin_window_state::Builder::default()
+                // It would show the windows that open files, which nobody is to see.
+                .with_filter(|label| !label.starts_with(windows::OPENER))
+                .build(),
+        )
         .plugin(tauri_plugin_opener::init())
+        .plugin(own_dialogs()) // before the next one
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(windows::Windows::default())
@@ -70,6 +86,7 @@ fn main() {
             server::server_start,
             server::server_stop,
             launch::take_launched,
+            launch::open_launched,
             session::game_opened,
             session::tool_opened,
             session::close_game,
@@ -98,9 +115,8 @@ fn main() {
             app.manage(access::Access::load(store));
             let args: Vec<String> = std::env::args().collect();
             let folder = std::env::current_dir().unwrap_or_default();
-            launch::add(app.handle(), launch::files(&args, &folder));
             // Without its first window the app would run unseen: it stops instead.
-            Ok(windows::open_start(app.handle())?)
+            Ok(launch::open(app.handle(), launch::files(&args, &folder))?)
         })
         .build(tauri::generate_context!())
         .expect("the studio could not start")
@@ -108,12 +124,13 @@ fn main() {
             RunEvent::Exit => server::stop_all(app),
             #[cfg(target_os = "macos")]
             RunEvent::Opened { urls } => {
-                launch::add(
-                    app,
-                    urls.iter()
-                        .filter_map(|url| url.to_file_path().ok())
-                        .collect(),
-                );
+                let files = urls
+                    .iter()
+                    .filter_map(|url| url.to_file_path().ok())
+                    .collect();
+                if let Err(error) = launch::open(app, files) {
+                    eprintln!("could not open a window: {error}");
+                }
             }
             _ => {}
         });

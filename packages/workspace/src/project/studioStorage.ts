@@ -1,11 +1,12 @@
 import { openStorage, type RecoveryStore, type Storage } from "@gs2d/core";
 import { isNative, isNativeFolder, type NativeFolder } from "./native";
-import { TOOL_FILES, type ToolId } from "./tools";
+import { readPlace, readRecoveryKey } from "./recoveryKeys";
+import { TOOL_FILES } from "./tools";
 
 /*
  * On the desktop a game's unsaved work is kept in the game (roadmap 13.3),
- * in its hidden `.gs2d/recovery/`, one file per tool. Everything else, and
- * everything in a browser, stays in browser storage.
+ * in its hidden `.gs2d/recovery/`, one file per tool and one for each piece
+ * of work that was set aside. Everything else, and everything in a browser, stays in browser storage.
  */
 
 export const STUDIO_FOLDER = ".gs2d";
@@ -18,11 +19,13 @@ export async function openStudioStorage(): Promise<Storage> {
 
 const isGone = (error: unknown) => (error as Error | null)?.name === "NotFoundError";
 
-/** `pixel:game:<id>`: a tool's unsaved work for a game. Other keys aren't a game's. */
-function gameKey(key: string): { tool: ToolId; game: string } | null {
-  const [tool, kind, ...id] = key.split(":");
-  if (kind !== "game" || !Object.hasOwn(TOOL_FILES, tool)) return null;
-  return { tool: tool as ToolId, game: id.join(":") };
+const isTools = (place: string) => Object.hasOwn(TOOL_FILES, readPlace(place).tool);
+
+/** The game a tool's unsaved work is for, and its place there. Other keys aren't a game's. */
+function gameKey(key: string): { place: string; game: string } | null {
+  const parts = readRecoveryKey(key);
+  if (!parts || parts.game === null || !isTools(parts.place)) return null;
+  return { place: parts.place, game: parts.game };
 }
 
 async function recoveryFolder(game: NativeFolder, create: boolean): Promise<NativeFolder> {
@@ -57,16 +60,16 @@ export function withGameFolders(storage: Storage): Storage {
   const place = async (key: string) => {
     const parts = gameKey(key);
     const folder = parts && (await folderOf(parts.game));
-    return folder && { folder, file: `${parts.tool}.json` };
+    return folder && { folder, file: `${parts.place}.json` };
   };
 
-  /** The tools with work in a game's folder; throws when the folder can't be read. */
+  /** The places with work in a game's folder; throws when the folder can't be read. */
   const inFolder = async (game: NativeFolder): Promise<string[]> => {
-    const tools: string[] = [];
+    const places: string[] = [];
     try {
       for await (const entry of (await recoveryFolder(game, false)).values()) {
         if (entry.kind === "file" && entry.name.endsWith(".json")) {
-          tools.push(entry.name.slice(0, -".json".length));
+          places.push(entry.name.slice(0, -".json".length));
         }
       }
     } catch (error) {
@@ -74,7 +77,7 @@ export function withGameFolders(storage: Storage): Storage {
       // No work yet; but a game's folder that is gone may have some.
       for await (const _ of game.values()) break;
     }
-    return tools.filter((tool) => Object.hasOwn(TOOL_FILES, tool));
+    return places.filter(isTools);
   };
 
   const recovery: RecoveryStore = {
@@ -121,8 +124,8 @@ export function withGameFolders(storage: Storage): Storage {
       for (const { id, handle } of await storage.games.list()) {
         if (!isNativeFolder(handle)) continue;
         // A game that isn't there any more has nothing to show.
-        const tools = await inFolder(handle).catch(() => []);
-        for (const tool of tools) keys.add(`${tool}:game:${id}`);
+        const places = await inFolder(handle).catch(() => []);
+        for (const place of places) keys.add(`${place}:game:${id}`);
       }
       return [...keys];
     },

@@ -7,10 +7,10 @@ All three tools save the same way. What you are working on is called a **project
 The studio's start page (the hub) is where everything begins:
 
 - **Game:** your game's `gs2d.json`, which the tools check their exports against. See [Your game's gs2d.json](04-game-manifest.md).
-- **Continue:** unsaved work from your last session, one card per tool, and one per tool for each game (marked "for <game>"). A click opens the tool, which restores it.
+- **Continue:** your unsaved work, a card for each piece (marked "for <game>" when it is a game's). A click opens it in its tool; **✕** removes it for good, after asking.
 - **New:** Pixel's and Packer's templates; a click opens the tool with one. Levels start in LDtk: with a game open that reads them, **New level file** writes one into it (see [Levels in LDtk](04-game-manifest.md#levels-in-ldtk)).
 - **In the studio:** what you saved in any tool, with thumbnails, filters per tool and search. A click opens it in its tool; **✕** deletes it from the studio (never from your disk).
-- **Recent files:** files you opened or saved lately. A click opens one in its tool.
+- **Recent files:** files you opened or saved lately. A click opens one in its tool; an Aseprite drawing also has **Open in Aseprite**.
 - **Storage:** how much the studio keeps. **Remove unused images** frees space left by deleted projects.
 
 ## The start screen in a tool
@@ -22,7 +22,7 @@ Press **Ctrl+O** or click **Open** (**Projects…** in Pixel) to switch to other
 - **Recent files:** files you opened or saved lately.
 - **In the studio:** your library, with thumbnails, how much storage it uses, and buttons to duplicate (⧉) or delete (✕) an entry. Deleting asks first and never touches files on disk.
 
-When the open project has unsaved changes, anything that would replace it asks first.
+When the open project has unsaved changes, anything you pick here asks before it replaces them. What you open from the start page or by double-clicking a file doesn't have to ask: the unsaved work is set aside, and is on the start page under **Continue**.
 
 ## Saving
 
@@ -51,7 +51,8 @@ A moment after each change, the app keeps a snapshot of your unsaved work. If th
 ## Opening files
 
 - Use **Open file…** on the start screen, or pick one under **Recent files**.
-- Double-click a work file, or use **Open with**, and the studio opens it in its tool (see [The three tools](01-the-apps.md)). If you have unsaved work, you are asked before it is replaced.
+- Double-click a work file, or use **Open with**, and the studio opens it in its tool (see [The three tools](01-the-apps.md)). Unsaved work in that tool is set aside, not replaced: it is under **Continue** on the start page.
+- A file can be open in another program too (a drawing in Aseprite). When that program saves it, the tool opens the new version by itself. If you have unsaved changes, they stay and the tool says so; **Save** then asks before it replaces the other program's version, and **Save as file** keeps both.
 - Files from before Game Studio 2D (named Foundry2D then: `.f2dsprite`, `.f2dlevel`, `.f2dpack`, and the even older `.f2d.json` and `.f2dlevel.json`) still open; saving writes the new names.
 
 ## Send to

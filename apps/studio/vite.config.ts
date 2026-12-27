@@ -24,6 +24,12 @@ export default defineConfig(({ command }) => ({
       "@gs2d/ui": path.resolve(__dirname, "../../packages/ui/src"),
     },
   },
+  // The start page, and the one that opens the files the desktop app is started with.
+  build: {
+    rolldownOptions: {
+      input: ["index.html", "open.html"].map((page) => path.resolve(__dirname, page)),
+    },
+  },
   server: { ...siteServer("studio"), proxy: siteProxy() },
   // A built site has every app in its folders: nothing to forward (preview would inherit it).
   preview: { port: 4180, proxy: {} },

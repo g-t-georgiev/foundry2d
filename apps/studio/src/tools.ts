@@ -45,7 +45,7 @@ export const toolOf = (app: string): Tool | undefined => TOOLS.find((t) => t.id 
  */
 export function toolUrl(
   tool: Tool["id"],
-  request?: { kind: "project" | "recent" | "new"; id: string },
+  request?: { kind: "project" | "recent" | "new" | "aside"; id: string },
   game: string | null = null
 ) {
   const params = new URLSearchParams();

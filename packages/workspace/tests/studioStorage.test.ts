@@ -2,6 +2,7 @@ import { MemoryStorage, pruneUnusedAssets } from "@gs2d/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { sendFiles, takeHandoff } from "../src";
 import { NativeFolder } from "../src/project/native";
+import { asideKey } from "../src/project/recoveryKeys";
 import { withGameFolders } from "../src/project/studioStorage";
 
 const refuse = (name: string) => {
@@ -100,6 +101,16 @@ describe("unsaved work in a game's folder", () => {
     expect(text(await storage.recovery.loadRecovery(KEY))).toBe("one");
     await storage.recovery.clearRecovery(KEY);
     expect(await storage.recovery.loadRecovery(KEY)).toBeNull();
+  });
+
+  it("work that was set aside has a file of its own", async () => {
+    const aside = asideKey(KEY, "a1");
+    await storage.recovery.saveRecovery(KEY, bytes("one"));
+    await storage.recovery.saveRecovery(aside, bytes("two"));
+    expect(text(disk.files.get("/maze/.gs2d/recovery/pixel+a1.json"))).toBe("two");
+    expect((await storage.recovery.listRecovery()).sort()).toEqual([aside, KEY].sort());
+    await storage.recovery.clearRecovery(aside);
+    expect(await storage.recovery.listRecovery()).toEqual([KEY]);
   });
 
   it("detached work and unknown games stay in browser storage", async () => {
