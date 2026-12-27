@@ -50,8 +50,9 @@ export class RecordDialog {
 
   private async listSources(): Promise<void> {
     const source = this.$<HTMLSelectElement>("#recordSource");
-    const before = source.value;
     const [found, computer] = await Promise.all([microphones(), canRecordComputer()]);
+    // Read only now: the user may have chosen while they were being listed.
+    const before = source.value;
     source.replaceChildren(
       new Option("Microphone", ""),
       ...(found.length > 1 ? found.map(({ id, name }) => new Option(name, id)) : []),
