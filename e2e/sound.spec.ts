@@ -9,7 +9,8 @@ interface SoundApp {
     name: string;
     recording: {
       seconds: number;
-      cuts: { name: string; start: number; end: number; on: boolean }[];
+      cuts: { name: string; start: number; end: number; on: boolean; fadeOut?: number }[];
+      noise?: { strength: number; from: number; to: number };
     } | null;
     sound: {
       id: string;
@@ -357,6 +358,76 @@ test("a recording is cut up, trimmed and exported", async ({ page }) => {
   expect(same.equals(take)).toBe(true);
   await panel.getByRole("button", { name: "Find sounds" }).click();
   await expect.poll(async () => (await cuts(page)).length).toBe(2);
+});
+
+test("a noisy recording is cleaned, evened out, faded and trimmed", async ({ page }) => {
+  // Two tones over a steady hiss.
+  const clean = wavOf([0, 0.4], [440, 0.4], [0, 0.4], [880, 0.4], [0, 0.4]);
+  const noisy = Buffer.from(clean);
+  for (let at = 44, seed = 1; at + 1 < noisy.length; at += 2) {
+    seed = (seed * 16807) % 2147483647;
+    noisy.writeInt16LE(
+      Math.round(noisy.readInt16LE(at) * 0.5 + ((seed / 2147483647) * 2 - 1) * 400),
+      at
+    );
+  }
+  await openApp(page, "./?new=effect");
+  await page
+    .locator("#soundInput")
+    .setInputFiles({ name: "hiss.wav", mimeType: "audio/wav", buffer: noisy });
+  await expect(page.locator("#projectName")).toHaveValue("hiss");
+  const panel = page.locator("#panel");
+  const recording = () => app(page, (a) => ({ ...a.project.recording!, audio: "" }));
+  await panel.getByRole("button", { name: "One sound" }).click();
+  await expect.poll(async () => (await cuts(page)).length).toBe(1);
+
+  await panel.getByRole("checkbox", { name: "Remove noise" }).check();
+  await expect(panel).toContainText("Learned from");
+  expect((await recording()).noise).toMatchObject({ strength: 0.6 });
+  /** How loud the pause between the tones is in the exported file. */
+  const pause = async () => {
+    const file = await readFile(await (await exported(page, "wav")).path());
+    const at = (seconds: number) => 44 + Math.round(seconds * 48_000) * 2;
+    let sum = 0;
+    for (let i = at(0.95); i < at(1.05); i += 2) sum += file.readInt16LE(i) ** 2;
+    return Math.sqrt(sum / 4800);
+  };
+  const cleaned = await pause();
+  await panel.getByRole("checkbox", { name: "Remove noise" }).uncheck();
+  expect((await recording()).noise).toBeUndefined();
+  expect(cleaned).toBeLessThan((await pause()) / 5);
+  await page.keyboard.press("Control+z");
+  await expect(panel.getByRole("checkbox", { name: "Remove noise" })).toBeChecked();
+
+  // The noise can be learned from a part one points at.
+  await panel.getByRole("checkbox", { name: "Remove noise" }).uncheck();
+  await panel.getByRole("button", { name: "Find sounds" }).click();
+  await expect.poll(async () => (await cuts(page)).length).toBe(2);
+  await drag(page, await inWave(page, 0.95), await inWave(page, 1.1));
+  await panel.getByRole("button", { name: "Learn noise from the chosen part" }).click();
+  await expect.poll(async () => (await recording()).noise?.from).toBeCloseTo(0.95, 1);
+  await panel.getByRole("button", { name: "One sound" }).click();
+  expect((await recording()).noise).toBeDefined();
+
+  // The silence around it goes, and what is left is as loud as it can be.
+  await panel.getByRole("button", { name: "Trim silence" }).click();
+  await expect.poll(async () => (await cuts(page))[0].start).toBeGreaterThan(0.35);
+  const [{ start, end }] = await cuts(page);
+  expect(start).toBeLessThan(0.41);
+  expect(end).toBeGreaterThan(1.59);
+  expect(end).toBeLessThan(1.7);
+  await panel.getByLabel("Loudness").selectOption("full");
+  await panel.getByLabel("Fade out (s)").fill("0.2");
+  await panel.getByLabel("Fade out (s)").press("Enter");
+  expect((await recording()).cuts[0]).toMatchObject({ fadeOut: 0.2 });
+  const made = await readFile(await (await exported(page, "wav")).path());
+  expect((await hears(page, made)).peak).toBeCloseTo(0.891, 1);
+
+  // Both can be compared by ear.
+  await panel.getByRole("button", { name: "Play the original" }).click();
+  await expect(page.locator("#playButton")).toHaveText("Stop");
+  await page.keyboard.press("Space");
+  await expect(page.locator("#playButton")).toHaveText("Play");
 });
 
 test("a recording plays, becomes notes, and comes back after a crash", async ({ page }) => {

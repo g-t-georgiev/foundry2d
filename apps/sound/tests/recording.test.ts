@@ -2,7 +2,9 @@ import { isSoundAsset, type GameManifest, type SoundSequenceAsset } from "@gs2d/
 import { bytesToDataUrl, MemoryStorage } from "@gs2d/core";
 import { describe, expect, it } from "vite-plus/test";
 import { analyze, segmentAudioBuffer } from "../src/analysis/analyzer";
-import { audioType, cutOut, formatOf } from "../src/audio/audioFile";
+import { quietest, soundWithin, withoutNoise } from "../src/analysis/clean";
+import { audioType, finished, formatOf } from "../src/audio/audioFile";
+import { gainFor, loudnessAt } from "../src/audio/loudness";
 import { oggOf } from "../src/audio/ogg";
 import { encodeWav } from "../src/audio/wav";
 import { exportFiles, gameFiles, playable, type Maker } from "../src/export";
@@ -181,7 +183,7 @@ describe("a recording's files", () => {
     const loud = new Float32Array(RATE).fill(1);
     const heard = { channels: [loud], sampleRate: RATE, loops: false };
     const [first] = cutAt({ audio: "", seconds: 1, cuts: [] }, [{ start: 0, end: 0.5 }], "a").cuts;
-    const [cut] = cutOut(heard, { audio: "", seconds: 1, cuts: [first] }, first).channels;
+    const [cut] = finished(heard, { audio: "", seconds: 1, cuts: [first] }, first).channels;
     expect(cut).toHaveLength(RATE / 2);
     expect([cut[0], cut[1000], cut.at(-1)]).toEqual([1, 1, 0]);
     expect(loud.at(-1)).toBe(1);
@@ -305,5 +307,134 @@ describe("OGG files", () => {
     expect(pages.map((p) => p.flags)).toEqual([2, 0, 0, 4]);
     expect(pages.map((p) => p.at)).toEqual([0, 0, 48_000, 60_312]);
     expect(pages[2].bytes + pages[3].bytes).toBe(63 * 300);
+  });
+});
+
+describe("cleaning a recording", () => {
+  /** The same hiss every time. */
+  const hiss = (length: number, loud: number) => {
+    let seed = 1;
+    return Float32Array.from({ length }, () => {
+      seed = (seed * 16807) % 2147483647;
+      return ((seed / 2147483647) * 2 - 1) * loud;
+    });
+  };
+  const rms = (part: Float32Array) =>
+    Math.sqrt(part.reduce((sum, v) => sum + v * v, 0) / part.length);
+  const between = (all: Float32Array, from: number, to: number) =>
+    all.slice(from * RATE, to * RATE);
+  const noise = hiss(samples.length, 0.02);
+  const noisy = samples.map((v, i) => v + noise[i]);
+
+  it("takes the hiss out and leaves the tones", () => {
+    const part = quietest(noisy, RATE)!;
+    // One of the pauses.
+    expect(rms(between(samples, part.from, part.to))).toBeLessThan(0.001);
+    const clean = withoutNoise(noisy, RATE, { strength: 0.6, ...part });
+    expect(clean).toHaveLength(noisy.length);
+    const quieter = rms(between(clean, 0.7, 0.9)) / rms(between(noisy, 0.7, 0.9));
+    expect(20 * Math.log10(quieter)).toBeLessThan(-18);
+    const tone = between(samples, 0.3, 0.5);
+    const off = between(clean, 0.3, 0.5).map((v, i) => v - tone[i]);
+    expect(rms(off) / rms(tone)).toBeLessThan(0.05);
+  });
+
+  it("takes out more the stronger it is", () => {
+    const left = [0, 0.5, 1].map((strength) =>
+      rms(between(withoutNoise(noisy, RATE, { strength, from: 0.7, to: 0.9 }), 0.7, 0.9))
+    );
+    expect(left[0]).toBeGreaterThan(left[1]);
+    expect(left[1]).toBeGreaterThan(left[2]);
+  });
+
+  it("learns no noise from full silence or from the sound itself", () => {
+    expect(quietest(samples, RATE)).toBeNull();
+    expect(quietest(tones([440, 1]), RATE)).toBeNull();
+  });
+
+  it("finds where a sound starts and ends, also in noise", () => {
+    for (const heard of [samples, noisy]) {
+      const found = soundWithin(heard, RATE, 0, 0.9)!;
+      expect(found.start).toBeCloseTo(0.2, 1);
+      expect(found.end).toBeCloseTo(0.6, 1);
+    }
+    expect(soundWithin(samples, RATE, 0.7, 0.9)).toBeNull();
+    // A faint blip before it isn't its start.
+    const blip = samples.map((v, i) => (i > 0.05 * RATE && i < 0.09 * RATE ? 0.01 : v));
+    expect(soundWithin(blip, RATE, 0, 0.9)!.start).toBeCloseTo(0.2, 1);
+  });
+
+  it("measures loudness as the standard does", () => {
+    // BS.1770: a full 997 Hz tone in one ear is -3.01 LUFS.
+    const full = tones([997, 1]).map((v) => v * 2);
+    expect(loudnessAt([full])).toBeCloseTo(-3.01, 1);
+    expect(loudnessAt([full, full])).toBeCloseTo(0, 1);
+  });
+
+  it("brings sounds to one loudness, and never cuts them off", () => {
+    const loud = tones([997, 1]);
+    const quiet = loud.map((v) => v / 10);
+    for (const tone of [loud, quiet]) {
+      const gain = gainFor([tone], "even");
+      expect(loudnessAt([tone.map((v) => v * gain)])).toBeCloseTo(-18, 1);
+    }
+    // A click can't be made as loud without being cut off.
+    const click = new Float32Array(RATE);
+    click[100] = 0.5;
+    expect(gainFor([click], "even") * 0.5).toBeCloseTo(0.891, 2);
+    expect(gainFor([quiet], "full") * 0.05).toBeCloseTo(0.891, 2);
+    expect(gainFor([new Float32Array(100)], "even")).toBe(1);
+  });
+
+  it("fades and evens out each sound on its own", () => {
+    const heard = { channels: [samples], sampleRate: RATE, loops: false };
+    const faded = changeCut(two, 0, { fadeIn: 0.2, fadeOut: 0.1 });
+    const [made] = finished(heard, faded, faded.cuts[0]).channels;
+    const top = (from: number, to: number) =>
+      between(made, from, to).reduce((a, v) => Math.max(a, Math.abs(v)), 0);
+    expect(top(0.09, 0.11)).toBeCloseTo(0.25, 1);
+    expect(top(0.2, 0.3)).toBeCloseTo(0.5, 2);
+    expect(top(0.38, 0.4)).toBeLessThan(0.11);
+    const full: Recording = { ...two, loudness: "full" };
+    expect(
+      finished(heard, full, full.cuts[1]).channels[0].reduce((a, v) => Math.max(a, v), 0)
+    ).toBeCloseTo(0.891, 2);
+    // The opened samples stay as they are.
+    expect(samples.reduce((a, v) => Math.max(a, v), 0)).toBeCloseTo(0.5, 3);
+  });
+
+  it("is kept in the work file, and refused when it can't be right", () => {
+    const work = recordingWork(
+      {
+        ...changeCut(two, 0, { fadeIn: 0.1 }),
+        noise: { strength: 0.5, from: 0, to: 0.2 },
+        loudness: "even",
+      },
+      "take"
+    );
+    const file = JSON.parse(JSON.stringify(toSoundFile(work))) as { recording: object };
+    expect(fromSoundFile(file).recording).toEqual(work.recording);
+    for (const wrong of [{ noise: { strength: 1, from: 2, to: 1 } }, { loudness: "loud" }]) {
+      expect(() =>
+        fromSoundFile({ ...file, recording: { ...file.recording, ...wrong } })
+      ).toThrow();
+    }
+  });
+
+  it("keeps fades at the ends they belong to when a cut is split and joined", () => {
+    const faded = changeCut(two, 0, { fadeIn: 0.1, fadeOut: 0.05 });
+    const split = splitCut(faded, 0.4)!;
+    expect(split.cuts.slice(0, 2).map(({ fadeIn, fadeOut }) => [fadeIn, fadeOut])).toEqual([
+      [0.1, undefined],
+      [undefined, 0.05],
+    ]);
+    expect(joinCuts(split, 0).cuts[0]).toMatchObject({ fadeIn: 0.1, fadeOut: 0.05 });
+  });
+
+  it("makes a sound of its own, even of a whole recording", () => {
+    const heard = { channels: [samples], sampleRate: RATE, loops: false };
+    expect(finished(heard, recording, recording.cuts[0])).toBe(heard);
+    const loud: Recording = { ...recording, loudness: "full" };
+    expect(finished(heard, loud, loud.cuts[0])).not.toBe(heard);
   });
 });

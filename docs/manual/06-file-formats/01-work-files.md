@@ -131,4 +131,6 @@ A recording is kept in version 2, with `recording` instead of `sound`:
 }
 ```
 
-- `audio` is the opened file, unchanged. `cuts` are the sounds in it, in time order and never overlapping, in seconds; those that are `on` are exported, each under its name.
+- `audio` is the opened file, unchanged. `cuts` are the sounds in it, in time order and never overlapping, in seconds; those that are `on` are exported, each under its name. A cut may have a `fadeIn` and a `fadeOut`, in seconds.
+- `noise`, if there, is taken out of the recording: `{ "strength": 0.6, "from": 0.7, "to": 0.95 }`, where `strength` goes from 0 to 1 and the noise is learned from the seconds between `from` and `to`.
+- `loudness`, if there, is what every cut is brought to: `even` (−18 LUFS, or as near as it gets without being cut off) or `full` (its loudest sample 1 dB below the limit).

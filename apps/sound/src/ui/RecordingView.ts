@@ -261,6 +261,13 @@ export class RecordingView {
         context.fillRect(x, middle - tall / 2, 1, tall);
       }
     }
+    if (recording.noise) {
+      // Where the noise was learned.
+      const x = this.xOf(recording.noise.from);
+      const wide = Math.max(2, this.xOf(recording.noise.to) - x);
+      context.fillStyle = "#facc15";
+      context.fillRect(x, height - 5, wide, 3);
+    }
     cuts.forEach((cut, i) => {
       const chosen = i === this.host.cut;
       const [x, y, wide, tall] = box(cut);
@@ -271,6 +278,18 @@ export class RecordingView {
       context.beginPath();
       context.rect(x, y, wide, tall);
       context.clip();
+      const { fadeIn = 0, fadeOut = 0 } = cut;
+      context.strokeStyle = "#facc15";
+      context.beginPath();
+      if (fadeIn) {
+        context.moveTo(x, y + tall);
+        context.lineTo(x + fadeIn * this.scale, y);
+      }
+      if (fadeOut) {
+        context.moveTo(x + wide - fadeOut * this.scale, y);
+        context.lineTo(x + wide, y + tall);
+      }
+      context.stroke();
       context.fillStyle = cut.on ? "#ffffff" : "#c4c4cf";
       context.fillText(cut.name, x + 6, y + 15);
       context.restore();

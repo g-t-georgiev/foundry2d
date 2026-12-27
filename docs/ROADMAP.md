@@ -850,7 +850,10 @@ A tool of the studio, **Sound** (`apps/sound`), in TypeScript like the others, w
   - **Into notes:** Sound DSP Studio's analysis, taken over unchanged (checked on its 17 sample recordings: the same notes), in a worker. What the game's engine can't play is left out.
   - **Formats:** `.ogg` (Opus, compressed by the browser's `AudioEncoder`, put into OGG pages here); where the system can't, a game gets the next format it reads. An uncut recording is passed on byte for byte in its own format, `.mp3` too. MP3 isn't written: that needs an encoder library (LAME, under the LGPL), which is the owner's call.
   - **Left for later:** taking overlapping loops and effects apart (`disentangleContinuousCapture` in Sound DSP Studio).
-- **14.3 Clean-up:** noise reduction (spectral gating, learning the noise from a quiet part), trimming, normalising, fades.
+- **14.3 Clean-up ✅ (2026-12-27):** for recordings, kept in the work file as settings, so the recording never changes and everything can be taken back.
+  - **Noise:** a spectral gate that learns the noise from the quietest part, or from one the user chooses, in the worker (ten minutes take about 9 s). It learns by itself only from a part at least 18 dB below the rest: in two of the 17 sample recordings a smaller gap was the end of a sound.
+  - **Loudness:** evened out to −18 LUFS (measured as in ITU-R BS.1770) or raised to 1 dB below the limit; each cut on its own.
+  - **Trim silence** for every cut, and fades in and out for each.
 - **14.4 Recording:** from the microphone, then the computer's own sound (WASAPI loopback on Windows, in Rust; what macOS and Linux allow is to be found out).
 - **14.5 Finishing:** sound sets as skins, sound tools in the MCP server.
 - **Later:** real source separation (a voice out of a mix) needs a trained model (e.g. Demucs through ONNX).

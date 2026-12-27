@@ -1,5 +1,7 @@
+import type { Noise } from "../analysis/clean";
 import { bytesToDataUrl, dataUrlToBytes } from "@gs2d/core";
-import { isWhole, type Cut, type Recording } from "../model/recording";
+import { isUntouched, soundsLike, type Cut, type Recording } from "../model/recording";
+import { gainFor } from "./loudness";
 import { SAMPLE_RATE, type Rendered } from "./render";
 
 /** Longer recordings would fill the memory. */
@@ -63,11 +65,38 @@ export async function openAudio(file: Blob): Promise<{ audio: string; heard: Ren
   };
 }
 
+/** Takes the noise out of one ear's samples. */
+type Clean = (
+  samples: Float32Array,
+  sampleRate: number,
+  noise: Noise
+) => Promise<Float32Array<ArrayBuffer>>;
+
 /** A recording's samples, kept for the last one asked for. */
 export class Recordings {
   private last: { audio: string; heard: Promise<Rendered> } | null = null;
+  private cleaned: { of: Recording; heard: Promise<Rendered> } | null = null;
 
-  heard({ audio }: Recording): Promise<Rendered> {
+  constructor(private readonly clean: Clean) {}
+
+  /** As it is worked on: without its noise, if that is taken out. */
+  heard(recording: Recording): Promise<Rendered> {
+    const { noise } = recording;
+    if (!noise) return this.original(recording);
+    if (!this.cleaned || !soundsLike(this.cleaned.of, recording)) {
+      const heard = this.original(recording).then(async (raw) => ({
+        ...raw,
+        channels: await Promise.all(
+          raw.channels.map((channel) => this.clean(channel, raw.sampleRate, noise))
+        ),
+      }));
+      this.cleaned = { of: recording, heard };
+    }
+    return this.cleaned.heard;
+  }
+
+  /** As it was opened. */
+  original({ audio }: Recording): Promise<Rendered> {
     if (this.last?.audio !== audio) {
       this.last = { audio, heard: decodeAudio(dataUrlToBytes(audio).bytes) };
     }
@@ -80,21 +109,27 @@ export class Recordings {
   }
 }
 
-/** What a cut sounds like. */
-export function cutOut(heard: Rendered, recording: Recording, cut: Cut): Rendered {
-  if (isWhole(recording, cut)) return heard;
+/** What a cut sounds like: cut out, faded and brought to its loudness. */
+export function finished(heard: Rendered, recording: Recording, cut: Cut): Rendered {
+  if (isUntouched(recording, cut)) return heard;
   const { sampleRate } = heard;
+  const { length } = heard.channels[0];
   const from = Math.round(cut.start * sampleRate);
-  const to = Math.min(heard.channels[0].length, Math.round(cut.end * sampleRate));
-  const fade = Math.min(Math.round(FADE * sampleRate), (to - from) >> 1);
+  const to = Math.min(length, Math.round(cut.end * sampleRate));
+  const fade = (seconds = 0, clicks: boolean) =>
+    Math.min(to - from, Math.round(Math.max(seconds, clicks ? FADE : 0) * sampleRate));
+  const swell = fade(cut.fadeIn, from > 0);
+  const away = fade(cut.fadeOut, to < length);
   const channels = heard.channels.map((channel) => {
     const samples = channel.slice(from, to);
-    for (let i = 0; i < fade; i++) {
-      if (from > 0) samples[i] *= i / fade;
-      if (to < channel.length) samples[samples.length - 1 - i] *= i / fade;
-    }
+    for (let i = 0; i < swell; i++) samples[i] *= i / swell;
+    for (let i = 0; i < away; i++) samples[samples.length - 1 - i] *= i / away;
     return samples;
   });
+  if (recording.loudness) {
+    const gain = gainFor(channels, recording.loudness);
+    for (const samples of channels) samples.forEach((v, i) => (samples[i] = v * gain));
+  }
   return { channels, sampleRate, loops: false };
 }
 

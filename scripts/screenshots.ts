@@ -230,16 +230,20 @@ async function soundEditor(page: Page): Promise<Buffer> {
   return page.screenshot();
 }
 
-/** Three made-up effects in one recording, cut apart. */
+/** Three made-up effects in one hissing recording, cut apart and cleaned. */
 async function recording(page: Page): Promise<Buffer> {
   const rate = 48_000;
-  const samples = new Float32Array(rate * 3);
+  let seed = 1;
+  const samples = Float32Array.from({ length: rate * 3 }, () => {
+    seed = (seed * 16807) % 2147483647;
+    return ((seed / 2147483647) * 2 - 1) * 0.01;
+  });
   let phase = 0;
   const tone = (from: number, length: number, hz: (at: number) => number, fade: number) => {
     for (let i = 0; i < length * rate; i++) {
       const at = i / rate;
       phase += (2 * Math.PI * hz(at)) / rate;
-      samples[Math.round(from * rate) + i] =
+      samples[Math.round(from * rate) + i] +=
         0.6 * Math.exp(-at * fade) * (Math.sin(phase) + 0.25 * Math.sin(3 * phase));
     }
   };
@@ -260,6 +264,10 @@ async function recording(page: Page): Promise<Buffer> {
     await page.keyboard.press(".");
   }
   await page.keyboard.press(",");
+  await panel.getByRole("checkbox", { name: "Remove noise" }).check();
+  await panel.getByText("Learned from").waitFor();
+  await panel.getByLabel("Fade out (s)").fill("0.15");
+  await panel.getByLabel("Fade out (s)").press("Enter");
   await panel.getByText("Notes were heard in it.").waitFor();
   await page.waitForTimeout(3000); // until the message about the opened copy is gone
   return page.screenshot();

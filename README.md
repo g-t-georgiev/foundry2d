@@ -2,11 +2,11 @@
 
 A studio of tools for 2D games, built on one shared engine: a start page (the hub) and tools that work on their own and together, and with your game.
 
-| Tool       | What it is for                                                                                                                                                                                                                                           |
-| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Pixel**  | Drawing sprites pixel by pixel, with layers, frames, onion skin and an animated preview. Exports images, GIFs and spritesheets with data for game engines. Opens and saves Aseprite's `.aseprite`.                                                       |
-| **Packer** | Packing many images into spritesheets: trimming, rotation, identical sprites stored once, several sheets when needed, animations and pivots. Writes data for Phaser, PixiJS, Godot, LibGDX and more.                                                     |
-| **Sound**  | Making effects, tunes and loops out of notes: tracks, bends, waves you can draw, noise and sirens. Trims and cuts up recordings (WAV, OGG, MP3) and turns them into notes. Exports notes for a game's sound engine, or WAV and OGG files for any engine. |
+| Tool       | What it is for                                                                                                                                                                                                                                                   |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Pixel**  | Drawing sprites pixel by pixel, with layers, frames, onion skin and an animated preview. Exports images, GIFs and spritesheets with data for game engines. Opens and saves Aseprite's `.aseprite`.                                                               |
+| **Packer** | Packing many images into spritesheets: trimming, rotation, identical sprites stored once, several sheets when needed, animations and pivots. Writes data for Phaser, PixiJS, Godot, LibGDX and more.                                                             |
+| **Sound**  | Making effects, tunes and loops out of notes: tracks, bends, waves you can draw, noise and sirens. Trims, cuts up and cleans recordings (WAV, OGG, MP3) and turns them into notes. Exports notes for a game's sound engine, or WAV and OGG files for any engine. |
 
 Piskel is built in as another program to draw in, levels are made in [LDtk](https://ldtk.io), and `.aseprite` drawings also open in Aseprite.
 

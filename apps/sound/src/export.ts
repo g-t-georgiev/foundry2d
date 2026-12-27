@@ -9,13 +9,13 @@ import {
   type SoundFormat,
 } from "@gs2d/contracts";
 import { dataUrlToBytes } from "@gs2d/core";
-import { cutOut, formatOf } from "./audio/audioFile";
+import { finished, formatOf } from "./audio/audioFile";
 import type { Rendered } from "./audio/render";
 import { encodeWav } from "./audio/wav";
 import { tableOf } from "./audio/waves";
 import { cutId } from "./io/soundFile";
 import { soundText } from "./io/soundJson";
-import { isWhole, type Cut, type Recording } from "./model/recording";
+import { isUntouched, type Cut, type Recording } from "./model/recording";
 import { forGame, safeId, tracksOf, withTracks } from "./model/sound";
 import type { SoundWork } from "./model/SoundProject";
 
@@ -57,7 +57,7 @@ export interface Maker {
 const chosenCuts = ({ cuts }: Recording) => cuts.filter((c) => c.on);
 /** Whether a cut's file is the opened file itself, byte for byte. */
 const asItCame = (recording: Recording, cut: Cut, format: SoundFormat) =>
-  isWhole(recording, cut) && formatOf(recording) === format;
+  isUntouched(recording, cut) && formatOf(recording) === format;
 
 /**
  * Notes made from a recording without what an engine can't play: harmonics
@@ -130,7 +130,7 @@ export async function exportFiles(
       files.push({ name: `${id}${FORMAT_NAMES[kind]}`, mime: MIMES[kind], bytes });
       continue;
     }
-    const heard = cutOut(await maker.heard(recording), recording, cut);
+    const heard = finished(await maker.heard(recording), recording, cut);
     if (kind !== "json") {
       files.push(await audio(id, kind, heard));
       continue;

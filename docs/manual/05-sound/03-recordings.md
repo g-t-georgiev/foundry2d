@@ -29,6 +29,18 @@ Under **Finding sounds**:
 
 Both replace the boxes; **Undo** brings the old ones back.
 
+## Cleaning up
+
+Under **Clean up**. The recording itself stays as it is: everything here can be changed or taken back later, also after saving.
+
+- **Remove noise** takes out hiss and hum that go on all the time. Sound learns what the noise is like from the quietest part, marked yellow below the picture. **Strength** says how much goes; too much makes a sound dull.
+- **Learn noise from the chosen part** is for when it finds no such part, or the wrong one: drag over a stretch with nothing but noise in it, click the button, then delete that box.
+- **Loudness: Evened out** makes the sounds of all your recordings about equally loud (−18 LUFS). **As loud as it goes** raises each sound to just below the limit.
+- **Trim silence** moves the edges of every box to where its sound is heard.
+- **Play the original** plays the chosen part as it was recorded, to compare.
+
+**Fade in** and **Fade out**, under **Chosen**, let a sound swell or die away; yellow lines in its box show them.
+
 ## Turning it into notes
 
 The lower picture shows the chosen sound's pitch as it was heard (grey) and the notes made from it (in colour). **Play as notes** lets you compare them. **Edit its notes** goes on with those notes as a new sound, which you can change like any other (see [Notes, tracks and waves](02-notes.md)); save the recording first if you want to keep it.
@@ -39,4 +51,4 @@ This works best with one voice at a time, such as chip sounds, whistles and beep
 
 The work file (`.gs2dsound`) keeps the whole recording with its boxes, so you can cut it again later.
 
-**Export small audio** (OGG) makes files about a tenth the size of WAV. Several sounds are exported together as a `.zip`. A recording that wasn't cut is exported in its own format exactly as it came; an MP3 can be passed on that way, but not written anew. A game gets a file for each ticked sound whenever the work file is saved in its folder (see [Sounds in a game](04-games.md)).
+**Export small audio** (OGG) makes files about a tenth the size of WAV. Several sounds are exported together as a `.zip`. A recording that wasn't cut or cleaned is exported in its own format exactly as it came; an MP3 can be passed on that way, but not written anew. A game gets a file for each ticked sound whenever the work file is saved in its folder (see [Sounds in a game](04-games.md)).
