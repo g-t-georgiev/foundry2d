@@ -31,7 +31,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(inputs.windows && '["windows-latest","macos-latest","ubuntu-22.04"]' || '["macos-latest","ubuntu-22.04"]') }}
+        os: ${{ fromJSON(inputs.windows && '["windows-latest","macos-15","ubuntu-22.04"]' || '["macos-15","ubuntu-22.04"]') }}
+    # Not macos-latest: GitHub often had no computer for it.
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     steps:
