@@ -31,18 +31,18 @@ describe("game JSON import", () => {
     const source = project.levels[0];
     const ghost = project.defs.entities.find((d) => d.identifier === "Enemy")!;
     const chases = project.addField(ghost.uid, "EntityRef", "chases")!;
-    const blinky = source.entities.find((e) => e.iid === "enemy-blinky")!;
-    blinky.fields[chases.uid] = { entityIid: "player-spawn", levelUid: source.uid };
+    const vex = source.entities.find((e) => e.iid === "enemy-vex")!;
+    vex.fields[chases.uid] = { entityIid: "nibble-spawn", levelUid: source.uid };
 
     const { level, warnings } = importGameLevel(project, toGameFormat(project, source));
     expect(warnings).toEqual([]);
     expect(level.entities).toHaveLength(source.entities.length);
-    const copy = level.entities.find((e) => e.defUid === ghost.uid && e.x === blinky.x)!;
-    expect(copy.iid).not.toBe(blinky.iid); // iids stay unique in the project
+    const copy = level.entities.find((e) => e.defUid === ghost.uid && e.x === vex.x)!;
+    expect(copy.iid).not.toBe(vex.iid); // iids stay unique in the project
     expect(copy.fields[String(chases.uid)]).toMatchObject({ levelUid: level.uid });
     const target = project.findEntity(copy.fields[String(chases.uid)] as never)!;
     expect(target.level).toBe(level);
-    expect(project.getEntityDef(target.instance.defUid)?.identifier).toBe("Player");
+    expect(project.getEntityDef(target.instance.defUid)?.identifier).toBe("Nibble");
   });
 
   it("reports what it cannot match", () => {
@@ -71,11 +71,11 @@ describe("game JSON import", () => {
       "HighScoreLabel",
       "Lives",
       "Message",
+      "Nibble",
       "OneUpLabel",
       "OneUpScore",
       "Paused",
       "PausedTwoPlayers",
-      "Player",
       "PlayerLabel",
       "Replay",
       "ScatterTarget",

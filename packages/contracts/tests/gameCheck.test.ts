@@ -14,8 +14,8 @@ const sheet = {
   width: 32,
   height: 16,
   frames: {
-    "player.move.left/0": { x: 0, y: 0, w: 16, h: 16 },
-    "player.move.left/1": { x: 16, y: 0, w: 16, h: 16 },
+    "nibble.move.left/0": { x: 0, y: 0, w: 16, h: 16 },
+    "nibble.move.left/1": { x: 16, y: 0, w: 16, h: 16 },
   },
 };
 
@@ -35,7 +35,7 @@ const game = (extra: Record<string, unknown> = {}) =>
 describe("checking a game against its gs2d.json", () => {
   it("finds each kind where the manifest puts it and checks it", () => {
     const report = checkGame(game());
-    expect(report.game).toBe("Arcade Maze Lab");
+    expect(report.game).toBe("Nombit");
     expect(report.found).toEqual({
       spritesheet: ["public/assets/sprites/actors.sheet.json"],
       animation: [],
@@ -44,7 +44,7 @@ describe("checking a game against its gs2d.json", () => {
     });
     expect(report.errors).toEqual([]);
     expect(report.warnings).toEqual([
-      "4 of the 5 required clips are in no sheet, animation or drawing (the game draws its own): player.death, enemy.frightened, fruit.Cherry, life.",
+      "4 of the 5 required clips are in no sheet, animation or drawing (the game draws its own): nibble.death, enemy.frightened, fruit.Cherry, life.",
       "No level files where gs2d.json puts them.",
     ]);
   });
@@ -54,14 +54,14 @@ describe("checking a game against its gs2d.json", () => {
     const { warnings, errors } = checkGame(
       game({ "gs2d.json": manifest }),
       new Map([
-        ["art/hero.aseprite", { sprites: ["player.move.left/0", "player.death/0", "life/0"] }],
+        ["art/hero.aseprite", { sprites: ["nibble.move.left/0", "nibble.death/0", "life/0"] }],
         ["art/half.aseprite", { error: "It is only partly saved." }],
         ["old/ghost.aseprite", { sprites: ["enemy.frightened/0"] }], // not the game's work files
       ])
     );
     expect(errors).toEqual(["art/half.aseprite: It is only partly saved."]);
     expect(warnings.slice(0, 2)).toEqual([
-      "2 of the 5 required clips are drawn but not packed yet: player.death (art/hero.aseprite), life (art/hero.aseprite).",
+      "2 of the 5 required clips are drawn but not packed yet: nibble.death (art/hero.aseprite), life (art/hero.aseprite).",
       "2 of the 5 required clips are in no sheet, animation or drawing (the game draws its own): enemy.frightened, fruit.Cherry.",
     ]);
   });
@@ -96,7 +96,7 @@ describe("checking a game against its gs2d.json", () => {
       "public/assets/sprites/broken.sheet.json: its image public/assets/sprites/gone.png is missing.",
       'public/assets/sprites/bad.animation.json: clips["walk"].frames[0].sprite "nope" isn\'t on the sheet.',
       'public/assets/levels/maze-1.level.json: The "collision" grid needs the values: gate, enemy_house, tunnel, no_up.',
-      'public/assets/levels/maze-1.level.json: Arcade Maze Lab needs a "collectibles" grid.',
+      'public/assets/levels/maze-1.level.json: Nombit needs a "collectibles" grid.',
     ]);
   });
 

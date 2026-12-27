@@ -104,7 +104,7 @@ describe("gs2d.json places and requirements", () => {
   it("says before writing what the game won't take", () => {
     expect(assetProblems(pilot, sheet, "packer")).toEqual([]);
     expect(assetProblems(pilot, sheet, "levels")).toEqual([
-      "Arcade Maze Lab's gs2d.json lets Packer, Pixel write its sprite sheets, not Levels.",
+      "Nombit's gs2d.json lets Packer, Pixel write its sprite sheets, not Levels.",
     ]);
     const good = level(
       {
@@ -114,17 +114,17 @@ describe("gs2d.json places and requirements", () => {
         },
         collectibles: { values: { dot: 1, energizer: 2 }, cells: [0] },
       },
-      ["Player", "Enemy"]
+      ["Nibble", "Enemy"]
     );
     expect(assetProblems(pilot, good, "levels")).toEqual([]);
-    const bad = level({ collision: { values: { wall: 1 }, cells: [0] } }, ["Player", "Ghost"]);
+    const bad = level({ collision: { values: { wall: 1 }, cells: [0] } }, ["Nibble", "Ghost"]);
     expect(assetProblems(pilot, bad, "levels")).toEqual([
       'The "collision" grid needs the values: gate, enemy_house, tunnel, no_up.',
-      'Arcade Maze Lab needs a "collectibles" grid.',
-      "Arcade Maze Lab doesn't know the entity types: Ghost.",
+      'Nombit needs a "collectibles" grid.',
+      "Nombit doesn't know the entity types: Ghost.",
     ]);
     expect(assetProblems({ ...pilot, contracts: {} }, sheet)).toEqual([
-      "Arcade Maze Lab doesn't read sprite sheets.",
+      "Nombit doesn't read sprite sheets.",
     ]);
   });
 
@@ -136,12 +136,12 @@ describe("gs2d.json places and requirements", () => {
       name: "Actors",
       sheet: "actors",
       clips: {
-        "player.move.left": { frames: [{ sprite: "player/0", ms: 100 }] },
+        "nibble.move.left": { frames: [{ sprite: "player/0", ms: 100 }] },
         life: { frames: [{ sprite: "player/0", ms: 100 }] },
       },
     };
     expect(missingClips(pilot, [animation])).toEqual([
-      "player.death",
+      "nibble.death",
       "enemy.frightened",
       "fruit.Cherry",
     ]);
@@ -150,20 +150,20 @@ describe("gs2d.json places and requirements", () => {
     const skin = {
       ...sheet,
       frames: Object.fromEntries(
-        ["player.death/0", "player.death/1", "enemy.frightened_0001", "fruit.Cherry"].map((n) => [
+        ["nibble.death/0", "nibble.death/1", "enemy.frightened_0001", "fruit.Cherry"].map((n) => [
           n,
           { x: 0, y: 0, w: 1, h: 1 },
         ])
       ),
     };
     expect(missingClips(pilot, [skin, animation])).toEqual([]);
-    expect(missingClips(pilot, [skin])).toEqual(["player.move.left", "life"]);
+    expect(missingClips(pilot, [skin])).toEqual(["nibble.move.left", "life"]);
   });
 
   it("reads clips from frame names, keeping single sprites by their own names", () => {
     expect([
       ...clipsOfSprites([
-        "player.move.left/0",
+        "nibble.move.left/0",
         "walk_0001",
         "run-2",
         "jump.3",
@@ -173,8 +173,8 @@ describe("gs2d.json places and requirements", () => {
         "hero1",
       ]),
     ]).toEqual([
-      "player.move.left/0",
-      "player.move.left",
+      "nibble.move.left/0",
+      "nibble.move.left",
       "walk_0001",
       "walk",
       "run-2",

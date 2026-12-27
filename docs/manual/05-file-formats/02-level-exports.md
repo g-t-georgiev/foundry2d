@@ -16,7 +16,7 @@
     "entities": [
       {
         "id": "Enemy",
-        "iid": "enemy-blinky",
+        "iid": "enemy-vex",
         "x": 112,
         "y": 116,
         "cx": 14,
@@ -25,7 +25,7 @@
         "top": 108,
         "width": 16,
         "height": 16,
-        "fields": { "name": "BLINKY", "inHouse": false, "dir": "LEFT" }
+        "fields": { "name": "VEX", "inHouse": false, "dir": "LEFT" }
       }
     ]
   }

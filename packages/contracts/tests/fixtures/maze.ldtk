@@ -412,7 +412,7 @@
 				]
 			},
 			{
-				"identifier": "Player",
+				"identifier": "Nibble",
 				"uid": 6,
 				"tags": [],
 				"exportToToc": false,
@@ -553,7 +553,7 @@
 						"defaultOverride": {
 							"id": "V_String",
 							"params": [
-								"BLINKY"
+								"VEX"
 							]
 						},
 						"textLanguageMode": null,
@@ -750,7 +750,7 @@
 						"defaultOverride": {
 							"id": "V_String",
 							"params": [
-								"BLINKY"
+								"VEX"
 							]
 						},
 						"textLanguageMode": null,
@@ -1262,22 +1262,22 @@
 				"uid": 5,
 				"values": [
 					{
-						"id": "BLINKY",
+						"id": "VEX",
 						"tileRect": null,
 						"color": 16711680
 					},
 					{
-						"id": "PINKY",
+						"id": "LOOM",
 						"tileRect": null,
 						"color": 16759039
 					},
 					{
-						"id": "INKY",
+						"id": "DRIFT",
 						"tileRect": null,
 						"color": 65535
 					},
 					{
-						"id": "CLYDE",
+						"id": "MOPE",
 						"tileRect": null,
 						"color": 16758866
 					}
@@ -1916,7 +1916,7 @@
 					"gridTiles": [],
 					"entityInstances": [
 						{
-							"__identifier": "Player",
+							"__identifier": "Nibble",
 							"__grid": [
 								13,
 								26
@@ -1981,14 +1981,14 @@
 								{
 									"__identifier": "name",
 									"__type": "LocalEnum.EnemyName",
-									"__value": "BLINKY",
+									"__value": "VEX",
 									"__tile": null,
 									"defUid": 8,
 									"realEditorValues": [
 										{
 											"id": "V_String",
 											"params": [
-												"BLINKY"
+												"VEX"
 											]
 										}
 									]
@@ -2052,14 +2052,14 @@
 								{
 									"__identifier": "name",
 									"__type": "LocalEnum.EnemyName",
-									"__value": "PINKY",
+									"__value": "LOOM",
 									"__tile": null,
 									"defUid": 8,
 									"realEditorValues": [
 										{
 											"id": "V_String",
 											"params": [
-												"PINKY"
+												"LOOM"
 											]
 										}
 									]
@@ -2123,14 +2123,14 @@
 								{
 									"__identifier": "name",
 									"__type": "LocalEnum.EnemyName",
-									"__value": "INKY",
+									"__value": "DRIFT",
 									"__tile": null,
 									"defUid": 8,
 									"realEditorValues": [
 										{
 											"id": "V_String",
 											"params": [
-												"INKY"
+												"DRIFT"
 											]
 										}
 									]
@@ -2194,14 +2194,14 @@
 								{
 									"__identifier": "name",
 									"__type": "LocalEnum.EnemyName",
-									"__value": "CLYDE",
+									"__value": "MOPE",
 									"__tile": null,
 									"defUid": 8,
 									"realEditorValues": [
 										{
 											"id": "V_String",
 											"params": [
-												"CLYDE"
+												"MOPE"
 											]
 										}
 									]
@@ -2316,14 +2316,14 @@
 								{
 									"__identifier": "name",
 									"__type": "LocalEnum.EnemyName",
-									"__value": "BLINKY",
+									"__value": "VEX",
 									"__tile": null,
 									"defUid": 14,
 									"realEditorValues": [
 										{
 											"id": "V_String",
 											"params": [
-												"BLINKY"
+												"VEX"
 											]
 										}
 									]
@@ -2357,14 +2357,14 @@
 								{
 									"__identifier": "name",
 									"__type": "LocalEnum.EnemyName",
-									"__value": "PINKY",
+									"__value": "LOOM",
 									"__tile": null,
 									"defUid": 14,
 									"realEditorValues": [
 										{
 											"id": "V_String",
 											"params": [
-												"PINKY"
+												"LOOM"
 											]
 										}
 									]
@@ -2398,14 +2398,14 @@
 								{
 									"__identifier": "name",
 									"__type": "LocalEnum.EnemyName",
-									"__value": "INKY",
+									"__value": "DRIFT",
 									"__tile": null,
 									"defUid": 14,
 									"realEditorValues": [
 										{
 											"id": "V_String",
 											"params": [
-												"INKY"
+												"DRIFT"
 											]
 										}
 									]
@@ -2439,14 +2439,14 @@
 								{
 									"__identifier": "name",
 									"__type": "LocalEnum.EnemyName",
-									"__value": "CLYDE",
+									"__value": "MOPE",
 									"__tile": null,
 									"defUid": 14,
 									"realEditorValues": [
 										{
 											"id": "V_String",
 											"params": [
-												"CLYDE"
+												"MOPE"
 											]
 										}
 									]

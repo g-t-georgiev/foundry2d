@@ -101,10 +101,10 @@ MAP.forEach((line, row) => {
 for (const [col, row] of NO_UP) walls.set(col, row, 5);
 
 const ENEMIES = [
-  ["BLINKY", "#ff0000"],
-  ["PINKY", "#ffb8ff"],
-  ["INKY", "#00ffff"],
-  ["CLYDE", "#ffb852"],
+  ["VEX", "#ff0000"],
+  ["LOOM", "#ffb8ff"],
+  ["DRIFT", "#00ffff"],
+  ["MOPE", "#ffb852"],
 ] as const;
 const enemyEnum = project.addEnum("EnemyName");
 for (const [id, color] of ENEMIES) {
@@ -129,7 +129,7 @@ const field = (
   return f;
 };
 
-const player = project.addEntityDef("Player", {
+const nibble = project.addEntityDef("Nibble", {
   snapX: "line",
   snapY: "centre",
   color: "#ffff00",
@@ -138,7 +138,7 @@ const player = project.addEntityDef("Player", {
   shape: "ellipse",
   maxPerLevel: 1,
 });
-const playerDir = field(player.uid, "Enum", "dir", { enumUid: dirEnum.uid, defaultValue: "LEFT" });
+const nibbleDir = field(nibble.uid, "Enum", "dir", { enumUid: dirEnum.uid, defaultValue: "LEFT" });
 const enemy = project.addEntityDef("Enemy", {
   snapX: "line",
   snapY: "centre",
@@ -149,7 +149,7 @@ const enemy = project.addEntityDef("Enemy", {
 });
 const enemyName = field(enemy.uid, "Enum", "name", {
   enumUid: enemyEnum.uid,
-  defaultValue: "BLINKY",
+  defaultValue: "VEX",
 });
 const inHouse = field(enemy.uid, "Bool", "inHouse", { defaultValue: false });
 const enemyDir = field(enemy.uid, "Enum", "dir", { enumUid: dirEnum.uid, defaultValue: "LEFT" });
@@ -172,7 +172,7 @@ const target = project.addEntityDef("ScatterTarget", {
 });
 const targetName = field(target.uid, "Enum", "name", {
   enumUid: enemyEnum.uid,
-  defaultValue: "BLINKY",
+  defaultValue: "VEX",
 });
 
 /** The game's seat for a pair of tiles: on the seam after `col`, on the row's centre line. */
@@ -192,12 +192,12 @@ const place = (
     fields: Object.fromEntries(Object.entries(fields)) as never,
   });
 
-place("player-spawn", player.uid, seam(13, 26), { [playerDir.uid]: "LEFT" });
+place("nibble-spawn", nibble.uid, seam(13, 26), { [nibbleDir.uid]: "LEFT" });
 const SEATS = {
-  BLINKY: [13, 14, false, "LEFT"],
-  PINKY: [13, 17, true, "DOWN"],
-  INKY: [11, 17, true, "UP"],
-  CLYDE: [15, 17, true, "UP"],
+  VEX: [13, 14, false, "LEFT"],
+  LOOM: [13, 17, true, "DOWN"],
+  DRIFT: [11, 17, true, "UP"],
+  MOPE: [15, 17, true, "UP"],
 } as const;
 for (const [name, [col, row, house, dir]] of Object.entries(SEATS)) {
   place(`enemy-${name.toLowerCase()}`, enemy.uid, seam(col, row), {
@@ -207,7 +207,7 @@ for (const [name, [col, row, house, dir]] of Object.entries(SEATS)) {
   });
 }
 place("fruit-spawn", fruit.uid, seam(13, 20), {});
-const TARGETS = { BLINKY: [25, 0], PINKY: [2, 0], INKY: [27, 35], CLYDE: [0, 35] } as const;
+const TARGETS = { VEX: [25, 0], LOOM: [2, 0], DRIFT: [27, 35], MOPE: [0, 35] } as const;
 for (const [name, [col, row]] of Object.entries(TARGETS)) {
   place(
     `scatter-${name.toLowerCase()}`,
@@ -296,7 +296,7 @@ const UIDS = new Map<number, number>([
   [hud.uid, 34],
   [level.uid, 4],
   [enemyEnum.uid, 5],
-  [player.uid, 6],
+  [nibble.uid, 6],
   [enemy.uid, 7],
   [enemyName.uid, 8],
   [inHouse.uid, 9],
@@ -304,7 +304,7 @@ const UIDS = new Map<number, number>([
   [enemyDir.uid, 11],
   [target.uid, 13],
   [targetName.uid, 14],
-  [playerDir.uid, 15],
+  [nibbleDir.uid, 15],
   [dirEnum.uid, 16],
   ...colourFields.map((f, i) => [f.uid, 17 + i] as [number, number]),
   ...textDefs.map((d, i) => [d.uid, 20 + i] as [number, number]),

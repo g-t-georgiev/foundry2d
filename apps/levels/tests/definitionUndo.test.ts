@@ -71,7 +71,7 @@ describe("undo for definition edits", () => {
 
   it("restores deleted entity types and their instances; earlier entity edits stay undoable", () => {
     const { project, history, level } = setup();
-    const ghost = level.entities.find((e) => e.iid === "enemy-blinky")!;
+    const ghost = level.entities.find((e) => e.iid === "enemy-vex")!;
     history.execute(
       new UpdateEntityCommand(project, level, ghost, { ...ghost, x: ghost.x + 8 }, "Move")
     );
@@ -80,7 +80,7 @@ describe("undo for definition edits", () => {
     history.undo();
     expect(level.entities.filter((e) => e.defUid === 7)).toHaveLength(4);
     history.undo(); // the move
-    expect(level.entities.find((e) => e.iid === "enemy-blinky")!.x).toBe(ghost.x);
+    expect(level.entities.find((e) => e.iid === "enemy-vex")!.x).toBe(ghost.x);
   });
 
   it("records composite edits as one step and skips no-ops", () => {

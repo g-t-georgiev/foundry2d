@@ -79,17 +79,17 @@ test.describe("with the arcade maze preset", () => {
 
   test("drags an entity by whole cells and undoes the move", async ({ page }) => {
     await selectLayer(page, "entities");
-    const pacman = await entity(page, "player-spawn");
+    const pacman = await entity(page, "nibble-spawn");
     expect(pacman).toMatchObject({ x: 112, y: 212 });
 
     const from = await toScreen(page, CANVAS, { x: 112, y: 212 });
     const to = await toScreen(page, CANVAS, { x: 112 + 16, y: 212 });
     await drag(page, from, to);
-    await expect.poll(async () => (await entity(page, "player-spawn"))?.x).toBe(128);
-    await expect(page.locator("#entityInspector")).toContainText("Player");
+    await expect.poll(async () => (await entity(page, "nibble-spawn"))?.x).toBe(128);
+    await expect(page.locator("#entityInspector")).toContainText("Nibble");
 
     await page.keyboard.press("Control+z");
-    await expect.poll(async () => (await entity(page, "player-spawn"))?.x).toBe(112);
+    await expect.poll(async () => (await entity(page, "nibble-spawn"))?.x).toBe(112);
   });
 
   test("places and drags the player onto the seams between tiles", async ({ page }) => {
@@ -99,7 +99,7 @@ test.describe("with the arcade maze preset", () => {
     const to = await toScreen(page, CANVAS, { x: 112 + 21, y: 212 - 6 });
     await drag(page, from, to);
     await expect
-      .poll(async () => await entity(page, "player-spawn"))
+      .poll(async () => await entity(page, "nibble-spawn"))
       .toMatchObject({
         x: 136,
         y: 204,
@@ -109,13 +109,13 @@ test.describe("with the arcade maze preset", () => {
     const x = page.locator("#entityInspector").getByLabel("X in pixels");
     await x.fill("138");
     await x.press("Enter");
-    await expect(page.locator("#entityInspector")).toContainText("Not on a Player snap point");
+    await expect(page.locator("#entityInspector")).toContainText("Not on a Nibble snap point");
     await page
       .locator("#entityInspector")
       .getByRole("button", { name: "Move to 136, 204" })
       .click();
-    await expect.poll(async () => (await entity(page, "player-spawn"))?.x).toBe(136);
-    await expect(page.locator("#entityInspector")).not.toContainText("Not on a Player snap point");
+    await expect.poll(async () => (await entity(page, "nibble-spawn"))?.x).toBe(136);
+    await expect(page.locator("#entityInspector")).not.toContainText("Not on a Nibble snap point");
   });
 
   test("picks an entity reference on the canvas and undoes it", async ({ page }) => {
@@ -131,9 +131,9 @@ test.describe("with the arcade maze preset", () => {
       project.addField(ghost.uid, "EntityRef", "chases");
     });
     await selectLayer(page, "entities");
-    const blinky = (await entity(page, "enemy-blinky"))!;
-    // Below PlayerLabel's box, which lies over Blinky's start (and is drawn over it).
-    await page.mouse.click(...xy(await toScreen(page, CANVAS, { x: blinky.x, y: blinky.y + 6 })));
+    const vex = (await entity(page, "enemy-vex"))!;
+    // Below PlayerLabel's box, which lies over VEX's start (and is drawn over it).
+    await page.mouse.click(...xy(await toScreen(page, CANVAS, { x: vex.x, y: vex.y + 6 })));
     const inspector = page.locator("#entityInspector");
     await expect(inspector).toContainText("chases");
 
@@ -147,15 +147,15 @@ test.describe("with the arcade maze preset", () => {
         const app = window.foundry as unknown as {
           level: { entities: { iid: string; fields: Record<string, unknown> }[] };
         };
-        const ghost = app.level.entities.find((e) => e.iid === "enemy-blinky")!;
+        const ghost = app.level.entities.find((e) => e.iid === "enemy-vex")!;
         return (
           Object.values(ghost.fields).find(
             (v) => typeof v === "object" && v !== null && "entityIid" in v
           ) ?? null
         );
       });
-    await expect.poll(chases).toMatchObject({ entityIid: "player-spawn" });
-    await expect(inspector.getByRole("combobox", { name: "chases" })).toHaveValue(/:player-spawn$/);
+    await expect.poll(chases).toMatchObject({ entityIid: "nibble-spawn" });
+    await expect(inspector.getByRole("combobox", { name: "chases" })).toHaveValue(/:nibble-spawn$/);
 
     await page.keyboard.press("Control+z");
     await expect.poll(chases).toBeNull();
@@ -165,11 +165,11 @@ test.describe("with the arcade maze preset", () => {
     await selectLayer(page, "entities");
     const from = await toScreen(page, CANVAS, { x: 112, y: 212 });
     await drag(page, from, await toScreen(page, CANVAS, { x: 112, y: 212 - 24 }));
-    await expect.poll(async () => (await entity(page, "player-spawn"))?.y).toBe(188);
+    await expect.poll(async () => (await entity(page, "nibble-spawn"))?.y).toBe(188);
 
     await reloadAfterRecovery(page);
     await expect(page.locator("#statMessage")).toContainText("Restored");
-    expect((await entity(page, "player-spawn"))?.y).toBe(188);
+    expect((await entity(page, "nibble-spawn"))?.y).toBe(188);
   });
 
   test("auto-layer tiles follow painted terrain in the platformer preset", async ({ page }) => {
