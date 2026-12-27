@@ -9,6 +9,7 @@ import type { CallToolResult, McpServer } from "@modelcontextprotocol/server";
 import { flattenFrame } from "@gs2d/atlas";
 import * as z from "zod";
 import { SHEET_FORMATS } from "@gs2d/formats";
+import { fromSoundFile, toSoundFile } from "../../sound/src/io/soundFile";
 import { ALGORITHMS, HEURISTICS } from "../../packer/src/model/settings";
 import {
   changeDrawing,
@@ -22,6 +23,7 @@ import {
 } from "./drawings";
 import { Refusal, type Folder } from "./folder";
 import { contactSheet } from "./picture";
+import { changeSound, describeSound, soundChange, soundPicture } from "./sounds";
 
 /*
  * The running studio (roadmap 15.2): the desktop app lets agents in while
@@ -85,13 +87,20 @@ const windowList = z.array(
 );
 type StudioWindow = z.infer<typeof windowList>[number];
 
-const TOOLS = { studio: "hub", pixel: "pixel", packer: "packer", piskel: "piskel" } as const;
+const TOOLS = {
+  studio: "hub",
+  pixel: "pixel",
+  packer: "packer",
+  piskel: "piskel",
+  sound: "sound",
+} as const;
 type ToolName = keyof typeof TOOLS;
 const TITLES = {
   studio: "the studio's own window",
   pixel: "Pixel",
   packer: "Packer",
   piskel: "Piskel",
+  sound: "Sound",
 } as const;
 
 const drawingState = z.object({
@@ -100,6 +109,19 @@ const drawingState = z.object({
   revision: z.number(),
   drawing: z.string(),
 });
+const loudness = z.object({ peak: z.number(), lufs: z.number() }).nullable();
+const soundState = z.object({
+  name: z.string(),
+  file: z.string().nullable(),
+  revision: z.number(),
+  playing: z.boolean(),
+  sound: z.unknown(),
+  loudness,
+});
+const changedSound = z.looseObject({ loudness });
+const loudText = (loud: z.infer<typeof loudness>) =>
+  loud &&
+  `Rendered, its loudest sample is ${loud.peak.toFixed(2)}${loud.peak > 1.0005 ? ", which is cut off: turn it down" : ""}; its loudness is ${loud.lufs.toFixed(1)} LUFS (an even level for effects is about -18).`;
 const spokenState = z.looseObject({ file: z.string().nullable(), message: z.string() });
 
 const samePath = (a: string, b: string) => {
@@ -215,7 +237,7 @@ export function addStudioTools(server: McpServer, kit: Kit): void {
       title: "See a window of the studio",
       description:
         "A picture of one of the studio's windows as the user sees it. The studio's own window shows the running game.",
-      inputSchema: z.object({ window: z.enum(["studio", "pixel", "piskel", "packer"]) }),
+      inputSchema: z.object({ window: z.enum(["studio", "pixel", "piskel", "packer", "sound"]) }),
       annotations: reads,
     },
     ({ window }) =>
@@ -256,6 +278,34 @@ export function addStudioTools(server: McpServer, kit: Kit): void {
         png(z.string().parse(await ask("sheet", await find("packer"), { sheet })), `Sheet ${sheet}`)
       )
   );
+  const readOpenSound = async () => {
+    const window = await find("sound");
+    const state = soundState.parse(await ask("read", window));
+    let work;
+    try {
+      work = fromSoundFile(state.sound);
+    } catch (error) {
+      throw new Refusal((error as Error).message);
+    }
+    return { ...state, window, work, title: `${state.file ?? state.name} in Sound` };
+  };
+  server.registerTool(
+    "studio_sound",
+    {
+      title: "Read the open sound",
+      description:
+        "The sound as it is in Sound now, unsaved changes too: its tracks and notes, a picture of them, and how loud it is.",
+      annotations: reads,
+    },
+    () =>
+      answer(async () => {
+        const { work, title, loudness: loud } = await readOpenSound();
+        const about = [describeSound(title, work), loudText(loud)].filter(Boolean).join("\n");
+        if (work.recording) return text(about);
+        const { image, caption } = soundPicture(work.sound);
+        return picture(image, `${about}\nThe picture: ${caption}`);
+      })
+  );
   if (readOnly) return;
 
   server.registerTool(
@@ -267,7 +317,7 @@ export function addStudioTools(server: McpServer, kit: Kit): void {
       inputSchema: z.object({
         path: z.string().optional().describe("As studio_state lists it"),
         program: z.string().optional().describe("One of the file's programs, such as Pixel"),
-        tool: z.enum(["pixel", "piskel", "packer"]).optional(),
+        tool: z.enum(["pixel", "piskel", "packer", "sound"]).optional(),
       }),
       annotations: changes,
     },
@@ -292,7 +342,7 @@ export function addStudioTools(server: McpServer, kit: Kit): void {
         const said = String(await ask("open", from.window, { path, program, tool }));
         const opens =
           tool ??
-          (["pixel", "piskel", "packer"] as const).find((t) =>
+          (["pixel", "piskel", "packer", "sound"] as const).find((t) =>
             said.toLowerCase().endsWith(` in ${t}.`)
           );
         if (!opens) return text(said); // another program, which doesn't say when it is there
@@ -373,14 +423,37 @@ export function addStudioTools(server: McpServer, kit: Kit): void {
       })
   );
   server.registerTool(
+    "studio_compose",
+    {
+      title: "Change the sound in Sound",
+      description:
+        "Makes changes to the sound open there, all or none, as one step the user can undo. Takes what sound_edit takes. Not saved until studio_do save. Let the user hear it with studio_do play.",
+      inputSchema: z.object({ changes: z.array(soundChange).min(1) }),
+      annotations: changes,
+    },
+    ({ changes: wanted }) =>
+      answer(() =>
+        folder.inTurn(async () => {
+          const { window, work, title, revision } = await readOpenSound();
+          const next = changeSound(work, wanted);
+          const { loudness: loud } = changedSound.parse(
+            await ask("change", window, { sound: toSoundFile(next), revision })
+          );
+          return text(
+            [`Changed ${describeSound(title, next)}`, loudText(loud)].filter(Boolean).join("\n")
+          );
+        })
+      )
+  );
+  server.registerTool(
     "studio_do",
     {
       title: "Undo, save or send to the game",
       description:
-        "In Pixel, Piskel or Packer: undo or redo a step, save the work, or send it to the game where its gs2d.json says (not from Piskel). The answer's message is what the tool told the user.",
+        "In Pixel, Piskel, Packer or Sound: undo or redo a step, save the work, or send it to the game where its gs2d.json says (not from Piskel). In Sound also play the sound to the user, or stop it. The answer's message is what the tool told the user.",
       inputSchema: z.object({
-        tool: z.enum(["pixel", "piskel", "packer"]),
-        do: z.enum(["undo", "redo", "save", "send"]),
+        tool: z.enum(["pixel", "piskel", "packer", "sound"]),
+        do: z.enum(["undo", "redo", "save", "send", "play", "stop"]),
       }),
       annotations: { ...changes, destructiveHint: true },
     },

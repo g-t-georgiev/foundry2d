@@ -863,6 +863,24 @@ test("an agent works in the open studio, once the settings let it", async () => 
     expect(JSON.parse(pack.text)).toMatchObject({ settings: { padding: 5 }, unsaved: true });
     expect((await does("studio_sheet")).image!.width).toBeGreaterThan(1);
 
+    // It makes a sound, which is heard and saved here.
+    await does("studio_open", { tool: "sound" });
+    const sound = await windowAt(at("sound", "desk"));
+    const composed = await does("studio_compose", {
+      changes: [
+        { do: "sound", name: "Blip" },
+        { do: "change_notes", track: 1, to: { pitch: 880, length: 0.5 } },
+      ],
+    });
+    expect(composed.text).toMatch(/A5 \(880 Hz\)[^]*its loudness is -\d/);
+    await expect(sound.locator("#projectName")).toHaveValue("Blip");
+    expect((await does("studio_sound")).image!.width).toBe(960);
+    expect((await does("studio_do", { tool: "sound", do: "play" })).text).toContain("unsaved");
+    await does("studio_do", { tool: "sound", do: "stop" });
+    await sound.locator("body").press("Control+z");
+    await expect(sound.locator("#projectName")).toHaveValue("Effect");
+    expect((await does("studio_look", { window: "sound" })).image!.width).toBeGreaterThan(300);
+
     // It plays a level, and sees the game, whose page the studio itself can't read.
     await does("studio_game", { do: "play", file: "levels/maze.ldtk", level: "First" });
     await expect(page.locator("h1")).toHaveText("First");

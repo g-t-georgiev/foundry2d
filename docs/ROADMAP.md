@@ -1,6 +1,6 @@
 # Game Studio 2D Roadmap
 
-> **Now Game Studio 2D** (decided 2026-11-25, renamed 2026-11-26 in Phase 11.1; called foundry2d before). See [Vision: Game Studio 2D](#vision-game-studio-2d-agreed-2026-11-25) and Phases 11–15 (15 is under way; 14, sound, comes last). Entries before 11.1 keep the names of their time (`@foundry2d/*`, `apps/pixel-editor`, `.f2dsprite`…). Entries before 11.6 use `pnpm` commands (now `vp run …`, with Bun), and before Phase 12 the pilot is "Pac-Man" with ghosts (now "Arcade Maze Lab" with the player and enemies).
+> **Now Game Studio 2D** (decided 2026-11-25, renamed 2026-11-26 in Phase 11.1; called foundry2d before). See [Vision: Game Studio 2D](#vision-game-studio-2d-agreed-2026-11-25) and Phases 11–15 (all done; 14, sound, came last). Entries before 11.1 keep the names of their time (`@foundry2d/*`, `apps/pixel-editor`, `.f2dsprite`…). Entries before 11.6 use `pnpm` commands (now `vp run …`, with Bun), and before Phase 12 the pilot is "Pac-Man" with ghosts (now "Arcade Maze Lab" with the player and enemies).
 
 A studio of tools for 2D games on one engine, connected to games through asset contracts and a `gs2d.json` in the game's folder:
 
@@ -836,7 +836,7 @@ Decision 15 built, in steps that each leave the game playable. Levels are drawn 
   - **One Open button** (the owner's call): it names and opens the default program. Its arrow lists the others for one time, after a warning; the default, listed but disabled, changes in the settings only.
   - **Not checked:** macOS and Linux, where the system isn't asked for a list: its own choice opens, or a picked program.
 
-### Phase 14: Sound tools ⚠️ (under way, planned 2026-12-27)
+### Phase 14: Sound tools ✅ (2026-12-28, planned 2026-12-27)
 
 A tool of the studio, **Sound** (`apps/sound`), in TypeScript like the others, with Rust behind it where the system or the speed asks for it. It takes over the working code of Sound DSP Studio (its web version); that project's Flutter app isn't needed, since the studio is a Tauri app.
 
@@ -858,8 +858,9 @@ A tool of the studio, **Sound** (`apps/sound`), in TypeScript like the others, w
   - **Microphone:** through the web view, unfiltered (no echo or noise removal, no automatic level).
   - **The computer's own sound:** `recorder.rs` in the desktop app, on Windows (WASAPI loopback, through `cpal`). Windows sends nothing while nothing plays, so pauses are filled with silence. Tried on a real output with a tone too quiet to hear. The desktop tests get a made-up tone and never the user's sound.
   - **macOS and Linux:** the microphone may work but wasn't tried (macOS asks with the text in `Info.plist`; Linux depends on WebKitGTK). Their own sound isn't offered: `cpal` can record it from macOS 14.6 on, with the user's permission; on Linux it needs PulseAudio or PipeWire.
-- **14.5 Finishing** (under way; sound tools in the MCP server come next):
+- **14.5 Finishing ✅ (2026-12-28):**
   - **Sound sets**, as skins are for art: a game names a folder for them (`assets.sound.sets`), and a set holds only the sounds it replaces. Sound shows each set with what it lacks, and makes a version of a sound for it. The pilot can take it up when it wants one: its `gs2d.json` names no sets yet, and its engine would load them.
+  - **Sound tools for agents** in the MCP server: notes are read, drawn as a picture, made and changed in `.gs2dsound` and `.sound.json` files, and sent to a game that reads notes. Audio files need the studio's web view, so an agent makes those in the open studio, where it also hears of the loudness, plays the sound to the user, and changes it as one step to undo. Recordings it can only read about: they are the user's.
 - **Later:** real source separation (a voice out of a mix) needs a trained model (e.g. Demucs through ONNX).
 
 ### Phase 15: MCP servers ✅ (2026-12-27; moved before Phase 14, whose tools join it)
@@ -869,7 +870,7 @@ A tool of the studio, **Sound** (`apps/sound`), in TypeScript like the others, w
 - **15.3 Piskel for drawings** ✅ (2026-12-27): Piskel 0.14.0 (Apache 2.0) is built into the studio (`apps/piskel`), its pages unchanged in a frame, and is offered for drawings beside Aseprite and Pixel, also as the default. It opens and saves `.aseprite`. The studio keeps what Piskel can't hold (tags, frame times, hidden and locked layers, palette) and follows Piskel's frames, also through undo; a drawing that was only drawn on and undone saves the same. Agents reach it like Pixel. Its own `.piskel` files are work files too: they open in Piskel or Pixel, show their picture, pack like other drawings, and saving refuses what they can't hold (tags, a time per frame, hidden layers); the reader is `@gs2d/atlas`'s `piskel.ts`. Manual: [Drawing in Piskel](manual/02-pixel/09-piskel.md).
 - **15.4 macOS and Linux** ✅ (2026-12-27, both passed): the **Desktop installers** workflow tests, builds and tries the studio on GitHub's own computers of both systems: the installed app starts, draws in Pixel and Piskel, saves a file, opens one through the system, and plays a level of an example game in the game's window; pictures of its windows are kept with the run (`scripts/try-desktop.ts`, through the agents' door of 15.2). The **Release** workflow starts it beside the Windows build; nothing runs on a merge. Not covered there: Intel Macs, updating, and picking default programs.
 - **15.5 The old Levels editor removed** ✅ (2026-12-27, the owner's word): `apps/levels`, its tests, its manual chapter (now one page on LDtk), its two preset scripts, Pixel's **Send to Levels** and the `.gs2dlevel` file association. It couldn't open `.ldtk`, and nothing used it since Phase 12b. The level contract stays, version 1 too, and a `gs2d.json` that names `levels` as a tool stays valid. Work saved in the old editor isn't deleted from the studio's storage; version 0.1.4 opens it.
-- **Sound** joins these tools when Phase 14 is built.
+- **Sound** joined these tools with 14.5 (2026-12-28).
 
 ### Later
 
