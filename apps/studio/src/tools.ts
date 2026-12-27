@@ -1,6 +1,7 @@
 import type { ToolId, ToolTemplate } from "@gs2d/workspace";
 import { TEMPLATES as PACKER_TEMPLATES } from "../../packer/src/templates";
 import { TEMPLATES as PIXEL_TEMPLATES } from "../../pixel/src/templates";
+import { TEMPLATES as SOUND_TEMPLATES } from "../../sound/src/templates";
 
 /** A tool of the studio, as the hub shows it. */
 export interface Tool {
@@ -33,6 +34,12 @@ export const TOOLS: readonly Tool[] = [
     name: "Packer",
     blurb: "Spritesheets with data for your engine.",
     templates: PACKER_TEMPLATES,
+  },
+  {
+    id: "sound",
+    name: "Sound",
+    blurb: "Effects, tunes and loops out of notes.",
+    templates: SOUND_TEMPLATES,
   },
 ];
 

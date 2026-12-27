@@ -69,7 +69,7 @@ async function start(): Promise<Page> {
 }
 
 const skipTours = () => {
-  for (const app of ["studio", "pixel", "packer", "docs"]) {
+  for (const app of ["studio", "pixel", "packer", "sound", "docs"]) {
     localStorage.setItem(`gs2d.tours.${app}`, JSON.stringify(["intro", "workbench"]));
   }
 };
@@ -419,6 +419,70 @@ test("drawings open in the program chosen in the settings", async () => {
   await hub.locator("#settings [data-home]").click();
   await hub.locator(".tree-file").dblclick();
   await toolReady(await windowAt(at("pixel", "desk")));
+});
+
+test("a game's sound is opened, changed and saved back into the game", async () => {
+  const wanted = JSON.parse(manifest("http://localhost:4998")) as {
+    contracts: object;
+    assets: object;
+  };
+  Object.assign(wanted.contracts, { sound: 1 });
+  Object.assign(wanted.assets, { sound: "sounds" });
+  writeFileSync(join(game, "gs2d.json"), JSON.stringify(wanted));
+  mkdirSync(join(game, "sounds"));
+  const file = join(game, "sounds/coin.sound.json");
+  const sweep = (hz: number) => ({
+    tracks: [
+      {
+        events: [
+          {
+            sweep: [
+              [0, hz],
+              [0.1, hz],
+            ],
+          },
+        ],
+      },
+    ],
+  });
+  const events = [
+    {
+      sweep: [
+        [0, 440],
+        [0.1, 440],
+      ],
+    },
+  ];
+  const track = { id: "t", wave: "soft", level: 0.2, events };
+  const coin = { version: 1, id: "coin", name: "Coin", kind: "sequence", durationSec: 0.2 };
+  writeFileSync(file, JSON.stringify({ ...coin, scalable: true, tracks: [track] }));
+
+  const hub = await start();
+  await openGame(hub);
+  await hub.locator("#toolLinks").getByRole("link", { name: "Sound" }).click();
+  const sound = await windowAt(at("sound", "desk"));
+  await toolReady(sound);
+  await sound.locator('[data-id="coin"]').click();
+  await expect(sound.locator("#projectName")).toHaveValue("Coin");
+  await sound.keyboard.press("Control+a");
+  await sound.keyboard.press("Shift+ArrowUp");
+  // The first save asks for the work file's place, and writes the game's file.
+  answer(join(game, "art"));
+  await sound.keyboard.press("Control+s");
+  await expect(sound.locator("#statMessage")).toContainText("Exported to Desk", { timeout: 2_400 });
+  await expect
+    .poll(() => JSON.parse(readFileSync(file, "utf8")) as unknown)
+    .toMatchObject(sweep(880));
+  // The next one just saves.
+  await sound.locator("#timeline").focus();
+  await sound.keyboard.press("Control+a");
+  await sound.keyboard.press("Shift+ArrowDown");
+  await sound.keyboard.press("Control+s");
+  await expect
+    .poll(() => JSON.parse(readFileSync(file, "utf8")) as unknown)
+    .toMatchObject(sweep(440));
+  // The game's window lists the work file.
+  await expect(hub.locator('.tree-file[data-id="art/Coin.gs2dsound"]')).toBeVisible();
 });
 
 test("a game that is renamed keeps its work, its open tools and its place in the list", async () => {

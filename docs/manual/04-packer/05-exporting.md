@@ -30,7 +30,7 @@ PNG sheets keep every pixel exactly, including the colour of nearly transparent 
 - **LibGDX:** `new TextureAtlas(Gdx.files.internal("hero.atlas"))`.
 - **Web pages:** link `hero.css` and give elements the classes `hero` and the sprite's name.
 
-More in [Spritesheet data](../05-file-formats/02-spritesheet-data.md).
+More in [Spritesheet data](../06-file-formats/02-spritesheet-data.md).
 
 ## Packing without Packer open
 

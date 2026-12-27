@@ -13,4 +13,9 @@
     <glob pattern="*.gs2dpack"/>
     <glob pattern="*.f2dpack"/>
   </mime-type>
+  <mime-type type="application/vnd.gs2d.sound+json">
+    <comment>Game Studio 2D sound</comment>
+    <sub-class-of type="application/json"/>
+    <glob pattern="*.gs2dsound"/>
+  </mime-type>
 </mime-info>

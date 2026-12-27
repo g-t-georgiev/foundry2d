@@ -10,7 +10,7 @@ export const TOURS: Tour[] = [
     steps: [
       {
         title: "Welcome to Game Studio 2D",
-        text: "Tools for 2D games: Pixel for sprites, Packer for spritesheets, and LDtk and Aseprite files opened from here.",
+        text: "Tools for 2D games: Pixel for sprites, Packer for spritesheets, Sound for effects and tunes, and LDtk and Aseprite files opened from here.",
       },
       {
         target: "#startGames",

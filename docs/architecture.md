@@ -48,6 +48,7 @@ App models build on documents:
 
 - **Pixel:** a `Sprite` is a list of frames, each one `GridDocument` with the same layer structure, plus an FPS and a palette.
 - **Packer:** a `PackProject` is a sorted list of sprites (name, original file, pivot) and the packing settings. It holds no cells; the sheets are rebuilt from it.
+- **Sound:** a `SoundProject` holds one `SoundAsset` of the contract, never changed in place: every edit gives a new one, and an undo step swaps the two. `render` turns it into samples with an `OfflineAudioContext`, wired like the game's own engine; the same samples are played (so the playhead can seek and loop) and written as WAV.
 
 ## Commands and history
 
@@ -96,7 +97,7 @@ Storage (`core/storage`) is one interface with five parts, backed by IndexedDB (
 
 ## Work files and exports
 
-Each app has a **work file** that keeps everything needed to continue (`.gs2dpack`, and for Pixel `.aseprite` or its older `.gs2dsprite`): the document, plus an `editor` block with the view state (camera, tool…; not in an `.aseprite`). Pixel reads drawings with `readAsepriteLayers`, which also names what it can't give; such a file is adopted with `copyOnly`, and `ProjectSession` then never writes it, putting its content back if the user picks it in the save dialog. Exports are the product for games and contain only game data. See [File formats](manual/05-file-formats/01-work-files.md).
+Each app has a **work file** that keeps everything needed to continue (`.gs2dpack`, `.gs2dsound`, and for Pixel `.aseprite` or its older `.gs2dsprite`): the document, plus an `editor` block with the view state (camera, tool…; not in an `.aseprite`). Pixel reads drawings with `readAsepriteLayers`, which also names what it can't give; such a file is adopted with `copyOnly`, and `ProjectSession` then never writes it, putting its content back if the user picks it in the save dialog. Exports are the product for games and contain only game data. See [File formats](manual/06-file-formats/01-work-files.md).
 
 ## Games
 

@@ -42,6 +42,7 @@ const SECTIONS: readonly { kind: FileKind; title: string }[] = [
   { kind: "level", title: "Levels" },
   { kind: "drawing", title: "Drawings" },
   { kind: "pack", title: "Packs" },
+  { kind: "sound", title: "Sounds" },
   { kind: "other", title: "Other files" },
 ];
 const ROW = { width: 24, height: 24 };

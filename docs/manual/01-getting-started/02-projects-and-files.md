@@ -1,6 +1,6 @@
 # Projects, saving and files
 
-All tools save the same way. What you are working on is called a **project** here (a sprite or a pack).
+All tools save the same way. What you are working on is called a **project** here (a sprite, a pack or a sound).
 
 ## The studio's start page
 
@@ -8,7 +8,7 @@ The studio opens with its start page (the hub):
 
 - **Unsaved work:** a card for each piece (marked "for <game>" when it is a game's). A click opens it in its tool; **✕** removes it for good, after asking.
 - **Open a game:** the games you opened before, and **Open game folder…** for another one. The window then becomes the game's (see [The game's window](04-game-manifest.md#the-game-s-window)). **Forget** takes a game off the list; its files stay.
-- **Without a game:** **New…** starts a sprite or a pack from a template, and **Open a file…** opens a single work file in its [default program](#default-programs).
+- **Without a game:** **New…** starts a sprite, a pack or a sound from a template, and **Open a file…** opens a single work file in its [default program](#default-programs).
 - **Recent files:** files you opened or saved lately. A click opens one in its tool, or a drawing in its default program; the arrow beside **Open** has the others.
 
 The bar at the top is the same in a game's window:
@@ -18,7 +18,7 @@ The bar at the top is the same in a game's window:
 
 ### Default programs
 
-Under **Settings**, choose what drawings (`.aseprite` and `.ase`) open in when you open them from the studio's window: the main button, a double-click, **Open a file…** and the recent files. The list has the program Windows uses, other installed programs that say they open drawings, Pixel, [Piskel](../02-pixel/09-piskel.md), and **Choose a program…** for any other. Levels always open in LDtk, packs in Packer and `.piskel` files in Piskel or Pixel.
+Under **Settings**, choose what drawings (`.aseprite` and `.ase`) open in when you open them from the studio's window: the main button, a double-click, **Open a file…** and the recent files. The list has the program Windows uses, other installed programs that say they open drawings, Pixel, [Piskel](../02-pixel/09-piskel.md), and **Choose a program…** for any other. Levels always open in LDtk, packs in Packer, sounds in Sound and `.piskel` files in Piskel or Pixel.
 
 The **Open** button names the default program, for example **Open (Aseprite)**. Its arrow lists the others: they open the file for one time, after a warning, and the default stays as it is.
 
@@ -28,7 +28,7 @@ Windows keeps its own choice: a drawing you double-click in a folder opens as be
 
 Press **Ctrl+O** or click **Open** (**Projects…** in Pixel) to switch to other work without leaving the tool. It never opens by itself: a tool opened directly opens the file it was given, brings back unsaved work, or starts a new blank project. It has:
 
-- **New:** templates. Pixel offers empty sprites of 16, 32, 64 and 128 pixels; Packer packs set up for an engine (Empty for Phaser and PixiJS, Godot 4, LibGDX, Web).
+- **New:** templates. Pixel offers empty sprites of 16, 32, 64 and 128 pixels; Packer packs set up for an engine (Empty for Phaser and PixiJS, Godot 4, LibGDX, Web); Sound an effect, a tune, a loop and a siren.
 - **Open file…:** a work file from your disk.
 - **Recent files:** files you opened or saved lately.
 - **In the studio:** your library, with thumbnails, how much storage it uses, and buttons to duplicate (⧉) or delete (✕) an entry. Deleting asks first and never touches files on disk.

@@ -836,14 +836,20 @@ Decision 15 built, in steps that each leave the game playable. Levels are drawn 
   - **One Open button** (the owner's call): it names and opens the default program. Its arrow lists the others for one time, after a warning; the default, listed but disabled, changes in the settings only.
   - **Not checked:** macOS and Linux, where the system isn't asked for a list: its own choice opens, or a picked program.
 
-### Phase 14: Sound tools ⚠️ (planned)
+### Phase 14: Sound tools ⚠️ (under way, planned 2026-12-27)
 
-Built on the existing Flutter and Rust sound project, whose DSP core moves into the studio's Rust side.
+A tool of the studio, **Sound** (`apps/sound`), in TypeScript like the others, with Rust behind it where the system or the speed asks for it. It takes over the working code of Sound DSP Studio (its web version); that project's Flutter app isn't needed, since the studio is a Tauri app.
 
-- **Recorder, editor and mixer** as a tool of the studio (web UI like the others; the Flutter UI can stay a standalone app on the same core).
-- **Clean-up:** noise reduction (spectral gating, learning the noise from a quiet part), trimming, normalising, fades.
-- **Telling sounds apart:** onset detection to cut a recording into events, grouped by their spectral features. Real source separation (a voice out of a mix) needs a trained model (e.g. Demucs through ONNX) and comes later.
-- **`SoundAsset` export** to the game's contract, sound sets as skins, and a `.gs2dsound` work file.
+- **Files** (the owner's call): `.gs2dsound` is the work file. A game gets an export: `.sound.json` (notes the game's own `SoundEngine` plays) or an audio file (`.wav` first, others as they come). Its `gs2d.json` says which it reads.
+- **14.1 Sound editor ✅ (2026-12-27):** `apps/sound`: the game's sounds in a list, notes on a timeline (move, lengthen, bend, level), tracks with mute and solo, waves (also drawn by hand), noise, repeating notes and siren loops, everything undoable and reachable from the keyboard.
+  - **Sound:** a sound is turned into samples once (`OfflineAudioContext`, wired like the pilot game's engine), and those are played and written as WAV, so what is heard is what is exported.
+  - **Files:** `.gs2dsound` work files; `.sound.json` and `.wav` exports, by hand, with **Send to game**, and on save. `contracts.sound.formats` in `gs2d.json` lists what a game reads; the game check looks for those files. The pilot's own files come back byte for byte when they are opened and exported unchanged.
+  - **In the running game:** the pilot plays a sound again when its file is saved (dev builds, its `9393636`). Tried through the desktop app on a copy of the game: a change saved in Sound was heard once, at its new pitch, without a reload.
+- **14.2 Audio files as sounds:** a recording (WAV, OGG, MP3…) opened as a sound: kept as audio and trimmed, or turned into notes; a long one cut into several; more audio formats to export.
+- **14.3 Clean-up:** noise reduction (spectral gating, learning the noise from a quiet part), trimming, normalising, fades.
+- **14.4 Recording:** from the microphone, then the computer's own sound (WASAPI loopback on Windows, in Rust; what macOS and Linux allow is to be found out).
+- **14.5 Finishing:** sound sets as skins, sound tools in the MCP server.
+- **Later:** real source separation (a voice out of a mix) needs a trained model (e.g. Demucs through ONNX).
 
 ### Phase 15: MCP servers ✅ (2026-12-27; moved before Phase 14, whose tools join it)
 
@@ -884,3 +890,4 @@ Built on the existing Flutter and Rust sound project, whose DSP core moves into 
 17. **Repository renamed** (2026-12-26): `foundry2d` is now `game-studio-2d` on GitHub. The app's icon is Packer's packed rectangles on a transparent background (`apps/desktop/icon.svg`). Since 2026-12-27 they are raised blocks with dark outlines, one on top of the others; the hub shows the same drawing.
 18. **The pilot game is Nombit** (2026-12-27, the owner's call): its player is Nibble, its enemies are VEX, LOOM, DRIFT and MOPE, and the Arcade maze preset follows. Older entries here keep the names of their time. A game keeps its id in the studio when it is renamed.
 19. **The hub is a workbench** (2026-12-27, the owner's call): an open game's window shows its files, the running game and the chosen file together (13.7), in place of one long page.
+20. **Sound files** (2026-12-27, the owner's call): `.gs2dsound` is the work file; `.sound.json` and audio files are exports, and a game chooses. TypeScript with Rust behind it, no Flutter.

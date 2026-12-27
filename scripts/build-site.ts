@@ -1,7 +1,7 @@
 /**
  * `vp run build:site`: builds every app and puts them together as one site in
  * `build/site/`: the studio at the root, the apps and the manual in
- * folders (`pixel/`, `levels/`, `packer/`, `docs/`), on one origin wherever
+ * folders (`pixel/`, `packer/`, `sound/`, `docs/`…), on one origin wherever
  * it is served. `vp run preview:site` serves it on port 4180.
  */
 import { execSync } from "node:child_process";

@@ -1,11 +1,13 @@
 import { assetPlace, levelsFromLdtk, type GameManifest } from "@gs2d/contracts";
 import { placePath, type DirectoryHandleLike, type FileHandleLike } from "@gs2d/workspace";
 import { isDrawingPath, readDrawing } from "../../packer/src/io/drawings";
+import { fromSoundFile } from "../../sound/src/io/soundFile";
+import { drawPicture } from "../../sound/src/ui/picture";
 
 /*
  * What the work files look like, for the hub's lists and details: a
- * drawing's frames and clips, an LDtk project's first level, and the sheet
- * a pack writes. Files that can't be read have no picture.
+ * drawing's frames and clips, an LDtk project's first level, the sheet
+ * a pack writes, and a sound's notes. Files that can't be read have no picture.
  */
 
 export type Canvas = HTMLCanvasElement;
@@ -29,11 +31,12 @@ export interface LevelFacts {
   height: number;
 }
 
-export type FileKind = "drawing" | "level" | "pack" | "other";
+export type FileKind = "drawing" | "level" | "pack" | "sound" | "other";
 
 export function kindOf(path: string): FileKind {
   if (isDrawingPath(path) || /\.(gs2d|f2d)(sprite|\.json)$/i.test(path)) return "drawing";
   if (/\.ldtk$/i.test(path) || /\.(gs2d|f2d)level(\.json)?$/i.test(path)) return "level";
+  if (/\.gs2dsound$/i.test(path)) return "sound";
   return /\.(gs2d|f2d)pack$/i.test(path) ? "pack" : "other";
 }
 
@@ -241,6 +244,9 @@ export class Pictures {
         if (!at) return null;
         return createImageBitmap(await fileAt(this.dir, at)).catch(() => null);
       });
+    }
+    if (kindOf(path) === "sound") {
+      return drawPicture(fromSoundFile(JSON.parse(await file.text())).sound, 320, 200);
     }
     return kindOf(path) === "pack" ? imageOf(file) : null;
   }

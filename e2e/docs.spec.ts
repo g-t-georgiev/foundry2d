@@ -17,7 +17,8 @@ test("the contents lead to articles, and the URL keeps the place", async ({ page
     "2. Pixel",
     "3. Levels",
     "4. Packer",
-    "5. File formats",
+    "5. Sound",
+    "6. File formats",
   ]);
   // Every image of the manual loads.
   for (const image of await page.locator(".article img").all()) {
@@ -88,7 +89,7 @@ test("search narrows the contents, and Enter opens the first match", async ({ pa
   await search.fill("zzzz");
   await expect(page.locator("#searchStatus")).toHaveText("Nothing found");
   await search.press("Escape");
-  await expect(page.locator(".tree-chapter")).toHaveCount(5);
+  await expect(page.locator(".tree-chapter")).toHaveCount(6);
 });
 
 test("chapters link to their app; themes switch and stay; print shows only the text", async ({
