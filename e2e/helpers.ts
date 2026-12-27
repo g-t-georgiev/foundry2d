@@ -42,7 +42,7 @@ export async function openApp(
   // The first-run tour would cover the app; it has tests of its own.
   if (!options.tour) {
     await page.addInitScript(() => {
-      for (const app of ["pixel", "packer"]) {
+      for (const app of ["pixel", "packer", "sound"]) {
         localStorage.setItem(`gs2d.tours.${app}`, JSON.stringify(["intro"]));
       }
     });

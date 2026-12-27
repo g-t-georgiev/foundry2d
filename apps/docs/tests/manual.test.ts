@@ -33,6 +33,7 @@ describe("the manual", () => {
       "Pixel",
       "Levels",
       "Packer",
+      "Sound",
       "File formats",
     ]);
     const ids = manual.chapters.flatMap((c) => c.articles.map((a) => a.id));

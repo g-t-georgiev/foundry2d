@@ -11,7 +11,7 @@ Status: **version 1**, written by the tools and read by the pilot game since Pha
 | `spritesheet` | Pixel, Packer    | One image and its named sprites (rectangle, trim, rotation, pivot).             |
 | `animation`   | Pixel, Packer    | Optional: named clips over one sheet's sprites, with durations in ms or frames. |
 | `level`       | LDtk (version 2) | Value grids with names for their values, tile layers, entities, level fields.   |
-| `sound`       | Sound (Phase 14) | The `SoundAsset` contract of the game's `SoundEngine`.                          |
+| `sound`       | Sound            | Notes for a game's sound engine (`SoundAsset`); or an audio file instead.       |
 
 ### `spritesheet`
 
@@ -190,7 +190,7 @@ As in the engines (PixiJS's `animations`, Phaser's `generateFrameNames` with `fr
 
 - `contracts`: the kinds and versions the game reads; the studio writes nothing else.
 - `assets`: per kind, a folder relative to the game's, or `{ dir, file, tools }`: `file` is the name with `{id}` (defaults `{id}.sheet.json`, `{id}.animation.json`, `{id}.level.json` (`{id}.ldtk` for level version 2), `{id}.sound.json`) and `tools` the tools that may write it (`pixel`, `packer`, `levels`, `sound`; by default every tool that can: Levels writes its tilesets as sheets).
-- `workFiles`: where the tools keep their work files (`.aseprite`, `.gs2dpack`…) in the game's repository.
+- `workFiles`: where the tools keep their work files (`.aseprite`, `.gs2dpack`, `.gs2dsound`…) in the game's repository.
 - `requires`: the animation clips the game asks for (from the sheets' frame names and any animation files, see [Clips from frame names](#clips-from-frame-names-decided-2026-11-28); the game may draw the rest itself), and for levels the grids with their value names and the entity types a level may hold.
 - In `@gs2d/contracts`: `validateManifest` lists every problem; `assetPlace` and `assetPath` give where an asset goes; `assetProblems(manifest, asset, tool)` says why a tool shouldn't write it (kind not read, another tool's job, sound features, a level's missing grids, values or unknown entity types); `missingClips` lists the clips no animation gives yet.
 - In the studio: the hub keeps the games opened (the storage's `games` store) and shows them checked; Pixel and Packer add the game's note to their Game Studio 2D exports. With a game folder open (12.3), work files saved inside it export on save: the tools write the game-ready files where the manifest says (see the manual's "Your game's gs2d.json").
@@ -203,18 +203,18 @@ Run on a copy of the pilot game's assets with the draft `gs2d.json` (2026-11-29)
 
 ## The pilot game's names (agreed 2026-11-28, updated the same day)
 
-The pilot is called **Nombit** (since 2026-12-27; "Arcade Maze Lab" before, and Pac-Man at first). Its player is Nibble and its enemies are VEX, LOOM, DRIFT and MOPE; before, the names were `Player` (`player.*`) and BLINKY, PINKY, INKY and CLYDE, which it now refuses. It reads the `spritesheet`, `animation` and `level` contracts, copied from `@gs2d/contracts` (at `dca64f1`) into its `src/assets/contracts.ts`. It draws every actor from sprite sheets through one entry, `skin.replace(asset, image?)` (`window.gameAssets` in dev builds): it validates the asset, shows it on the next frame even while paused, refuses a bad one with every problem listed, and keeps a default skin baked from its old drawings underneath (a later sheet wins per clip). One art pixel is one game pixel (the original sprites are 16 × 16); `scale`, `rotated`, `source` and pivots are honoured.
+The pilot is called **Nombit** (since 2026-12-27; "Arcade Maze Lab" before, and Pac-Man at first). Its player is Nibble and its enemies are VEX, LOOM, DRIFT and MOPE; before, the names were `Player` (`player.*`) and BLINKY, PINKY, INKY and CLYDE, which it now refuses. It reads the `spritesheet`, `animation` and `level` contracts, copied from `@gs2d/contracts` (at `dca64f1`) into its `src/assets/contracts.ts`. It draws every actor from sprite sheets through one entry, `skin.replace(asset, image?)` (`window.gameAssets` in dev builds): it validates the asset, shows it on the next frame even while paused, refuses a bad one with every problem listed, and a later sheet wins per clip. Its own art is the only sheet it ships; a clip that is missing is named in a notice over the page, not drawn some other way. One art pixel is one game pixel (the original sprites are 16 × 16); `scale`, `rotated`, `source` and pivots are honoured.
 
 - **Sheets:** the `spritesheet` contract, or TexturePacker JSON (Hash or Array), read into the contract and checked by its validator (frame names lose their image extension; trimmed → `source`, `anchor` → `pivot`, `meta.scale` → `scale`).
 - **Clips from frame names** (see [Clips from frame names](#clips-from-frame-names-decided-2026-11-28)): the frames of clip `X` are `X<sep><n>`; a lone sprite `X` is a one-frame clip; a series wins over a sprite of the same name. An `.animation.json` is optional and only overrides the frames and playback of the clips it names; its durations are not used.
-- **Timing is the game's, in whole game frames** (60.606 Hz, as the arcade counted; never clock time, no frame rates). The mouth follows the player's position in the tile (a 3-drawing clip is closed, half, wide as the arcade's table gives it; other counts spread over one 8-pixel chomp, so a 4-frame closed/half/wide/half works); the death is spread over its 110 frames; enemy bodies step every 8 frames (an estimate, to measure on footage); the frightened flash (14-frame halves) is a game rule choosing the clip, not an animation.
-- **The default skin** follows the names (`nibble.move.left/0..2`, `enemy.VEX.move.up/0..1`, `fruit.Cherry`, `life`…) and has no animation file. `vp run skin:export` in the game writes `default-sprites.png` and `default-sprites.sheet.json` (119 sprites, 1020 × 722, `scale` 4) to its `exports/default-skin/`, checking that every required clip resolves. Checked here: the sheet passes the contract, Packer reads all 119 sprites, and their names make 45 numbered clips.
+- **Timing is the game's, in whole game frames** (60.606 Hz, as the arcade counted; never clock time, no frame rates). The mouth follows the player's position in the tile (a 3-drawing clip is closed, half, wide as the arcade's table gives it; other counts spread over one 8-pixel chomp, so a 4-frame closed/half/wide/half works); the death is spread over its 110 frames; enemy bodies step every 8 frames (an estimate, to measure on footage); an energizer shows its next drawing every 10; the frightened flash (14-frame halves) is a game rule choosing the clip, not an animation.
+- **The art** (since 2026-12-27, the game's `3aabc40`) is Aseprite drawings in `art/sprites/`, letters and maze included, packed by the `.gs2dpack` beside them into one sheet, `assets/sprites/sprites.png` with `sprites.sheet.json` (padding 2, extrude 1), without an animation file. An enemy is its body with the eyes of its direction drawn over it; an eaten one is the eyes alone. Points are written with the small font.
 
 **Where the game reads** (no `public/`: a Vite game can't list it; root folders are bundled with `import.meta.glob` and hot-reloaded in dev, so **Send to game** shows up in a running dev build):
 
-- `assets/sprites/`: every `*.sheet.json`, every other `*.json` that is TexturePacker JSON (matched by its `meta.image`), every `*.animation.json` as overrides, and each sheet's image beside it. No fixed list; sheets go on top of the default skin.
+- `assets/sprites/`: every `*.sheet.json`, every other `*.json` that is TexturePacker JSON (matched by its `meta.image`), every `*.animation.json` as overrides, and each sheet's image beside it. No fixed list; a later sheet wins for the clips it has.
 - `assets/levels/*.ldtk` (since 2026-12-25, level version 2: `maze.ldtk`, every LDtk level a maze to choose), and still `assets/levels/*.level.json`, any id (its level loader, `src/game/levels.ts`). A level with the id `classic` is shown as an edited copy of the built-in maze, which the golden replays keep.
-- `src/audio/sounds/*.sound.json`, bundled at build time.
+- `src/audio/sounds/*.sound.json`, bundled at build time. In dev builds a saved one is read again and played once (a loop for two seconds), without a reload; one the game can't use is refused with the reason, and the old one stays.
 - The game's `gs2d.json` places sprites and animations in `assets/sprites`, levels in `assets/levels`, sounds in `src/audio/sounds`, work files in `art`.
 
 **Level**: `tileSize` 8, 28 × 36 cells (rows 0–2 and 34–35 are HUD rows).
@@ -229,25 +229,29 @@ The pilot is called **Nombit** (since 2026-12-27; "Arcade Maze Lab" before, and 
 - What is to eat (entities since 2026-12-25; the `collectibles` grid, `dot` and `energizer`, of older levels is still read): `Dot` and `Energizer`, in the middle of free cells, all on one layer. `points` is a value of the level's enum `Points`, a `P` and the number (`P10`, `P50`); without it the arcade's 10 and 50.
 - Entities: `Nibble` (1, `dir`), `Enemy` (4, `name` VEX, LOOM, DRIFT or MOPE, `inHouse`, `dir`), `Fruit` (1), `ScatterTarget` (4, `name` of its enemy, a cell on or outside the maze's edge), and the 14 text and HUD types (at most 1 each, no fields). An entity's `x`, `y` is its pivot, so a spawn between two tiles (the game's `seamPx`) is exact.
 
-**Clips the game requires** (`REQUIRED_CLIPS`, 36: the list for `requires.animation.clips` in its `gs2d.json`), drawn with pivot 0.5, 0.5 unless the sheet says otherwise:
+**Clips the game requires** (`REQUIRED_CLIPS`, which its `gs2d.json` lists in full under `requires.animation.clips`), drawn with pivot 0.5, 0.5 unless the sheet says otherwise:
 
 | Clips                                                                                     | Plays                         | Notes                                                    |
 | ----------------------------------------------------------------------------------------- | ----------------------------- | -------------------------------------------------------- |
 | `nibble.move.left`, `.right`, `.up`, `.down`                                              | by position in the tile       | 3 drawings (closed, half, wide) or more; frame 0 at rest |
 | `nibble.death`                                                                            | over the death's 110 frames   | once                                                     |
-| `enemy.<NAME>.move.<dir>` (VEX, LOOM, DRIFT, MOPE × left, right, up, down)                | a drawing every 8 game frames | 2 drawings or more, eyes looking that way                |
+| `enemy.<NAME>.body` (VEX, LOOM, DRIFT, MOPE)                                              | a drawing every 8 game frames | 2 drawings or more, without eyes                         |
 | `enemy.frightened`, `enemy.frightened.flash`                                              | every 8 game frames           | the game alternates them near the end of frightened time |
-| `enemy.eyes.<dir>`                                                                        | –                             | 1 frame each                                             |
+| `enemy.eyes.left`, `.right`, `.up`, `.down`                                               | –                             | drawn over a body, or alone when it is eaten             |
 | `fruit.Cherry`, `.Strawberry`, `.Peach`, `.Apple`, `.Melon`, `.Galaxian`, `.Bell`, `.Key` | –                             | 1 frame each, also in the HUD                            |
 | `life`                                                                                    | –                             | 1 frame                                                  |
+| `maze.wall.single`, `.vertical`, `.horizontal`, `.inner`, `.full`, `maze.gate`            | –                             | the walls and the door                                   |
+| `pellet.dot`, `pellet.energizer`                                                          | every 10 game frames          | the energizer's blink                                    |
+| `font.<character>`, `font.small.<character>`                                              | –                             | letters, digits and signs, white, in two sizes           |
 
-**Optional clips**, each with a fallback: `nibble.giant.move.left`, `.right` (the intermission's giant; else `nibble.move.*` at 2.3×), `enemy.frightened.ending` (the steady look with reduced flashing; else `enemy.frightened`), `score.<points>` (`score.200` … `score.1600` for enemies, `score.100` … `score.5000` for fruit; else the number as text) and `<clip>.colorblind` for any clip (looked up first with the colourblind palette). Later, optional: maze wall tiles, `dot`, `energizer`.
+**Optional clips:** `nibble.giant.move.left`, `.right` (the intermission's giant; else `nibble.move.*`, drawn larger) and `<clip>.colorblind` for any clip (looked up first with the colourblind palette). Drawn, but not used by the game yet: `nibble.crash`, `enemy.eyes.ahead`, `enemy.VEX.torn`, `.patched`, `.bare`, `scene.snag`, `.scrap`, `.thorn`.
 
 ## The sound contract (decided 2026-11-28)
 
 `sound` is **Sound DSP Studio's `SoundAsset`**, a superset of the pilot game's, now kept in `@gs2d/contracts` (`sound.ts`, copied without the playback parts). Its files keep their own `kind`: `sequence` or `loop`.
 
 - **Optional features:** `harmonicWaves`, per-event `envelope` and noise tracks (`kind: "noise"`). A game lists the ones its engine plays in `gs2d.json` (`"sound": { "version": 1, "features": ["envelope"] }`); `soundProblems` tells a tool before it writes a sound the game can't play. The validator refuses unknown keys, so nothing is silently ignored.
+- **Audio files instead:** a game that plays recordings, or has no engine for notes, lists the files it reads in `formats`, the best one first: `"sound": { "version": 1, "features": [], "formats": ["wav", "json"] }` (`json`, `wav`, `ogg`, `mp3`; without it, `json`). They go where the kind goes, named `{id}.wav` and so on (`soundPath`). Sound writes `json` and `wav`; a sound whose notes the engine can't play goes out as audio when the game reads that too. The game check looks for the files the game reads.
 - **Changes:** within version 1 the contract only gains optional fields; a change that breaks existing files is version 2, and a game keeps reading the versions it declares.
 - **Checked:** all 15 sounds the pilot game ships pass the contract, and use none of the optional features.
 - **The copies:** the game and Sound DSP Studio keep their copies (and their hand-written `sound-asset.schema.json`, which describes neither addition) until they can use the package; they then follow this contract rather than each other.

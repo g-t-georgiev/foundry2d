@@ -20,7 +20,7 @@ export interface GameManifest {
     /** 1: `.level.json` files (this package's `level` contract); 2: LDtk projects (`.ldtk`). */
     level: ContractUse;
     /** With the optional features the game's sound engine plays. */
-    sound: ContractUse<SoundFeature>;
+    sound: SoundUse;
   }>;
   /** Where each kind is written: a folder relative to the game's, or the full place. */
   assets: Partial<Record<ManifestKind, string | AssetPlace>>;
@@ -45,6 +45,20 @@ export type ToolName = "pixel" | "packer" | "levels" | "sound";
 export type ContractUse<Feature extends string = string> =
   | number
   | { version: number; features?: Feature[] };
+
+/** The files a game can read its sounds from: notes for its sound engine, or audio. */
+export const SOUND_FORMATS = ["json", "wav", "ogg", "mp3"] as const;
+export type SoundFormat = (typeof SOUND_FORMATS)[number];
+
+/** How a game reads its sounds. */
+export type SoundUse =
+  | number
+  | {
+      version: number;
+      features?: SoundFeature[];
+      /** The files it reads, the one it prefers first. Defaults to `.sound.json` only. */
+      formats?: SoundFormat[];
+    };
 
 /** Where and how one kind of asset is written. */
 export interface AssetPlace {
@@ -236,6 +250,16 @@ export function validateManifest(raw: unknown): ValidationResult {
         if (bad.length)
           errors.push(`contracts.${kind}.features has unknown features: ${bad.join(", ")}.`);
       }
+      if (isRecord(use) && use.formats !== undefined) {
+        const known: readonly string[] = SOUND_FORMATS;
+        const ok = isNameList(use.formats) && use.formats.length > 0;
+        if (kind !== "sound" || !ok || !(use.formats as string[]).every((f) => known.includes(f)))
+          errors.push(
+            kind === "sound"
+              ? `contracts.sound.formats must list different ones of: ${known.join(", ")}.`
+              : `contracts.${kind}.formats: only sounds have formats.`
+          );
+      }
     }
   }
   if (!isRecord(raw.assets)) errors.push("assets must say where each kind goes.");
@@ -276,6 +300,20 @@ export function assetPlace(manifest: GameManifest, kind: ManifestKind): Resolved
     file: given.file ?? (ldtk ? LDTK_FILE : DEFAULT_FILES[kind]),
     tools: ldtk ? [] : (given.tools ?? [...WRITERS[kind]]),
   };
+}
+
+/** The files the game reads its sounds from, the preferred one first; none when it reads no sounds. */
+export function soundFormats(manifest: GameManifest): readonly SoundFormat[] {
+  const use = manifest.contracts.sound;
+  if (use === undefined) return [];
+  return (typeof use === "number" ? undefined : use.formats) ?? ["json"];
+}
+
+/** Where the sound `id` goes in one format; audio files are named after the `.json`'s pattern. */
+export function soundPath(manifest: GameManifest, id: string, format: SoundFormat): string | null {
+  const path = assetPath(manifest, "sound", id);
+  if (path === null || format === "json") return path;
+  return path.replace(/(\.sound)?\.json$/, `.${format}`);
 }
 
 /** The path, relative to the game's folder, of the asset `id` of `kind`; `null` when not read. */

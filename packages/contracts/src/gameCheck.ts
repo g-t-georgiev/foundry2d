@@ -7,6 +7,7 @@ import {
   clipsOfSprites,
   levelProblems,
   readsLdtk,
+  soundFormats,
   soundProblems,
   validateManifest,
   type GameManifest,
@@ -44,17 +45,26 @@ export interface GameReport {
 
 const KINDS: ManifestKind[] = ["spritesheet", "animation", "level", "sound"];
 
+const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** The audio files among the game's sounds, in the formats it reads. */
+function audioOf(manifest: GameManifest, files: GameFiles): string[] {
+  const place = assetPlace(manifest, "sound");
+  const endings = soundFormats(manifest).filter((f) => f !== "json");
+  if (!place || !endings.length) return [];
+  const name = new RegExp(
+    `^${literal(place.dir ? `${place.dir}/` : "")}[^/]+\\.(${endings.join("|")})$`,
+    "i"
+  );
+  return [...files.keys()].filter((path) => name.test(path)).sort();
+}
+
 /** The files of a kind: in its folder (not below), matching its file name. */
 function filesOf(manifest: GameManifest, kind: ManifestKind, files: GameFiles): string[] {
   const place = assetPlace(manifest, kind);
   if (!place) return [];
   const prefix = place.dir ? `${place.dir}/` : "";
-  const name = new RegExp(
-    `^${place.file
-      .split("{id}")
-      .map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
-      .join("[^/]+")}$`
-  );
+  const name = new RegExp(`^${place.file.split("{id}").map(literal).join("[^/]+")}$`);
   return [...files.keys()]
     .filter((path) => path.startsWith(prefix) && name.test(path.slice(prefix.length)))
     .sort();
@@ -89,6 +99,7 @@ export function checkGame(files: GameFiles, drawings: GameDrawings = new Map()):
 
   const parsed = new Map<string, unknown>();
   for (const kind of KINDS) {
+    if (kind === "sound" && !soundFormats(manifest).includes("json")) continue;
     const paths = filesOf(manifest, kind, files);
     report.found[kind] = paths;
     for (const path of paths) {
@@ -149,6 +160,9 @@ export function checkGame(files: GameFiles, drawings: GameDrawings = new Map()):
     problems(path, errors);
     if (!errors.length) problems(path, soundProblems(manifest, asset));
   }
+
+  const audio = audioOf(manifest, files);
+  if (audio.length) report.found.sound = [...(report.found.sound ?? []), ...audio].sort();
 
   /** Clip → the first drawing that has it. */
   const drawn = new Map<string, string>();

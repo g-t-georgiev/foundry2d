@@ -1,11 +1,12 @@
 # Work files
 
-Work files keep everything needed to continue editing. Pixel saves drawings as [Aseprite](https://www.aseprite.org) files (`.aseprite`); its `.gs2dsprite`, below, still opens and is what Pixel keeps in the studio. Both formats below are the studio's own: JSON, versioned, and opened leniently: newer apps read older versions. Games should read the [exports](02-spritesheet-data.md) instead; work files may change between versions.
+Work files keep everything needed to continue editing. Pixel saves drawings as [Aseprite](https://www.aseprite.org) files (`.aseprite`); its `.gs2dsprite`, below, still opens and is what Pixel keeps in the studio. The formats below are the studio's own: JSON, versioned, and opened leniently: newer apps read older versions. Games should read the [exports](02-spritesheet-data.md) instead; work files may change between versions.
 
 | App    | Extension     | MIME type                          | `format`      | Version |
 | ------ | ------------- | ---------------------------------- | ------------- | ------- |
 | Pixel  | `.gs2dsprite` | `application/vnd.gs2d.sprite+json` | `gs2d.sprite` | 2       |
 | Packer | `.gs2dpack`   | `application/vnd.gs2d.pack+json`   | `gs2d.pack`   | 1       |
+| Sound  | `.gs2dsound`  | `application/vnd.gs2d.sound+json`  | `gs2d.sound`  | 1       |
 
 Files from before Game Studio 2D (named Foundry2D then: `.f2dsprite`, `.f2dpack`, and the even older `.f2d.json`) still open; saving writes the new names. Their `format` ids were `foundry2d.pixel` and `foundry2d.pack`. Every file can also carry an `editor` block with the view state (camera, tool…); it is restored on open and safe to ignore.
 
@@ -72,3 +73,41 @@ Layer cells are stored row by row, run-length encoded as a flat `[count, value, 
 ```
 
 Sprites keep their original files as data URLs, so saving never recompresses them. Unknown or missing settings fall back to the defaults.
+
+## `.gs2dsound`
+
+```json
+{
+  "format": "gs2d.sound",
+  "version": 1,
+  "name": "Coin",
+  "output": "game",
+  "sound": {
+    "version": 1,
+    "id": "coin",
+    "name": "Coin",
+    "kind": "sequence",
+    "durationSec": 0.25,
+    "scalable": true,
+    "tracks": [
+      {
+        "id": "track-1",
+        "wave": "soft",
+        "level": 0.2,
+        "events": [
+          {
+            "delaySec": 0,
+            "sweep": [
+              [0, 440],
+              [0.2, 880]
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+- `sound` is what the game's `.sound.json` holds, except that a track may be empty while it is worked on. A `sweep` is a note's pitch over its time: pairs of seconds from its start, and hertz.
+- `output` is the file the game gets: `game` (what its `gs2d.json` prefers), `json` or `wav`.

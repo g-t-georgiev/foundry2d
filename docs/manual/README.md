@@ -28,8 +28,13 @@ How to use the studio and its tools. Chapters and articles are numbered in readi
    - [Exporting sheets](04-packer/05-exporting.md)
    - [Workflow: pack a game's sprites](04-packer/06-workflow.md)
    - [Keyboard shortcuts](04-packer/07-shortcuts.md)
-5. **File formats** (for game developers)
-   - [Work files](05-file-formats/01-work-files.md)
-   - [Spritesheet data](05-file-formats/02-spritesheet-data.md)
+5. **Sound**
+   - [A tour of Sound](05-sound/01-tour.md)
+   - [Notes, tracks and waves](05-sound/02-notes.md)
+   - [Sounds in a game](05-sound/03-games.md)
+   - [Keyboard shortcuts](05-sound/04-shortcuts.md)
+6. **File formats** (for game developers)
+   - [Work files](06-file-formats/01-work-files.md)
+   - [Spritesheet data](06-file-formats/02-spritesheet-data.md)
 
 The shortcut articles are generated from the apps' key bindings (`vp run docs`), so they always match the apps.

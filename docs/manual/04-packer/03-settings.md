@@ -29,7 +29,7 @@ The settings are saved with the pack, and every change repacks straight away.
 
 ## Data
 
-- **Format:** which data file to write. The hint under it names the engines that read it. See [Spritesheet data](../05-file-formats/02-spritesheet-data.md).
+- **Format:** which data file to write. The hint under it names the engines that read it. See [Spritesheet data](../06-file-formats/02-spritesheet-data.md).
 - **Numbered sprites are animations** and **Frames per second:** see [Animations and pivots](04-animations-and-pivots.md).
 - **Pack the drawings beside this pack:** see [Packing without Packer open](05-exporting.md#packing-without-packer-open).
 

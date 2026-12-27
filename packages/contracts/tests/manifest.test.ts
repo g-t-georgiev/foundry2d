@@ -6,6 +6,9 @@ import {
   assetProblems,
   clipsOfSprites,
   missingClips,
+  soundFormats,
+  soundPath,
+  checkGame,
   validateManifest,
   type AnimationAsset,
   type GameManifest,
@@ -188,5 +191,57 @@ describe("gs2d.json places and requirements", () => {
       "life",
       "hero1",
     ]);
+  });
+});
+
+describe("sound formats", () => {
+  const game = (sound: GameManifest["contracts"]["sound"]): GameManifest => ({
+    version: 1,
+    game: "Nombit",
+    contracts: { sound },
+    assets: { sound: { dir: "sounds", file: "sfx-{id}.sound.json" } },
+  });
+
+  it("are the notes unless the game says otherwise", () => {
+    expect(soundFormats(game(1))).toEqual(["json"]);
+    const both = game({ version: 1, formats: ["wav", "json"] });
+    expect(validateManifest(both).errors).toEqual([]);
+    expect(soundFormats(both)).toEqual(["wav", "json"]);
+    expect(soundPath(both, "coin", "wav")).toBe("sounds/sfx-coin.wav");
+    expect(soundPath(both, "coin", "json")).toBe("sounds/sfx-coin.sound.json");
+  });
+
+  it("must be known ones, for sounds only", () => {
+    for (const formats of [[], ["flac"], ["wav", "wav"], "wav"]) {
+      const { errors } = validateManifest(game({ version: 1, formats } as never));
+      expect(errors).toEqual([
+        "contracts.sound.formats must list different ones of: json, wav, ogg, mp3.",
+      ]);
+    }
+    const levels = {
+      ...game(1),
+      contracts: { level: { version: 1, formats: ["wav"] } },
+      assets: {},
+    };
+    expect(validateManifest(levels).errors).toEqual([
+      "contracts.level.formats: only sounds have formats.",
+    ]);
+  });
+
+  it("are all found by the game check", () => {
+    const manifest = game({ version: 1, formats: ["wav"] });
+    const report = checkGame(
+      new Map([
+        ["gs2d.json", JSON.stringify(manifest)],
+        ["sounds/coin.wav", ""],
+        ["sounds/coin.ogg", ""],
+        ["sounds/sfx-old.sound.json", "{ nope"],
+      ])
+    );
+    expect(report).toMatchObject({
+      errors: [],
+      warnings: [],
+      found: { sound: ["sounds/coin.wav"] },
+    });
   });
 });

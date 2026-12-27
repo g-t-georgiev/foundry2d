@@ -44,6 +44,7 @@ const TOOL_NAMES: Record<ToolId, string> = {
   pixel: "Pixel",
   packer: "Packer",
   piskel: "Piskel",
+  sound: "Sound",
 };
 
 export const sameProgram = (a: Program, b: Program | null): boolean =>

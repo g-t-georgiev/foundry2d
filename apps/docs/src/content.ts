@@ -37,4 +37,8 @@ export const APP_LINKS: Record<string, { label: string; url: string }> = {
     label: "Open Packer",
     url: import.meta.env.VITE_PACKER_URL ?? "../packer/",
   },
+  sound: {
+    label: "Open Sound",
+    url: import.meta.env.VITE_SOUND_URL ?? "../sound/",
+  },
 };

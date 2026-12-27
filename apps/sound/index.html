@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Game Studio 2D · Sound</title>
+    <link rel="stylesheet" href="/src/styles.css" />
+  </head>
+  <body>
+    <header class="toolbar">
+      <div class="toolbar-start">
+        <a
+          class="btn btn-icon home-link"
+          href="../"
+          title="Studio home: every tool, saved work and templates"
+          aria-label="Studio home"
+          ><svg class="icon" viewBox="0 0 24 24">
+            <path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z" /></svg
+        ></a>
+        <span class="brand">Game Studio 2D <small>Sound</small></span>
+        <input id="projectName" class="project-name" aria-label="Sound name" spellcheck="false" />
+      </div>
+      <div class="toolbar-actions">
+        <button class="btn" data-command="open" title="New or open a sound (Ctrl+O)">
+          <svg class="icon" viewBox="0 0 24 24">
+            <path d="M5 20h14v-2H5m14-9h-4V3H9v6H5l7 7 7-7z" />
+          </svg>
+          Open
+        </button>
+        <button
+          class="btn"
+          data-command="save"
+          title="Save in the studio, and to the open file if any (Ctrl+S)"
+        >
+          Save
+        </button>
+        <split-button id="saveAsButton" title="Save as (Ctrl+Shift+S saves to a file)">
+          <option value="file" selected data-hint="Ctrl+Shift+S">Save as file…</option>
+          <option value="browser" data-hint="new library entry">Save a copy in the studio…</option>
+        </split-button>
+        <split-button
+          id="exportButton"
+          variant="primary"
+          remember="sound-export"
+          title="Export the sound (Ctrl+E). The arrow picks how."
+        >
+          <svg slot="icon" viewBox="0 0 24 24">
+            <path d="M5 20h14v-2H5M12 2 5 9h4v6h6V9h4l-7-7z" />
+          </svg>
+          <option value="json" selected data-hint=".sound.json, for the game's sound engine">
+            Export notes
+          </option>
+          <option value="wav" data-hint=".wav, plays in any engine">Export audio</option>
+          <option value="game" data-hint="where gs2d.json says">Send to game</option>
+        </split-button>
+        <span class="divider"></span>
+        <button class="btn btn-icon" data-command="undo" title="Undo (Ctrl+Z)" aria-label="Undo">
+          <svg class="icon" viewBox="0 0 24 24">
+            <path
+              d="M12.5 8c-2.65 0-5.05 1-6.9 2.6L2 7v9h9l-3.62-3.62A7.97 7.97 0 0 1 20.1 16l2.37-.78A10.5 10.5 0 0 0 12.5 8z"
+            />
+          </svg>
+        </button>
+        <button
+          class="btn btn-icon"
+          data-command="redo"
+          title="Redo (Ctrl+Shift+Z)"
+          aria-label="Redo"
+        >
+          <svg class="icon" viewBox="0 0 24 24">
+            <path
+              d="M18.4 10.6A10.4 10.4 0 0 0 11.5 8a10.5 10.5 0 0 0-9.96 7.22l2.37.78A7.97 7.97 0 0 1 16.62 12.4L13 16h9V7z"
+            />
+          </svg>
+        </button>
+        <help-button></help-button>
+      </div>
+    </header>
+
+    <div class="main-layout">
+      <aside class="sidebar left-sidebar" aria-label="Sounds">
+        <section class="panel-section flex-expand" id="gameSoundsPane"></section>
+        <section class="panel-section">
+          <button
+            class="btn btn-small"
+            id="importSound"
+            title="Work on a copy of a .sound.json file; the file itself stays as it is"
+          >
+            From a .sound.json…
+          </button>
+          <input type="file" id="soundInput" accept=".json" hidden />
+        </section>
+      </aside>
+
+      <main class="editor">
+        <div class="editor-bar">
+          <div class="button-row" id="transport">
+            <button class="btn btn-primary" id="playButton" title="Play or stop (Space)">
+              Play
+            </button>
+            <button
+              class="btn"
+              id="loopButton"
+              title="Repeat while playing (L)"
+              aria-pressed="false"
+            >
+              Repeat
+            </button>
+            <span class="time" id="time">0.00 s</span>
+          </div>
+          <div class="button-row" id="tools" role="group" aria-label="Tools">
+            <button class="btn btn-small" data-tool="select" title="Select and move notes (V)">
+              Select
+            </button>
+            <button
+              class="btn btn-small"
+              data-tool="draw"
+              title="Draw notes on the chosen track (D)"
+            >
+              Draw
+            </button>
+            <button
+              class="btn btn-small"
+              data-tool="bend"
+              title="Bend a note's pitch (B): click a chosen note to add a point, double-click a point to remove it"
+            >
+              Bend
+            </button>
+            <label
+              class="checkbox-field"
+              title="Pitches keep to a piano's notes (Alt: not for this drag)"
+            >
+              <input type="checkbox" id="snapToggle" checked /> Snap
+            </label>
+            <button class="btn btn-small" data-command="fit" title="Show the whole sound (F)">
+              Fit
+            </button>
+          </div>
+        </div>
+        <div class="timeline-box">
+          <canvas
+            id="timeline"
+            tabindex="0"
+            role="application"
+            aria-label="The sound's notes over time. Comma and full stop choose a note, the arrow keys move it."
+          ></canvas>
+          <div id="emptyHint" class="empty-hint" hidden>
+            <strong>Draw a note</strong>
+            <span>Pick Draw (D) and drag from left to right</span>
+          </div>
+        </div>
+      </main>
+
+      <aside class="sidebar right-sidebar" id="panel" aria-label="Tracks and settings"></aside>
+    </div>
+
+    <footer class="statusbar">
+      <span class="statusbar-item">
+        <span class="status-label">Sound</span>
+        <span class="status-value" id="statFile"></span>
+      </span>
+      <span class="statusbar-item">
+        <span class="status-value" id="statNotes"></span>
+      </span>
+      <span class="statusbar-item warning" id="statLoud" hidden>
+        Too loud: the loudest parts are cut off
+      </span>
+      <span class="statusbar-item">
+        <span class="status-value" id="statPointer"></span>
+      </span>
+      <span class="statusbar-message" id="statMessage" role="status" aria-live="polite"></span>
+    </footer>
+
+    <project-browser id="projectBrowser"></project-browser>
+    <guided-tour></guided-tour>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

@@ -19,6 +19,7 @@
     "preview:site": "vp run --filter ./apps/studio preview:site",
     "dev:pixel": "vp run --filter ./apps/pixel dev",
     "dev:packer": "vp run --filter ./apps/packer dev",
+    "dev:sound": "vp run --filter ./apps/sound dev",
     "dev:docs": "vp run --filter ./apps/docs dev",
     "dev:at": "vpx scripts/dev-at.ts",
     "desktop:build": "vp run build:site && vp run --filter ./apps/desktop tauri build",

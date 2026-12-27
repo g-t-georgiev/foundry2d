@@ -27,7 +27,7 @@
               "description": "1: `.level.json` files (this package's `level` contract); 2: LDtk projects (`.ldtk`)."
             },
             "sound": {
-              "$ref": "#/definitions/ContractUse%3CSoundFeature%3E",
+              "$ref": "#/definitions/SoundUse",
               "description": "With the optional features the game's sound engine plays."
             }
           },
@@ -128,7 +128,7 @@
       ],
       "description": "A contract's version, or the version and the optional features the game supports."
     },
-    "ContractUse<SoundFeature>": {
+    "SoundUse": {
       "anyOf": [
         {
           "type": "number"
@@ -144,6 +144,13 @@
               "items": {
                 "$ref": "#/definitions/SoundFeature"
               }
+            },
+            "formats": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/SoundFormat"
+              },
+              "description": "The files it reads, the one it prefers first. Defaults to `.sound.json` only."
             }
           },
           "required": [
@@ -152,7 +159,7 @@
           "additionalProperties": false
         }
       ],
-      "description": "A contract's version, or the version and the optional features the game supports."
+      "description": "How a game reads its sounds."
     },
     "SoundFeature": {
       "type": "string",
@@ -160,6 +167,15 @@
         "harmonicWaves",
         "envelope",
         "noise"
+      ]
+    },
+    "SoundFormat": {
+      "type": "string",
+      "enum": [
+        "json",
+        "wav",
+        "ogg",
+        "mp3"
       ]
     },
     "AssetPlace": {

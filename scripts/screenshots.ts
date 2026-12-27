@@ -167,6 +167,68 @@ async function spritePacker(page: Page): Promise<Buffer> {
   return page.screenshot();
 }
 
+/** A short tune of three tracks, and its first bass note chosen. */
+async function soundEditor(page: Page): Promise<Buffer> {
+  await page.goto(`${SITE}sound/`);
+  await page.waitForFunction(() => window.foundry !== undefined);
+  const track = (id: string, name: string, wave: string, level: number, notes: number[][]) => ({
+    id,
+    name,
+    wave,
+    level,
+    events: notes.map(([delaySec, length, from, to = from]) => ({
+      delaySec,
+      sweep: [
+        [0, from],
+        [length, to],
+      ],
+    })),
+  });
+  const melody = [392, 440, 523.25, 659.26, 587.33, 523.25, 440, 523.25];
+  const tune = {
+    version: 1,
+    id: "level-clear",
+    name: "Level clear",
+    kind: "sequence",
+    durationSec: 2.4,
+    scalable: true,
+    tracks: [
+      track(
+        "melody",
+        "Melody",
+        "soft",
+        0.2,
+        melody.map((hz, i) => [i * 0.25, i === 7 ? 0.55 : 0.2, hz])
+      ),
+      track("harmony", "Harmony", "buzz", 0.08, [
+        [0, 0.45, 329.63],
+        [0.5, 0.45, 392],
+        [1, 0.45, 349.23],
+        [1.5, 0.8, 329.63],
+      ]),
+      track("bass", "Bass", "buzz", 0.16, [
+        [0, 0.4, 130.81],
+        [0.5, 0.4, 164.81, 130.81],
+        [1, 0.4, 174.61, 146.83],
+        [1.5, 0.8, 196, 130.81],
+      ]),
+    ],
+  };
+  await page.locator("#soundInput").setInputFiles({
+    name: "level-clear.sound.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(tune)),
+  });
+  await page.waitForFunction(
+    () => document.querySelector<HTMLInputElement>("#projectName")!.value === "Level clear"
+  );
+  await page.locator("#timeline").focus();
+  for (let i = 0; i < 6; i++) await page.keyboard.press(".");
+  await page.locator("#timeline").blur();
+  await page.waitForTimeout(3000); // until the message about the opened copy is gone
+  return page.screenshot();
+}
+
 /** The three side by side, for the README. */
 async function combined(page: Page, shots: Buffer[]): Promise<Buffer> {
   const urls = shots.map((s) => `data:image/png;base64,${s.toString("base64")}`);
@@ -211,7 +273,7 @@ try {
   const context = await browser.newContext({ viewport, colorScheme: "dark" });
   // The first-run tours would cover the pages.
   await context.addInitScript(() => {
-    for (const app of ["studio", "pixel", "packer"]) {
+    for (const app of ["studio", "pixel", "packer", "sound"]) {
       localStorage.setItem(`gs2d.tours.${app}`, JSON.stringify(["intro"]));
     }
   });
@@ -222,6 +284,7 @@ try {
   for (const [name, take] of [
     ["pixel", pixelEditor],
     ["packer", spritePacker],
+    ["sound", soundEditor],
   ] as const) {
     const shot = await take(page);
     shots.push(shot);

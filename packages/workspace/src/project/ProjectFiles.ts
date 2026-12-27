@@ -248,6 +248,21 @@ export class ProjectFiles<Project> {
     });
   }
 
+  /** Opens a file the tool found itself, e.g. in the game's folder. */
+  async openHandle(handle: FileHandleLike): Promise<void> {
+    if (!this.confirmDiscard(this.openAction)) return;
+    await this.attempt(async () => this.adopt(await this.session.readHandle(handle), handle));
+  }
+
+  /** Starts new work from something else, e.g. a file the tool only imports; says whether it did. */
+  startFrom(project: Project, message: string): boolean {
+    if (!this.confirmDiscard(this.openAction)) return false;
+    this.options.load(project);
+    this.session.resetIdentity();
+    this.options.notify(message);
+    return true;
+  }
+
   /** Makes an opened file the open project. */
   private async adopt(opened: OpenedProject, handle: FileHandleLike | null): Promise<void> {
     const losses = this.options.losses?.(opened) ?? [];

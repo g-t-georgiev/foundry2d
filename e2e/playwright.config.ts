@@ -66,6 +66,7 @@ export default defineConfig({
   projects: [
     project("pixel", "pixel.spec.ts"),
     project("packer", "packer.spec.ts"),
+    project("sound", "sound.spec.ts"),
     project("docs", "docs.spec.ts"),
     project("piskel", "piskel.spec.ts"),
     project("studio", "site.spec.ts"),

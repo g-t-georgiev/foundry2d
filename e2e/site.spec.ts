@@ -13,7 +13,7 @@ import { runOption } from "./helpers";
 test.beforeEach(async ({ page }) => {
   // The first-run tours would cover the pages; the hub's has its own test.
   await page.addInitScript(() => {
-    for (const app of ["studio", "pixel", "packer"]) {
+    for (const app of ["studio", "pixel", "packer", "sound"]) {
       localStorage.setItem(`gs2d.tours.${app}`, JSON.stringify(["intro", "workbench"]));
     }
   });
@@ -52,6 +52,7 @@ test("the hub links every tool, each under its path of the site", async ({ page 
   for (const [name, path, title] of [
     ["Pixel", "/pixel/", "Game Studio 2D · Pixel"],
     ["Packer", "/packer/", "Game Studio 2D · Packer"],
+    ["Sound", "/sound/", "Game Studio 2D · Sound"],
     ["Manual", "/docs/", "Game Studio 2D · Manual"],
   ]) {
     await page.goto("./");
@@ -72,7 +73,7 @@ test("new work starts from the hub, and saved work comes back to it", async ({ p
   await expect(page.locator("#libraryEmpty")).toContainText("Nothing saved");
   await page.locator(".new-button").filter({ visible: true }).click();
   const news = page.getByRole("menu");
-  await expect(news.locator("p")).toHaveText(["Pixel", "Packer"]);
+  await expect(news.locator("p")).toHaveText(["Pixel", "Packer", "Sound"]);
   await page.keyboard.press("Escape");
   await expect(news).toBeHidden();
   await fromMenu(page, "new", "32 × 32");

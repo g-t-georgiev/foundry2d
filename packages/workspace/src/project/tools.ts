@@ -7,13 +7,14 @@ import type { FileHandleLike } from "./files";
  * that owns it, through the browser storage they share: it is kept as that
  * tool's recent file, and the tool opens it with `?recent=`.
  */
-export type ToolId = "pixel" | "packer" | "piskel";
+export type ToolId = "pixel" | "packer" | "piskel" | "sound";
 
 /** Work-file names per tool, old ones included (longest first is how they're matched). */
 export const TOOL_FILES: Readonly<Record<ToolId, readonly string[]>> = {
   // Aseprite's drawings too: its own program comes first in the hub (`desktopToolFor`).
   pixel: [".aseprite", ".ase", ".gs2dsprite", ".f2dsprite", ".f2d.json"],
   packer: [".gs2dpack", ".f2dpack"],
+  sound: [".gs2dsound"],
   piskel: [".piskel"], // Aseprite's drawings open in it too, but they are Pixel's
 };
 

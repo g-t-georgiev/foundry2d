@@ -2,10 +2,11 @@
 
 Game Studio 2D is a start page and tools for 2D games that share one engine and one look. It works on standard files: drawings are [Aseprite](https://www.aseprite.org)'s `.aseprite` and levels are [LDtk](https://ldtk.io)'s `.ldtk`, so both programs open the same files. Each tool opens in a window of its own.
 
-| Tool       | Use it to…                                                                            | Work file   |
-| ---------- | ------------------------------------------------------------------------------------- | ----------- |
-| **Pixel**  | draw sprites and animations pixel by pixel, and export images, GIFs and spritesheets. | `.aseprite` |
-| **Packer** | pack many images into spritesheets with data for a game engine.                       | `.gs2dpack` |
+| Tool       | Use it to…                                                                            | Work file    |
+| ---------- | ------------------------------------------------------------------------------------- | ------------ |
+| **Pixel**  | draw sprites and animations pixel by pixel, and export images, GIFs and spritesheets. | `.aseprite`  |
+| **Packer** | pack many images into spritesheets with data for a game engine.                       | `.gs2dpack`  |
+| **Sound**  | make effects, tunes and loops out of notes, for a game's sound engine or as audio.    | `.gs2dsound` |
 
 [Piskel](../02-pixel/09-piskel.md) is built in as another program to draw in; its own `.piskel` files work too. Levels are made in LDtk (see [Levels in LDtk](../03-levels/01-ldtk.md)).
 
@@ -34,7 +35,7 @@ The studio is a desktop app. Its installers are on the [releases page](https://g
 - **The game's folder is watched:** files that LDtk, Aseprite or another program save show up in the game's window by themselves, under **Changes** too, and its check runs again.
 - **LDtk and Aseprite files** open in their programs from the game's window. Which one opens drawings is up to you (see [Default programs](02-projects-and-files.md#default-programs)).
 - **The running game:** the game's window starts and stops the game's dev server, shows the game running, and plays any of its levels with a click (see [The dev server](04-game-manifest.md#the-dev-server)).
-- **Double-clicking** a `.gs2dsprite` or `.gs2dpack` file opens it in its tool, without the start page; the link in the tool's top left corner opens that. A file in a game's folder opens for that game. `.aseprite` files keep opening in Aseprite; use **Open with** to pick the studio.
+- **Double-clicking** a `.gs2dsprite`, `.gs2dpack` or `.gs2dsound` file opens it in its tool, without the start page; the link in the tool's top left corner opens that. A file in a game's folder opens for that game. `.aseprite` files keep opening in Aseprite; use **Open with** to pick the studio.
 - **From a terminal** or a shortcut, start the studio with a game's folder (the one with its `gs2d.json`) and that game opens.
 - It works offline. It only goes online to look for a newer version when the start page opens, and to download it when you say so.
 

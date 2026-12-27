@@ -6,10 +6,11 @@ A studio of tools for 2D games, built on one shared engine: a start page (the hu
 | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Pixel**  | Drawing sprites pixel by pixel, with layers, frames, onion skin and an animated preview. Exports images, GIFs and spritesheets with data for game engines. Opens and saves Aseprite's `.aseprite`.   |
 | **Packer** | Packing many images into spritesheets: trimming, rotation, identical sprites stored once, several sheets when needed, animations and pivots. Writes data for Phaser, PixiJS, Godot, LibGDX and more. |
+| **Sound**  | Making effects, tunes and loops out of notes: tracks, bends, waves you can draw, noise and sirens. Exports notes for a game's sound engine, or WAV files for any engine.                             |
 
 Piskel is built in as another program to draw in, levels are made in [LDtk](https://ldtk.io), and `.aseprite` drawings also open in Aseprite.
 
-![Pixel and Packer](docs/images/apps.png)
+![Pixel, Packer and Sound](docs/images/apps.png)
 
 ![The studio's start page](docs/images/studio.png)
 
@@ -33,7 +34,7 @@ For development, the same pages run in a browser. Start the studio with every to
 vp run dev
 ```
 
-and open http://localhost:3000/: the studio's start page, with unsaved work, your games, new work and recent files; an open game gets a window with its files, the running game and its problems. The tools are at `/pixel/`, `/piskel/` and `/packer/`, the manual at `/docs/`, all on one site so they share your saved work. To build the whole site into `build/site/`:
+and open http://localhost:3000/: the studio's start page, with unsaved work, your games, new work and recent files; an open game gets a window with its files, the running game and its problems. The tools are at `/pixel/`, `/piskel/`, `/packer/` and `/sound/`, the manual at `/docs/`, all on one site so they share your saved work. To build the whole site into `build/site/`:
 
 ```bash
 vp run build:site
@@ -61,6 +62,7 @@ apps/
   piskel/           Piskel's own pages, as a drawing program of the studio
   mcp/              AI agents' access to a game's files (MCP server)
   packer/           Packer
+  sound/            Sound
   docs/             the manual site
   desktop/          the desktop app (Tauri, Rust) around the built site
 packages/
