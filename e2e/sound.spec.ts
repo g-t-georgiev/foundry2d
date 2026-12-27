@@ -348,6 +348,15 @@ test("a recording is cut up, trimmed and exported", async ({ page }) => {
   expect(heard.peak).toBeGreaterThan(0.3);
   expect(ogg.length).toBeLessThan((end - start) * 48_000 * 0.4);
 
+  // An MP3 is as small, and as exactly long; LAME runs without the network.
+  const mp3 = await exported(page, "mp3");
+  expect(mp3.suggestedFilename()).toBe("big-hit.mp3");
+  const small = await readFile(await mp3.path());
+  const loud3 = await hears(page, small);
+  expect(loud3.length).toBe(heard.length);
+  expect(loud3.peak).toBeGreaterThan(0.3);
+  expect(small.length).toBeLessThan((end - start) * 48_000 * 0.6);
+
   await panel.getByRole("checkbox", { name: "Export take 1" }).check();
   expect((await exported(page, "wav")).suggestedFilename()).toBe("take.zip");
 

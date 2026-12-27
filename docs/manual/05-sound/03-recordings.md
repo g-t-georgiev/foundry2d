@@ -51,4 +51,4 @@ This works best with one voice at a time, such as chip sounds, whistles and beep
 
 The work file (`.gs2dsound`) keeps the whole recording with its boxes, so you can cut it again later.
 
-**Export small audio** (OGG) makes files about a tenth the size of WAV. Several sounds are exported together as a `.zip`. A recording that wasn't cut or cleaned is exported in its own format exactly as it came; an MP3 can be passed on that way, but not written anew. A game gets a file for each ticked sound whenever the work file is saved in its folder (see [Sounds in a game](04-games.md)).
+**Export OGG** and **Export MP3** make files about a tenth the size of WAV. Several sounds are exported together as a `.zip`. A recording that wasn't cut or cleaned is exported in its own format exactly as it came. A game gets a file for each ticked sound whenever the work file is saved in its folder (see [Sounds in a game](04-games.md)).

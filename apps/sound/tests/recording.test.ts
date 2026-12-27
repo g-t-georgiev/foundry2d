@@ -5,6 +5,7 @@ import { analyze, segmentAudioBuffer } from "../src/analysis/analyzer";
 import { quietest, soundWithin, withoutNoise } from "../src/analysis/clean";
 import { audioType, finished, formatOf } from "../src/audio/audioFile";
 import { gainFor, loudnessAt } from "../src/audio/loudness";
+import { framesOf, withLength } from "../src/audio/mp3";
 import { oggOf } from "../src/audio/ogg";
 import { encodeWav } from "../src/audio/wav";
 import { exportFiles, gameFiles, playable, type Maker } from "../src/export";
@@ -140,6 +141,7 @@ describe("a recording's files", () => {
       Promise.resolve(analyze(heard.channels[0], heard.sampleRate, name).asset),
     ogg: () => Promise.resolve(new Uint8Array(1)),
     canOgg: () => Promise.resolve(true),
+    mp3: () => Promise.resolve(new Uint8Array(1)),
   };
   const manifest = (formats?: ("json" | "wav" | "ogg" | "mp3")[]): GameManifest => ({
     version: 1,
@@ -174,7 +176,7 @@ describe("a recording's files", () => {
     const without = { ...maker, canOgg: () => Promise.resolve(false) };
     const files = await gameFiles(manifest(["ogg", "wav"]), recordingWork(two, "take"), without);
     expect(files[0].path).toBe("sounds/take-1.wav");
-    await expect(paths(["mp3"])).rejects.toThrow("bells reads its sounds from .mp3");
+    expect(await paths(["mp3"])).toEqual(["sounds/take-1.mp3", "sounds/take-2.mp3"]);
     const mp3 = { ...recording, audio: recording.audio.replace("audio/wav", "audio/mpeg") };
     expect(await paths(["mp3"], mp3)).toEqual(["sounds/take.mp3"]);
   });
@@ -283,6 +285,32 @@ describe("what is heard in a recording", () => {
     expect(plain.customWaves!.own).toHaveLength(32);
     expect(plain.tracks[0].events[0].envelope).toBeUndefined();
     expect(playable(sound, ["harmonicWaves", "envelope"])).toEqual(sound);
+  });
+});
+
+describe("MP3 files", () => {
+  it("get a first frame that says exactly how long the sound is", () => {
+    // Three empty frames: 128, 32 and 128 kbit/s, in one ear.
+    const frame = (kbits: number, size: number) => {
+      const bytes = new Uint8Array(size);
+      bytes.set([0xff, 0xfb, (kbits << 4) | 0x04, 0xc4]);
+      return bytes;
+    };
+    const mp3 = new Uint8Array([...frame(9, 384), ...frame(1, 96), ...frame(9, 384)]);
+    expect(framesOf(mp3)).toEqual([0, 384, 480]);
+    const file = withLength(mp3, 2000);
+    expect(framesOf(file)).toEqual([0, 384, 768, 864]);
+    expect(file.subarray(384)).toEqual(mp3);
+    const text = (at: number, length: number) =>
+      String.fromCharCode(...file.subarray(at, at + length));
+    expect(text(21, 4)).toBe("Xing");
+    const view = new DataView(file.buffer);
+    expect([view.getUint32(29), view.getUint32(33)]).toEqual([3, file.length]);
+    // LAME's own fields: 576 samples before the sound, the rest behind it.
+    expect(text(141, 9)).toBe("LAME3.100");
+    const delays = (file[162] << 16) | (file[163] << 8) | file[164];
+    expect([delays >> 12, delays & 4095]).toEqual([576, 3 * 1152 - 576 - 2000]);
+    expect(() => framesOf(new Uint8Array(8))).toThrow();
   });
 });
 

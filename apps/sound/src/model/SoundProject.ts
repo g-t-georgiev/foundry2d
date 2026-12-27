@@ -3,8 +3,8 @@ import { EventEmitter, HistoryManager } from "@gs2d/core";
 import type { Recording } from "./recording";
 
 /** What a game gets: what it reads, preferably, or always the same kind of file. */
-export type SoundOutput = "game" | "json" | "wav" | "ogg";
-export const OUTPUTS: readonly SoundOutput[] = ["game", "json", "wav", "ogg"];
+export type SoundOutput = "game" | "json" | "wav" | "ogg" | "mp3";
+export const OUTPUTS: readonly SoundOutput[] = ["game", "json", "wav", "ogg", "mp3"];
 
 export interface SoundWork {
   /** The notes; a recording's are empty and only carry its name. */

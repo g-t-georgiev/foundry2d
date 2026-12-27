@@ -57,7 +57,7 @@ export const TOURS: Tour[] = [
       {
         target: "#exportButton",
         title: "Export",
-        text: "Write notes for the game's own sound engine, or an audio file (WAV or OGG) for any engine. Saved in a game's folder, the sound goes to the game by itself.",
+        text: "Write notes for the game's own sound engine, or an audio file (WAV, OGG or MP3) for any engine. Saved in a game's folder, the sound goes to the game by itself.",
         link: more("sound/games"),
       },
       {
