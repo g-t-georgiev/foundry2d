@@ -76,7 +76,7 @@ An installer can only be made on its own system: the **Desktop installers** work
 
 ### Releasing
 
-Installed apps look for a newer version in the repository's latest GitHub release, and only take an installer signed with the owner's key. Windows only so far.
+Installed apps look for a newer version in the repository's latest GitHub release, and only take a file signed with the owner's key. macOS (Apple chips) and Linux come with a release when their build and try-out pass; updating itself was only tried on Windows.
 
 **Once**, the owner makes the key and chooses its password. Use only letters and digits in it: symbols can change on their way through the terminal. Keep both somewhere safe, outside the repository: without them, installed apps can't be updated any more and have to be installed again by hand.
 
@@ -94,7 +94,7 @@ vp exec tauri signer generate --write-keys "$HOME/.tauri/gs2d.key"
 **For each version:**
 
 1. Raise `version` in `apps/desktop/package.json`, and commit and push it.
-2. Run the **Release** workflow on that branch (GitHub's Actions tab). It runs the checks and drafts a release with the signed installer and `latest.json`. Beside it, GitHub's macOS and Linux computers test the studio, build it and try it (`scripts/try-desktop.ts`: it starts the built app, draws in Pixel and Piskel, and saves a file). A failure there shows on the run and doesn't hold back the Windows release. These two never run on a merge; to try them before a release, run the **Desktop installers** workflow by hand. Its installers are attached to the run, not to the release.
+2. Run the **Release** workflow on that branch (GitHub's Actions tab). It runs the checks and drafts a release with the signed installer and `latest.json`. Beside it, GitHub's macOS and Linux computers test the studio, build it, install it and try it (`scripts/try-desktop.ts`: it draws in Pixel and Piskel, saves a file, opens one through the system, and plays a level of an example game in the studio's window). A failure there shows on the run and doesn't hold back the Windows release: the draft is there as soon as Windows is done, and each other system's installers are added to it when that system passed. To have them in a release, wait for the run to end before publishing. Pictures of the studio's windows on both are attached to the run. These two never run on a merge; to try them before a release, run the **Desktop installers** workflow by hand. Its installers are attached to the run, not to the release.
 3. Install the draft's installer and try it. Then edit the notes and publish the release, as the latest one and not as a pre-release: from then on installed apps offer it.
 
 A build without the public key, and a debug build, don't look for updates.

@@ -24,7 +24,7 @@ The studio is one app: a start page, the tools and this manual. They share what 
 
 ## The desktop app
 
-The studio is a desktop app, tested on Windows so far. Its installer for Windows is on the [releases page](https://github.com/g-t-georgiev/game-studio-2d/releases); on macOS and Linux it is built from the source (see [Contributing](../../CONTRIBUTING.md)). **Settings** shows its version. When there is a newer one, the bar at the top has an **Update to** button, and **Update and restart** under **Settings** installs it: unsaved work is kept, and nothing is downloaded before you press it. There is no account, and your work stays on your computer: in the app's storage and in the files you save.
+The studio is a desktop app. Its installers are on the [releases page](https://github.com/g-t-georgiev/game-studio-2d/releases): for Windows, and from the release after 0.2.0 also for macOS (Apple chips) and Linux (`.deb` and `.AppImage`) when a release lists them. It is used and tested most on Windows. On macOS the first start is refused, since the app isn't signed with an Apple certificate: allow it under **System Settings**, **Privacy & Security**. On Linux, use the `.deb` where you can: it also makes work files open with a double-click. **Settings** shows its version. When there is a newer one, the bar at the top has an **Update to** button, and **Update and restart** under **Settings** installs it: unsaved work is kept, and nothing is downloaded before you press it. There is no account, and your work stays on your computer: in the app's storage and in the files you save.
 
 - **Windows:** the start page, the manual and every tool open in windows of their own. A tool has one window for each game, and one for work outside a game; opening it again brings that window to the front. Windows remember their size and place.
 - **Several games at once:** each game has a studio window of its own, with its own tools (see [Working for a game](04-game-manifest.md#working-for-a-game-game-sessions)).
@@ -35,6 +35,7 @@ The studio is a desktop app, tested on Windows so far. Its installer for Windows
 - **LDtk and Aseprite files** open in their programs from the game's window. Which one opens drawings is up to you (see [Default programs](02-projects-and-files.md#default-programs)).
 - **The running game:** the game's window starts and stops the game's dev server, shows the game running, and plays any of its levels with a click (see [The dev server](04-game-manifest.md#the-dev-server)).
 - **Double-clicking** a `.gs2dsprite` or `.gs2dpack` file opens it in its tool, without the start page; the link in the tool's top left corner opens that. A file in a game's folder opens for that game. `.aseprite` files keep opening in Aseprite; use **Open with** to pick the studio.
+- **From a terminal** or a shortcut, start the studio with a game's folder (the one with its `gs2d.json`) and that game opens.
 - It works offline. It only goes online to look for a newer version when the start page opens, and to download it when you say so.
 
 ## Getting around

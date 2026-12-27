@@ -36,6 +36,12 @@
         "role": "Editor"
       }
     ],
+    "macOS": { "signingIdentity": "-" },
+    "linux": {
+      "deb": {
+        "files": { "/usr/share/mime/packages/gs2d-studio.xml": "linux/mime.xml" }
+      }
+    },
     "category": "DeveloperTool",
     "shortDescription": "Tools for 2D games: sprites and spritesheets",
     "icon": [

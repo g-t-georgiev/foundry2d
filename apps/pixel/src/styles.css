@@ -453,6 +453,11 @@ layers-panel {
   height: 24px;
 }
 
+/* Holds "125 (auto)". */
+.inline-field #frameDuration {
+  width: 96px;
+}
+
 .palette-actions .btn,
 .palette-actions .input {
   height: 26px;

@@ -30,14 +30,14 @@ Changes to a level leave the rest of the file as LDtk wrote it. A drawing with s
 
 In the desktop app, open **Settings**, and under **AI agents** turn on **Let AI agents work in the open studio**. It is off until you do. Then an agent with this server can also use:
 
-| Tools                           | For                                                                                                                  |
-| ------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `studio_state`, `studio_look`   | What the studio's windows have open, and a picture of a window, with the running game in it (pictures: Windows only) |
-| `studio_open`                   | Opening your game, one of its work files, or Pixel and Packer                                                        |
-| `studio_game`                   | Starting and stopping the game, showing it, playing a level                                                          |
-| `studio_drawing`, `studio_draw` | The drawing open in Pixel or Piskel, with its unsaved changes                                                        |
-| `studio_pack`, `studio_sheet`   | The pack open in Packer: its settings, its images, its sheets                                                        |
-| `studio_do`                     | Undo, redo, save, and send to the game                                                                               |
+| Tools                           | For                                                                                         |
+| ------------------------------- | ------------------------------------------------------------------------------------------- |
+| `studio_state`, `studio_look`   | What the studio's windows have open, and a picture of a window, with the running game in it |
+| `studio_open`                   | Opening your game, one of its work files, or Pixel and Packer                               |
+| `studio_game`                   | Starting and stopping the game, showing it, playing a level                                 |
+| `studio_drawing`, `studio_draw` | The drawing open in Pixel or Piskel, with its unsaved changes                               |
+| `studio_pack`, `studio_sheet`   | The pack open in Packer: its settings, its images, its sheets                               |
+| `studio_do`                     | Undo, redo, save, and send to the game                                                      |
 
 - What it draws appears in your window as **one step you can undo** with **Ctrl+Z**, and isn't saved until you or the agent save it. If you drew something in the meantime, its change is refused and it has to look again.
 - It works in the windows of **its own game**, not in those of other games you have open.

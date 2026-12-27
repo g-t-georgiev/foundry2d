@@ -86,8 +86,7 @@ test("keeps unsaved work of Piskel", async ({ page }) => {
       return [width, doc.layers[0].data.filter((p) => p !== 0).length];
     });
   await expect.poll(pixels).toEqual([16, 0]);
-  const box = await page.frameLocator("#piskel").locator(".drawing-canvas-container").boundingBox();
-  await page.mouse.click(box!.x + box!.width / 2, box!.y + box!.height / 2);
+  await page.frameLocator("#piskel").locator(".drawing-canvas-container").click();
   await expect.poll(pixels).toEqual([16, 1]);
   await reloadAfterRecovery(page);
   await expect(page.locator("#statMessage")).toContainText("Restored");
@@ -110,8 +109,7 @@ test("opens and saves Piskel's own files", async ({ page }) => {
   await page.locator("#open").click();
   await page.locator("project-browser").getByRole("button", { name: "Open file" }).click();
   await expect(page.locator("#statFile")).toHaveText("hero.piskel");
-  const box = await page.frameLocator("#piskel").locator(".drawing-canvas-container").boundingBox();
-  await page.mouse.click(box!.x + box!.width / 2, box!.y + box!.height / 2);
+  await page.frameLocator("#piskel").locator(".drawing-canvas-container").click();
   await expect(page.locator("#statFile")).toHaveText("● hero.piskel");
   await page.keyboard.press("Control+s");
   await expect(page.locator("#statMessage")).toContainText("Saved to hero.piskel");
@@ -128,4 +126,19 @@ test("opens and saves Piskel's own files", async ({ page }) => {
     return [layer.getName(), layer.frames[0].pixels.filter((p) => p !== 0).length];
   }, saved);
   expect(drawn).toEqual([drawing.layers[0].name, 1]);
+});
+
+test.describe("in the web view of macOS and Linux", () => {
+  test.use({
+    userAgent:
+      "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15",
+  });
+
+  test("Piskel doesn't say the browser isn't supported", async ({ page }) => {
+    const piskel = page.frameLocator("#piskel");
+    await piskel.locator(".drawing-canvas-container").click({ position: { x: 200, y: 200 } });
+    await expect(page.locator("#statFile")).toContainText("●");
+    await expect(piskel.locator("#dialog-container-wrapper")).not.toHaveClass(/show/);
+    await expect(piskel.locator("#dialog-container.unsupported-browser")).toHaveCount(0);
+  });
 });

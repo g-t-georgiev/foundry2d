@@ -190,17 +190,17 @@ export function installNative(): void {
 
 /**
  * For the page that opens the files the app is started with (double-clicked,
- * "Open with"): `addressOf` says where each one opens, inside the site. The
+ * "Open with") and games' folders: `addressOf` says where each one opens, inside the site. The
  * app opens those windows and closes this page's, when no more files came.
  */
 export async function openLaunchedFiles(
-  addressOf: (file: FileHandleLike) => Promise<string>
+  addressOf: (entry: NativeFile | NativeFolder) => Promise<string>
 ): Promise<void> {
   let done = false;
   while (!done) {
     const addresses: string[] = [];
     for (const entry of await call<Entry[]>("take_launched")) {
-      addresses.push(await addressOf(handleOf(entry) as NativeFile));
+      addresses.push(await addressOf(handleOf(entry)));
     }
     done = await call<boolean>("open_launched", { addresses });
   }

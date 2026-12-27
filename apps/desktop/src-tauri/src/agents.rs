@@ -15,6 +15,7 @@ use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
+use tauri::webview::PlatformWebview;
 use tauri::{AppHandle, Manager, State, WebviewWindow};
 
 use crate::access::{FileError, Result};
@@ -255,64 +256,19 @@ fn ask(
     }
 }
 
+type Picture = std::result::Result<Vec<u8>, String>;
+
 /// A picture of a window's page, with the game in it, as a PNG in base64.
-#[cfg(windows)]
 fn look(window: &WebviewWindow) -> std::result::Result<String, String> {
     use base64::Engine;
-    use webview2_com::CapturePreviewCompletedHandler;
-    use webview2_com::Microsoft::Web::WebView2::Win32::COREWEBVIEW2_CAPTURE_PREVIEW_IMAGE_FORMAT_PNG;
-    use windows::Win32::System::Com::STREAM_SEEK_SET;
-    use windows::Win32::UI::Shell::SHCreateMemStream;
 
     if window.is_minimized().unwrap_or(false) {
         return Err("The window is minimized; ask the user to bring it back.".into());
     }
-    let (send, picture) = mpsc::channel::<std::result::Result<Vec<u8>, String>>();
+    let (send, picture) = mpsc::channel::<Picture>();
+    // On the page's own thread, which is where the web views want to be asked.
     window
-        .with_webview(move |webview| {
-            let failed = send.clone();
-            // The page's own thread, which is where WebView2 wants to be asked.
-            let asked = unsafe {
-                SHCreateMemStream(None)
-                    .ok_or_else(windows::core::Error::from_thread)
-                    .and_then(|stream| {
-                        let page = webview.controller().CoreWebView2()?;
-                        let taken = stream.clone();
-                        let done =
-                            CapturePreviewCompletedHandler::create(Box::new(move |result| {
-                                let read = result.and_then(|()| {
-                                    taken.Seek(0, STREAM_SEEK_SET, None)?;
-                                    let mut bytes = Vec::new();
-                                    let mut part = vec![0u8; 1 << 16];
-                                    loop {
-                                        let mut count = 0u32;
-                                        taken
-                                            .Read(
-                                                part.as_mut_ptr().cast(),
-                                                part.len() as u32,
-                                                Some(&mut count),
-                                            )
-                                            .ok()?;
-                                        if count == 0 {
-                                            return Ok(bytes);
-                                        }
-                                        bytes.extend_from_slice(&part[..count as usize]);
-                                    }
-                                });
-                                let _ = send.send(read.map_err(|e| e.to_string()));
-                                Ok(())
-                            }));
-                        page.CapturePreview(
-                            COREWEBVIEW2_CAPTURE_PREVIEW_IMAGE_FORMAT_PNG,
-                            &stream,
-                            &done,
-                        )
-                    })
-            };
-            if let Err(error) = asked {
-                let _ = failed.send(Err(error.to_string()));
-            }
-        })
+        .with_webview(move |webview| take_picture(&webview, send))
         .map_err(|e| e.to_string())?;
     let bytes = picture
         .recv_timeout(LOOKS)
@@ -320,10 +276,110 @@ fn look(window: &WebviewWindow) -> std::result::Result<String, String> {
     Ok(base64::engine::general_purpose::STANDARD.encode(bytes))
 }
 
-#[cfg(not(windows))]
-fn look(_: &WebviewWindow) -> std::result::Result<String, String> {
-    let _ = LOOKS;
-    Err("Pictures of the studio's windows only work on Windows so far.".into())
+#[cfg(windows)]
+fn take_picture(webview: &PlatformWebview, send: mpsc::Sender<Picture>) {
+    use webview2_com::CapturePreviewCompletedHandler;
+    use webview2_com::Microsoft::Web::WebView2::Win32::COREWEBVIEW2_CAPTURE_PREVIEW_IMAGE_FORMAT_PNG;
+    use windows::Win32::System::Com::{IStream, STREAM_SEEK_SET};
+    use windows::Win32::UI::Shell::SHCreateMemStream;
+
+    fn read(stream: &IStream) -> windows::core::Result<Vec<u8>> {
+        let mut bytes = Vec::new();
+        let mut part = vec![0u8; 1 << 16];
+        unsafe { stream.Seek(0, STREAM_SEEK_SET, None)? };
+        loop {
+            let mut count = 0u32;
+            unsafe {
+                stream
+                    .Read(
+                        part.as_mut_ptr().cast(),
+                        part.len() as u32,
+                        Some(&mut count),
+                    )
+                    .ok()?
+            };
+            if count == 0 {
+                return Ok(bytes);
+            }
+            bytes.extend_from_slice(&part[..count as usize]);
+        }
+    }
+
+    let failed = send.clone();
+    let asked = unsafe {
+        SHCreateMemStream(None)
+            .ok_or_else(windows::core::Error::from_thread)
+            .and_then(|stream| {
+                let page = webview.controller().CoreWebView2()?;
+                let taken = stream.clone();
+                let done = CapturePreviewCompletedHandler::create(Box::new(move |result| {
+                    let png = result.and_then(|()| read(&taken));
+                    let _ = send.send(png.map_err(|e| e.to_string()));
+                    Ok(())
+                }));
+                page.CapturePreview(
+                    COREWEBVIEW2_CAPTURE_PREVIEW_IMAGE_FORMAT_PNG,
+                    &stream,
+                    &done,
+                )
+            })
+    };
+    if let Err(error) = asked {
+        let _ = failed.send(Err(error.to_string()));
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn take_picture(webview: &PlatformWebview, send: mpsc::Sender<Picture>) {
+    use objc2_app_kit::{NSBitmapImageFileType, NSBitmapImageRep, NSImage};
+    use objc2_foundation::{NSDictionary, NSError};
+    use objc2_web_kit::WKWebView;
+
+    fn png(image: &NSImage) -> Option<Vec<u8>> {
+        let picture = NSBitmapImageRep::imageRepWithData(&*image.TIFFRepresentation()?)?;
+        let data = unsafe {
+            picture.representationUsingType_properties(
+                NSBitmapImageFileType::PNG,
+                &NSDictionary::new(),
+            )
+        };
+        Some(data?.to_vec())
+    }
+
+    let done = block2::RcBlock::new(move |image: *mut NSImage, error: *mut NSError| {
+        // Both are the system's, for the time of this call; one of them is there.
+        let taken = match unsafe { (image.as_ref(), error.as_ref()) } {
+            (Some(image), _) => png(image).ok_or("The picture can't be read.".to_string()),
+            (None, Some(error)) => Err(error.localizedDescription().to_string()),
+            (None, None) => Err("There is no picture.".to_string()),
+        };
+        let _ = send.send(taken);
+    });
+    unsafe {
+        let view: &WKWebView = &*webview.inner().cast();
+        view.takeSnapshotWithConfiguration_completionHandler(None, &done);
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn take_picture(webview: &PlatformWebview, send: mpsc::Sender<Picture>) {
+    use webkit2gtk::{gio::Cancellable, SnapshotOptions, SnapshotRegion, WebViewExt};
+
+    webview.inner().snapshot(
+        SnapshotRegion::Visible,
+        SnapshotOptions::NONE,
+        None::<&Cancellable>,
+        move |taken| {
+            let png = taken.map_err(|e| e.to_string()).and_then(|picture| {
+                let mut bytes = Vec::new();
+                picture
+                    .write_to_png(&mut bytes)
+                    .map_err(|e| e.to_string())?;
+                Ok(bytes)
+            });
+            let _ = send.send(png);
+        },
+    );
 }
 
 /// A window's page answers a request it was given.

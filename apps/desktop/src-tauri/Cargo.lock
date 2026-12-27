@@ -1304,9 +1304,14 @@ name = "gs2d-studio"
 version = "0.1.0"
 dependencies = [
  "base64 0.23.1",
+ "block2",
+ "cairo-rs",
  "dunce",
  "getrandom 0.3.4",
  "notify",
+ "objc2-app-kit",
+ "objc2-foundation",
+ "objc2-web-kit",
  "percent-encoding",
  "serde",
  "serde_json",
@@ -1318,6 +1323,7 @@ dependencies = [
  "tauri-plugin-updater",
  "tauri-plugin-window-state",
  "tempfile",
+ "webkit2gtk",
  "webview2-com",
  "win32job",
  "windows",
