@@ -26,7 +26,7 @@ The studio is one app: a start page, the tools and this manual. They share what 
 
 ## The desktop app
 
-The studio is a desktop app, tested on Windows so far. It has no download yet: it is built from the source (see [Contributing](../../CONTRIBUTING.md)). **Settings** shows its version. When there is a newer one, the bar at the top has an **Update to** button, and **Update and restart** under **Settings** installs it: unsaved work is kept, and nothing is downloaded before you press it. There is no account, and your work stays on your computer: in the app's storage and in the files you save.
+The studio is a desktop app, tested on Windows so far. Its installer for Windows is on the [releases page](https://github.com/g-t-georgiev/game-studio-2d/releases); on macOS and Linux it is built from the source (see [Contributing](../../CONTRIBUTING.md)). **Settings** shows its version. When there is a newer one, the bar at the top has an **Update to** button, and **Update and restart** under **Settings** installs it: unsaved work is kept, and nothing is downloaded before you press it. There is no account, and your work stays on your computer: in the app's storage and in the files you save.
 
 - **Windows:** the start page, the manual and every tool open in windows of their own. A tool has one window for each game, and one for work outside a game; opening it again brings that window to the front. Windows remember their size and place.
 - **Several games at once:** each game has a studio window of its own, with its own tools (see [Working for a game](04-game-manifest.md#working-for-a-game-game-sessions)).

@@ -44,6 +44,17 @@ fn own_dialogs() -> tauri::plugin::TauriPlugin<tauri::Wry> {
         .build()
 }
 
+fn context() -> tauri::Context {
+    #[allow(unused_mut)]
+    let mut context = tauri::generate_context!();
+    // The tests' studio is another program than the user's, which may be open beside it.
+    #[cfg(debug_assertions)]
+    if std::env::var_os("GS2D_TEST_DATA").is_some() {
+        context.config_mut().identifier.push_str(".test");
+    }
+    context
+}
+
 fn main() {
     tauri::Builder::default()
         // First: a second start only shows the running studio, whose storage it would share.
@@ -127,7 +138,7 @@ fn main() {
             // Without its first window the app would run unseen: it stops instead.
             Ok(launch::open(app.handle(), launch::files(&args, &folder))?)
         })
-        .build(tauri::generate_context!())
+        .build(context())
         .expect("the studio could not start")
         .run(|app, event| match event {
             RunEvent::Exit => {

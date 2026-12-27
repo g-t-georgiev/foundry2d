@@ -31,15 +31,23 @@ const freePort = () =>
     });
   });
 
+/**
+ * What every program a test starts gets: with its own data the app is another
+ * one than the user's. Without it, a test would work in the user's studio.
+ */
+const ownStudio = () => ({
+  ...process.env,
+  WEBVIEW2_USER_DATA_FOLDER: data,
+  GS2D_TEST_DATA: join(data, "studio"),
+  GS2D_TEST_PICK: join(data, "pick"),
+});
+
 /** Starts the app, its storage in a folder of the test's own. */
 async function launch(...args: string[]): Promise<void> {
   const port = await freePort();
   app = spawn(EXE, args, {
     env: {
-      ...process.env,
-      WEBVIEW2_USER_DATA_FOLDER: data,
-      GS2D_TEST_DATA: join(data, "studio"),
-      GS2D_TEST_PICK: join(data, "pick"),
+      ...ownStudio(),
       WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port}`,
     },
     stdio: "inherit",
@@ -914,8 +922,7 @@ const emptyPack = JSON.stringify({
 });
 
 /** What Explorer does with a file when the app runs already. */
-const openFromOutside = (file: string) =>
-  spawn(EXE, [file], { env: { ...process.env, WEBVIEW2_USER_DATA_FOLDER: data } });
+const openFromOutside = (file: string) => spawn(EXE, [file], { env: ownStudio() });
 
 /** The windows there are, but not the one that finds the files' tools. */
 const windowsOpen = () => pages().map((p) => new URL(p.url()).pathname);
@@ -1199,8 +1206,6 @@ test("a game's tools come back with it, with what they had open", async () => {
     .not.toContain("pixel");
 
   // A file started from the system opens for the game it is in.
-  spawn(EXE, [join(game, "art/hero.aseprite")], {
-    env: { ...process.env, WEBVIEW2_USER_DATA_FOLDER: data },
-  });
+  spawn(EXE, [join(game, "art/hero.aseprite")], { env: ownStudio() });
   await expect((await windowAt(at("pixel", "desk"))).locator("#spriteName")).toHaveValue("hero");
 });

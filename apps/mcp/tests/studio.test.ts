@@ -1,5 +1,5 @@
 import { Buffer } from "node:buffer";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { createServer as createSocketServer, type AddressInfo, type Server } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -26,12 +26,14 @@ beforeEach(async () => {
   dir = mkdtempSync(join(tmpdir(), "gs2d-studio-"));
   mkdirSync(join(dir, "game"));
   mkdirSync(join(dir, "other"));
+  // The studio may know the game's folder by another name than the agent.
+  symlinkSync(join(dir, "game"), join(dir, "link"), "junction");
   asked = [];
   const window = (label: string, tool: string, game: string) => ({
     window: label,
     tool,
     game,
-    folder: join(dir, game),
+    folder: join(dir, game === "game" ? "link" : game),
     title: label,
   });
   answers = {

@@ -226,7 +226,9 @@ fn ask(
         "(async () => {{
             let answer;
             try {{
-                if (!window.gs2dAgent) throw new Error('This window has nothing for agents, or is still loading.');
+                // A window that just opened may still load its page.
+                for (let i = 0; !window.gs2dAgent && i < 100; i++) await new Promise((done) => setTimeout(done, 100));
+                if (!window.gs2dAgent) throw new Error('This window has nothing for agents.');
                 answer = {{ ok: (await window.gs2dAgent({}, {args})) ?? null }};
             }} catch (error) {{
                 answer = {{ error: String(error?.message ?? error) }};
