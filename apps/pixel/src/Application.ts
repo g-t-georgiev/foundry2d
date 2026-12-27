@@ -35,7 +35,6 @@ import {
   currentGame,
   mountGameBadge,
 } from "@gs2d/workspace";
-import { AsepriteError } from "@gs2d/formats";
 import { assetPath, assetPlace, type GameManifest } from "@gs2d/contracts";
 import {
   SplitButtonEvents,
@@ -72,7 +71,6 @@ import {
   LEGACY_EXTENSIONS,
   PROJECT_EXTENSION,
   PROJECT_MIME,
-  ProjectFormatError,
   fromProjectFile,
   toProjectFile,
 } from "./io/project";
@@ -81,6 +79,7 @@ import {
   DRAWING_MIME,
   decodeSpriteFile,
   encodeSpriteFile,
+  isDrawingError,
   lossesOf,
 } from "./io/aseprite";
 import { bindKeys } from "./keys";
@@ -232,7 +231,7 @@ export default class Application implements ApplicationContext {
       storage,
       titleSuffix: "Game Studio 2D · Pixel",
       fileType: {
-        description: "Aseprite drawing",
+        description: "Drawing",
         mimeType: DRAWING_MIME,
         extensions: DRAWING_EXTENSIONS,
         legacyExtensions: [PROJECT_EXTENSION, ...LEGACY_EXTENSIONS],
@@ -280,8 +279,7 @@ export default class Application implements ApplicationContext {
           message: `New ${width}×${height} sprite`,
         };
       },
-      isUserFacingError: (error) =>
-        error instanceof ProjectFormatError || error instanceof AsepriteError,
+      isUserFacingError: isDrawingError,
       notify,
       setName: (name) => this.rename(name),
     });

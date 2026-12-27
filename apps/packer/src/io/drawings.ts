@@ -1,11 +1,23 @@
-import { readAseprite, type AsepriteFrame } from "@gs2d/formats";
-import type { RgbaImage } from "@gs2d/atlas";
+import { flattenFrame, readPiskel, type RgbaImage } from "@gs2d/atlas";
+import { readAseprite, type AsepriteDrawing, type AsepriteFrame } from "@gs2d/formats";
 
-/** Aseprite's drawings as sprites; no DOM, so packing without a window reads them alike. */
+/** Drawings of Aseprite and Piskel as sprites; no DOM, so packing without a window reads them alike. */
 
-const DRAWING = /\.(aseprite|ase)$/i;
+const DRAWING = /\.(aseprite|ase|piskel)$/i;
 
 export const isDrawingPath = (path: string) => DRAWING.test(path);
+
+/** A drawing's frames as they look; `path` says whose it is. */
+export async function readDrawing(bytes: Uint8Array, path: string): Promise<AsepriteDrawing> {
+  if (!/\.piskel$/i.test(path)) return readAseprite(bytes);
+  const { drawing } = await readPiskel(new TextDecoder().decode(bytes));
+  const { width, height, tags } = drawing;
+  const frames = drawing.frames.map(({ duration }, i) => ({
+    duration,
+    data: flattenFrame(drawing, i).data,
+  }));
+  return { width, height, frames, tags };
+}
 
 export interface DrawingSprites {
   sprites: { name: string; image: RgbaImage }[];
@@ -20,7 +32,7 @@ export interface DrawingSprites {
  * directions aren't kept: how a clip plays is the game's.
  */
 export async function drawingSprites(bytes: Uint8Array, path: string): Promise<DrawingSprites> {
-  const { width, height, frames, tags } = await readAseprite(bytes);
+  const { width, height, frames, tags } = await readDrawing(bytes, path);
   const image = ({ data }: AsepriteFrame): RgbaImage => ({ width, height, data });
   if (tags.length === 0) {
     const base = path.replace(DRAWING, "");

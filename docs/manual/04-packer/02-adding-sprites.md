@@ -2,7 +2,7 @@
 
 ## Images and folders
 
-- **+ Images** adds image files: PNG, WebP, JPEG, GIF or BMP, and drawings from Aseprite and Pixel. Their names, without the extension, become the sprite names.
+- **+ Images** adds image files: PNG, WebP, JPEG, GIF or BMP, and drawings from Aseprite, Piskel and Pixel. Their names, without the extension, become the sprite names.
 - **+ Folder** adds every image in a folder and its subfolders. Names keep the folder path, such as `player/walk_1`, which engines read as frame names.
 - **Drag and drop** images or folders anywhere onto the window.
 
@@ -18,6 +18,8 @@ An `.aseprite` or `.ase` file comes in frame by frame, flattened as Aseprite sho
 - Each clip belongs to one file. If two watched drawings have the same tag, the first one is used and the status bar names both.
 - Frame times and tag directions aren't used: how a clip plays is up to the game.
 - **Tilemap layers** are read too, with their turned and mirrored tiles. Only tiles kept in another file can't be.
+
+**Piskel's** `.piskel` files come in the same way. They have no tags, so their sprites are named after the file.
 
 To have the game's sheets packed whenever you save a drawing, without Packer open, see [Packing without Packer open](05-exporting.md#packing-without-packer-open).
 
@@ -38,7 +40,7 @@ The image is found by the name the data gives it, or by the data file's own name
 
 ## Live folders
 
-**Live folder** (Chrome, Edge and the desktop app) watches a folder: its images, Aseprite drawings and Pixel sprites are added, and kept up to date as you save them in other programs, rename or delete them. Each change is one undo step.
+**Live folder** (Chrome, Edge and the desktop app) watches a folder: its images, Aseprite and Piskel drawings and Pixel sprites are added, and kept up to date as you save them in other programs, rename or delete them. Each change is one undo step.
 
 - The watched folders are listed under the buttons; **✕** stops watching one, and its sprites stay.
 - Watching ends when you open another pack, and when the folder can't be read any more (moved or deleted).

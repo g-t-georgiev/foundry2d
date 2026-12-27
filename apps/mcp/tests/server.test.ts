@@ -2,7 +2,7 @@ import { Buffer } from "node:buffer";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { decodePng, encodePng } from "@gs2d/atlas";
+import { decodePng, encodePng, readPiskel } from "@gs2d/atlas";
 import { levelsFromLdtk } from "@gs2d/contracts";
 import {
   ldtkEntityDef,
@@ -17,7 +17,6 @@ import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import { newDrawing } from "../src/drawings";
 import { Folder } from "../src/folder";
-import { readPiskel } from "../src/piskel";
 import { createServer, GROUPS, type ServerOptions } from "../src/server";
 
 let dir = "";

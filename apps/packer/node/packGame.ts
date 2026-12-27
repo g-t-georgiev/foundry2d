@@ -57,7 +57,7 @@ const sameBytes = async (path: string, data: Uint8Array) => {
 
 /**
  * Packs the drawings of every work file in the game that asks for it
- * ("Pack Aseprite files beside this pack"), and writes the sheets that
+ * ("Pack the drawings beside this pack"), and writes the sheets that
  * changed where gs2d.json says. A pack with a problem writes nothing.
  */
 export async function packGame(dir: string): Promise<PackReport[]> {

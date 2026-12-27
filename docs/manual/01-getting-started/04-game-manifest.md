@@ -15,7 +15,7 @@ On the studio's start page:
 
 An open game fills the window: its files on the left, the game in the middle, the file you choose on the right. A narrow window puts the chosen file under the list, and a very narrow one switches between **Files** and **Game**.
 
-- **The files** are those under the game's `workFiles` folder (`.gs2dsprite`, `.gs2dpack`, and Aseprite's `.aseprite` and `.ase`), and the LDtk projects of a game that reads them. Unsaved work comes first. A yellow dot marks a file with unsaved changes, a red one a file with a problem. **Find a file** shortens the list.
+- **The files** are those under the game's `workFiles` folder (`.gs2dsprite`, `.gs2dpack`, Aseprite's `.aseprite` and `.ase`, and Piskel's `.piskel`), and the LDtk projects of a game that reads them. Unsaved work comes first. A yellow dot marks a file with unsaved changes, a red one a file with a problem. **Find a file** shortens the list.
 - **New…** starts a sprite or a pack, and a level file (see [Levels in LDtk](../03-levels/01-ldtk.md)).
 - **The chosen file** shows its picture. A drawing plays its clips; click one to see it. A level file lists its levels. **Open** names the program the file opens in, as a double-click does; for a drawing, its arrow has other programs for one time, and you can [choose the default](02-projects-and-files.md#default-programs).
 - **In the middle** are pictures of the levels, drawings and packs until the game shows there (see [The dev server](#the-dev-server)).

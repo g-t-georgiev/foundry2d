@@ -1,6 +1,24 @@
 import { expect, test } from "@playwright/test";
+import { Buffer } from "node:buffer";
+import { readPiskel } from "../packages/atlas/src";
 import { readAsepriteLayers } from "../packages/formats/src";
 import { browserFiles, drawingFixture, openApp, reloadAfterRecovery } from "./helpers";
+
+/** Piskel's page, as far as the tests ask it. */
+interface PiskelsDrawing {
+  getLayers(): { getName(): string; frames: { pixels: Uint32Array }[] }[];
+}
+interface PiskelsOwn {
+  pskl: {
+    app: { piskelController: { getPiskel(): PiskelsDrawing } };
+    utils: {
+      serialization: {
+        Serializer: { serialize(piskel: PiskelsDrawing): string };
+        Deserializer: { deserialize(json: unknown, done: (piskel: PiskelsDrawing) => void): void };
+      };
+    };
+  };
+}
 
 test.beforeEach(async ({ page }) => {
   await openApp(page);
@@ -74,4 +92,40 @@ test("keeps unsaved work of Piskel", async ({ page }) => {
   await reloadAfterRecovery(page);
   await expect(page.locator("#statMessage")).toContainText("Restored");
   expect(await pixels()).toEqual([16, 1]);
+});
+
+test("opens and saves Piskel's own files", async ({ page }) => {
+  const { put, read, pick } = await browserFiles(page);
+  // As Piskel writes it itself.
+  const text = await page.evaluate(() => {
+    const frame = document.querySelector<HTMLIFrameElement>("#piskel")!;
+    const { pskl } = frame.contentWindow as unknown as PiskelsOwn;
+    return pskl.utils.serialization.Serializer.serialize(pskl.app.piskelController.getPiskel());
+  });
+  const { drawing } = await readPiskel(text);
+  expect([drawing.width, drawing.height, drawing.frames.length]).toEqual([32, 32, 1]);
+
+  await put("hero.piskel", Buffer.from(text));
+  await pick("hero.piskel");
+  await page.locator("#open").click();
+  await page.locator("project-browser").getByRole("button", { name: "Open file" }).click();
+  await expect(page.locator("#statFile")).toHaveText("hero.piskel");
+  const box = await page.frameLocator("#piskel").locator(".drawing-canvas-container").boundingBox();
+  await page.mouse.click(box!.x + box!.width / 2, box!.y + box!.height / 2);
+  await expect(page.locator("#statFile")).toHaveText("● hero.piskel");
+  await page.keyboard.press("Control+s");
+  await expect(page.locator("#statMessage")).toContainText("Saved to hero.piskel");
+
+  // Piskel itself reads what was saved.
+  const saved = Buffer.from(await read("hero.piskel")).toString();
+  const drawn = await page.evaluate(async (json) => {
+    const frame = document.querySelector<HTMLIFrameElement>("#piskel")!;
+    const { pskl } = frame.contentWindow as unknown as PiskelsOwn;
+    const piskel = await new Promise<PiskelsDrawing>((done) =>
+      pskl.utils.serialization.Deserializer.deserialize(JSON.parse(json), done)
+    );
+    const [layer] = piskel.getLayers();
+    return [layer.getName(), layer.frames[0].pixels.filter((p) => p !== 0).length];
+  }, saved);
+  expect(drawn).toEqual([drawing.layers[0].name, 1]);
 });

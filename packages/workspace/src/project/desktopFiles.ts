@@ -63,6 +63,7 @@ export function targetsFor(
   const target = (tool: ToolId): OpenTarget => ({ name: TOOL_NAMES[tool], tool });
   const tools: OpenTarget[] = own ? [target(own)] : [];
   if (own === "pixel" && program) tools.push(target("piskel"));
+  if (own === "piskel") tools.push(target("pixel"));
   if (!program || (own && !native)) return tools;
   // Levels are LDtk's: nothing else edits them.
   if (!own) return [{ name: program, path: null }];

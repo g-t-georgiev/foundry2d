@@ -6,6 +6,7 @@ import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import process from "node:process";
 import type { CallToolResult, McpServer } from "@modelcontextprotocol/server";
+import { flattenFrame } from "@gs2d/atlas";
 import * as z from "zod";
 import { SHEET_FORMATS } from "@gs2d/formats";
 import { ALGORITHMS, HEURISTICS } from "../../packer/src/model/settings";
@@ -14,12 +15,13 @@ import {
   describeDrawing,
   drawingChange,
   drawingFile,
-  pixelText,
+  DRAWINGS,
   pixelsAt,
+  pixelText,
   readDrawing,
 } from "./drawings";
 import { Refusal, type Folder } from "./folder";
-import { contactSheet, flatten } from "./picture";
+import { contactSheet } from "./picture";
 
 /*
  * The running studio (roadmap 15.2): the desktop app lets agents in while
@@ -236,7 +238,7 @@ export function addStudioTools(server: McpServer, kit: Kit): void {
         const { drawing } = open;
         const about = describeDrawing(name, open);
         const { image } = contactSheet(
-          drawing.frames.slice(0, 64).map((_, i) => flatten(drawing, i))
+          drawing.frames.slice(0, 64).map((_, i) => flattenFrame(drawing, i))
         );
         return picture(image, pixels ? `${about}\n\n${pixelText(drawing, pixels)}` : about);
       })
@@ -352,7 +354,7 @@ export function addStudioTools(server: McpServer, kit: Kit): void {
         "Changes settings of the pack open in Packer, adds images or drawings of the game to it, or both. Each is a step the user can undo.",
       inputSchema: z.object({
         settings: packSettings.optional(),
-        add: z.array(z.string()).optional().describe("PNG or Aseprite files of the game"),
+        add: z.array(z.string()).optional().describe("PNG, Aseprite or Piskel files of the game"),
       }),
       annotations: changes,
     },
@@ -362,7 +364,7 @@ export function addStudioTools(server: McpServer, kit: Kit): void {
         const files = await Promise.all(
           (add ?? []).map(async (path) => ({
             path,
-            data: (await folder.read(path, [".png", ".aseprite", ".ase"])).toString("base64"),
+            data: (await folder.read(path, DRAWINGS)).toString("base64"),
           }))
         );
         if (settings) await ask("settings", window, { settings });

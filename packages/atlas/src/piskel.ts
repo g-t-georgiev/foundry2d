@@ -1,7 +1,7 @@
-import { Buffer } from "node:buffer";
-import { decodePng, encodePng, type RgbaImage } from "@gs2d/atlas";
+import { bytesToDataUrl, dataUrlToBytes } from "@gs2d/core";
 import type { AsepriteLayers } from "@gs2d/formats";
-import { Refusal } from "./folder";
+import { decodePng, encodePng } from "./png";
+import { createImage, type RgbaImage } from "./raster";
 
 /**
  * Piskel's drawings (`.piskel`): JSON with each layer as text of its own,
@@ -9,6 +9,11 @@ import { Refusal } from "./folder";
  * no tags.
  */
 type Json = Record<string, unknown>;
+
+/** The file isn't one that can be read; the message is for the user. */
+export class PiskelError extends Error {
+  override name = "PiskelError";
+}
 
 /** What the file says besides its pixels. */
 export interface PiskelFile {
@@ -21,7 +26,8 @@ export interface PiskelFile {
 const VERSION = 2;
 /** The speeds Piskel's slider has. */
 const MAX_FPS = 24;
-const PNG = "data:image/png;base64,";
+const PNG = "image/png";
+const PNG_URL = `data:${PNG};base64,`;
 
 const empty = (data: Uint8ClampedArray) => !data.some((v, i) => i % 4 === 3 && v !== 0);
 
@@ -41,17 +47,23 @@ export async function readPiskel(
   try {
     json = JSON.parse(text) as Json;
   } catch (error) {
-    throw new Refusal("This isn't a Piskel drawing.", { cause: error });
+    throw new PiskelError("This isn't a Piskel drawing.", { cause: error });
   }
   const piskel = json?.piskel as Json | undefined;
   if (json?.modelVersion !== VERSION || !piskel || !Array.isArray(piskel.layers)) {
-    throw new Refusal("This isn't a Piskel drawing of the version this server knows.");
+    throw new PiskelError("This isn't a Piskel drawing of a version known here.");
   }
   const width = Number(piskel.width);
   const height = Number(piskel.height);
-  const layers = (piskel.layers as string[]).map((l) => JSON.parse(l) as Json);
+  let layers: Json[];
+  try {
+    layers = (piskel.layers as string[]).map((l) => JSON.parse(l) as Json);
+  } catch (error) {
+    throw new PiskelError("The Piskel drawing is damaged.", { cause: error });
+  }
   const count = Math.max(0, ...layers.map((l) => Number(l.frameCount) || 0));
-  if (!(width > 0 && height > 0 && count > 0)) throw new Refusal("The Piskel drawing is empty.");
+  if (!(width > 0 && height > 0 && count > 0))
+    throw new PiskelError("The Piskel drawing is empty.");
   const fps = Number(piskel.fps) || 0;
   const duration = fps > 0 ? Math.round(1000 / fps) : 100;
   const frames = Array.from({ length: count }, () => ({
@@ -64,12 +76,13 @@ export async function readPiskel(
     ];
     for (const { base64PNG, layout } of chunks) {
       const url = String(base64PNG);
-      if (!url.startsWith(PNG)) throw new Refusal("The Piskel drawing's images can't be read.");
-      const image = await decodePng(Buffer.from(url.slice(PNG.length), "base64"));
+      if (!url.startsWith(PNG_URL))
+        throw new PiskelError("The Piskel drawing's images can't be read.");
+      const image = await decodePng(dataUrlToBytes(url).bytes);
       for (const [column, rows] of (layout as number[][]).entries()) {
         for (const [row, frame] of rows.entries()) {
           if ((column + 1) * width > image.width || (row + 1) * height > image.height) {
-            throw new Refusal("The Piskel drawing is damaged.");
+            throw new PiskelError("The Piskel drawing is damaged.");
           }
           const data = part(image, column * width, row * height, width, height);
           if (frames[frame] && !empty(data)) frames[frame].cels[l] = data;
@@ -96,13 +109,21 @@ export async function readPiskel(
   };
 }
 
+/** 0 to 255 as Piskel's 0 to 1, in the fewest digits that give the same back. */
+function opacityFor(byte: number): number {
+  const short = Math.round((byte / 255) * 100) / 100;
+  return Math.round(short * 255) === byte ? short : Math.round((byte / 255) * 1000) / 1000;
+}
+
 /** The drawing as a Piskel file, and what Piskel can't hold. */
 export async function writePiskel(
   drawing: AsepriteLayers,
   name: string,
-  was?: PiskelFile
+  /** The file it was read from, or just what it says about itself. */
+  before?: PiskelFile | string
 ): Promise<{ text: string; lost: string[] }> {
   const { width, height, layers, frames, tags } = drawing;
+  const was = typeof before === "object" ? before : undefined;
   const lost: string[] = [];
   if (tags.length) lost.push("Piskel has no tags");
   if (layers.some((l) => !l.visible)) lost.push("Piskel's layers can't be hidden");
@@ -125,11 +146,7 @@ export async function writePiskel(
   }
   const written = await Promise.all(
     layers.map(async (layer, l) => {
-      const strip: RgbaImage = {
-        width: width * frames.length,
-        height,
-        data: new Uint8ClampedArray(width * frames.length * height * 4),
-      };
+      const strip = createImage(width * frames.length, height);
       for (const [f, { cels }] of frames.entries()) {
         const cel = cels[l];
         if (!cel) continue;
@@ -142,12 +159,12 @@ export async function writePiskel(
       }
       return JSON.stringify({
         name: layer.name,
-        opacity: Math.round((layer.opacity / 255) * 1000) / 1000,
+        opacity: opacityFor(layer.opacity),
         frameCount: frames.length,
         chunks: [
           {
             layout: frames.map((_, i) => [i]),
-            base64PNG: PNG + Buffer.from(await encodePng(strip)).toString("base64"),
+            base64PNG: bytesToDataUrl(await encodePng(strip), PNG),
           },
         ],
       });
@@ -155,7 +172,7 @@ export async function writePiskel(
   );
   const piskel = {
     name,
-    description: "",
+    description: typeof before === "string" ? before : "",
     ...was?.piskel,
     fps,
     height,

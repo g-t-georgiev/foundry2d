@@ -246,7 +246,7 @@ export default class Application {
     if (usable.length === 0) {
       if (files.length) {
         this.notify(
-          "No images there (PNG, WebP, JPEG, GIF, BMP, an Aseprite drawing or a Game Studio 2D sprite).",
+          "No images there (PNG, WebP, JPEG, GIF, BMP, an Aseprite or Piskel drawing or a Game Studio 2D sprite).",
           4000
         );
       }
@@ -283,7 +283,7 @@ export default class Application {
     await this.scanFolders();
   }
 
-  /** A pack with "Pack Aseprite files beside this pack" shows them, as its game gets them. */
+  /** A pack with "Pack the drawings beside this pack" shows them, as its game gets them. */
   private async watchDrawingsBeside(handle: FileHandleLike): Promise<void> {
     if (!this.project.settings.drawings) return;
     let folder: DirectoryLike | null;

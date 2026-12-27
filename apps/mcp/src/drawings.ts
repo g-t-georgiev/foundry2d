@@ -1,4 +1,12 @@
-import { decodePng, encodePng } from "@gs2d/atlas";
+import {
+  decodePng,
+  encodePng,
+  flattenFrame,
+  PiskelError,
+  readPiskel,
+  writePiskel,
+  type PiskelFile,
+} from "@gs2d/atlas";
 import {
   AsepriteError,
   readAseprite,
@@ -8,8 +16,7 @@ import {
 } from "@gs2d/formats";
 import * as z from "zod";
 import { Refusal } from "./folder";
-import { flatten, rgba, type Rgba } from "./picture";
-import { readPiskel, writePiskel, type PiskelFile } from "./piskel";
+import { rgba, type Rgba } from "./picture";
 
 /** Drawings of Aseprite and Piskel and PNG images, read and changed alike. */
 
@@ -54,7 +61,7 @@ export async function readDrawing(path: string, bytes: Uint8Array): Promise<Open
     return { drawing: sized(newDrawing(width, height, "Layer 1", data)), lost: [] };
   } catch (error) {
     if (error instanceof Refusal) throw error;
-    const known = error instanceof AsepriteError || kind === "png";
+    const known = error instanceof AsepriteError || error instanceof PiskelError || kind === "png";
     throw new Refusal(known ? (error as Error).message : "The drawing is damaged.", {
       cause: error,
     });
@@ -68,7 +75,7 @@ export async function looks(path: string, bytes: Uint8Array) {
     return frames.map(({ data }) => ({ width, height, data }));
   }
   const { drawing } = await readDrawing(path, bytes);
-  return drawing.frames.map((_, i) => flatten(drawing, i));
+  return drawing.frames.map((_, i) => flattenFrame(drawing, i));
 }
 
 export function newDrawing(
@@ -127,7 +134,7 @@ export async function drawingFile(
   if (drawing.layers.length > 1) lost.push("A PNG has no layers");
   else if (!drawing.layers[0].visible) lost.push("A PNG's drawing can't be hidden");
   if (drawing.tags.length) lost.push("A PNG has no tags");
-  return { data: await encodePng(flatten(drawing, 0)), lost };
+  return { data: await encodePng(flattenFrame(drawing, 0)), lost };
 }
 
 export function describeDrawing(path: string, { drawing, lost }: OpenDrawing): string {
@@ -185,7 +192,7 @@ export function pixelText(
   const f = frameIndex(drawing, at.frame);
   const data = at.layer
     ? drawing.frames[f].cels[layerIndex(drawing, at.layer)]
-    : flatten(drawing, f).data;
+    : flattenFrame(drawing, f).data;
   const right = Math.min(drawing.width, at.x + (at.width ?? drawing.width));
   const bottom = Math.min(drawing.height, at.y + (at.height ?? drawing.height));
   if (at.x < 0 || at.y < 0 || at.x >= right || at.y >= bottom) {
@@ -487,6 +494,6 @@ export function changeDrawing(drawing: AsepriteLayers, changes: DrawingChange[])
 
 /** One frame flattened, as a drawing of its own. */
 export function oneFrame(drawing: AsepriteLayers, frame: number): AsepriteLayers {
-  const { width, height, data } = flatten(drawing, frameIndex(drawing, frame));
+  const { width, height, data } = flattenFrame(drawing, frameIndex(drawing, frame));
   return newDrawing(width, height, "Layer 1", data);
 }
