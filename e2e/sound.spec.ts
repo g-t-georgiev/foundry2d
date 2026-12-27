@@ -503,6 +503,30 @@ test("a sound is recorded from the microphone", async ({ page }) => {
   await expect(dialog).toBeVisible();
 });
 
+test("the microphone chosen while they are still being listed stays chosen", async ({ page }) => {
+  await openApp(page, "./?new=effect");
+  const source = page.locator("#recordSource");
+  await page.evaluate(() => {
+    const device = (deviceId: string) => ({ kind: "audioinput", deviceId, label: deviceId });
+    let listed = 0;
+    Object.assign(window, { listed: () => listed });
+    navigator.mediaDevices.enumerateDevices = async () => {
+      await new Promise((done) => setTimeout(done, listed ? 700 : 0));
+      listed++;
+      return [device("desk"), device("headset")] as unknown as MediaDeviceInfo[];
+    };
+  });
+  const listed = () => page.evaluate(() => (window as unknown as { listed(): number }).listed());
+  await page.locator("#recordSound").click();
+  await expect(source).toContainText("headset");
+  await page.keyboard.press("Escape");
+  await page.locator("#recordSound").click();
+  await source.selectOption("headset");
+  expect(await listed()).toBe(1); // the second list isn't there yet
+  await expect.poll(listed).toBe(2);
+  await expect(source).toHaveValue("headset");
+});
+
 test("a recording plays, becomes notes, and comes back after a crash", async ({ page }) => {
   await openTake(page);
   await page.keyboard.press("Space");
