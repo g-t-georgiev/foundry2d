@@ -58,8 +58,6 @@ const fsWindow = (): FileSystemAccessWindow | null =>
     ? (window as unknown as FileSystemAccessWindow)
     : null;
 
-export const supportsFileSystemAccess = (): boolean => fsWindow() !== null;
-
 const isAbort = (error: unknown) => error instanceof DOMException && error.name === "AbortError";
 
 const pickerTypes = (types: FileTypeSpec[]): PickerAcceptType[] =>

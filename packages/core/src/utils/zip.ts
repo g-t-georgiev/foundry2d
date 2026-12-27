@@ -109,7 +109,7 @@ export function isZip(bytes: Uint8Array): boolean {
 /** Inflates raw DEFLATE data with the platform's `DecompressionStream`. */
 async function inflateRaw(data: Uint8Array): Promise<Uint8Array> {
   if (typeof DecompressionStream === "undefined") {
-    throw new Error("This browser can't read compressed ZIP entries.");
+    throw new Error("Compressed ZIP entries can't be read on this computer.");
   }
   const stream = new Blob([data as Uint8Array<ArrayBuffer>])
     .stream()

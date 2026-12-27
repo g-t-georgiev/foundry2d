@@ -179,28 +179,3 @@ export async function openStorage(): Promise<Storage> {
   const { MemoryStorage } = await import("./MemoryStorage");
   return new MemoryStorage();
 }
-
-/** @deprecated Recovery-only driver; use `IndexedDBStorage#recovery`. */
-export class IndexedDBStorageDriver {
-  private readonly storage: IndexedDBStorage;
-
-  constructor(name = GS2D_DB_NAME) {
-    this.storage = new IndexedDBStorage(name);
-  }
-
-  saveRecovery(key: string, data: Uint8Array): Promise<void> {
-    return this.storage.recovery.saveRecovery(key, data);
-  }
-
-  loadRecovery(key: string): Promise<Uint8Array | null> {
-    return this.storage.recovery.loadRecovery(key);
-  }
-
-  clearRecovery(key: string): Promise<void> {
-    return this.storage.recovery.clearRecovery(key);
-  }
-
-  listRecovery(): Promise<string[]> {
-    return this.storage.recovery.listRecovery();
-  }
-}
