@@ -1,4 +1,5 @@
 import type { SoundAsset, SoundLoopAsset } from "@gs2d/contracts";
+import { cutUnder, type Recording } from "../model/recording";
 import { basisOf, durationOf, endOf, kindOf, lfoPeriod, startOf, tracksOf } from "../model/sound";
 
 /*
@@ -42,24 +43,39 @@ export function sirenLine(sound: SoundLoopAsset, until: number): [at: number, hz
   });
 }
 
-/** A small picture of the whole sound. */
-export function drawPicture(sound: SoundAsset, width: number, height: number): HTMLCanvasElement {
-  const canvas = document.createElement("canvas");
-  canvas.width = width;
-  canvas.height = height;
-  const context = canvas.getContext("2d")!;
+/** What was heard in a recording at a time: its tones. */
+export interface HeardTones {
+  timeSec: number;
+  f0s: readonly { hz: number }[];
+}
+
+/**
+ * Draws the whole sound into a space; with `heard`, the tones of the
+ * recording it was made from lie behind it.
+ */
+export function paintSound(
+  context: CanvasRenderingContext2D,
+  sound: SoundAsset,
+  { width, height, heard = [], seconds }: SoundPicture
+): void {
   const { low, high } = pitchRange(sound);
   const siren = kindOf(sound) === "siren";
   const basis = basisOf(sound);
-  const until = siren
-    ? lfoPeriod(sound as SoundLoopAsset) * 3
-    : Math.max(
-        durationOf(sound),
-        ...tracksOf(sound).flatMap((t) => t.events.map((e) => endOf(e, basis)))
-      );
+  const until =
+    seconds ??
+    (siren
+      ? lfoPeriod(sound as SoundLoopAsset) * 3
+      : Math.max(
+          durationOf(sound),
+          ...tracksOf(sound).flatMap((t) => t.events.map((e) => endOf(e, basis)))
+        ));
   const x = (at: number) => 4 + (at / until) * (width - 8);
   const y = (hz: number) => height - 4 - ((Math.log2(hz) - low) / (high - low)) * (height - 8);
-  context.lineWidth = Math.max(2, height / 28);
+  context.fillStyle = "#55555f";
+  for (const { timeSec, f0s } of heard) {
+    for (const { hz } of f0s) context.fillRect(x(timeSec) - 2, y(hz) - 4, 5, 8);
+  }
+  context.lineWidth = Math.min(6, Math.max(2, height / 28));
   context.lineCap = "round";
   const line = (points: readonly (readonly [number, number])[], from = 0) => {
     context.beginPath();
@@ -74,5 +90,76 @@ export function drawPicture(sound: SoundAsset, width: number, height: number): H
     context.strokeStyle = colourOf(i);
     for (const event of track.events) line(event.sweep, startOf(event, basis));
   });
+}
+
+interface SoundPicture {
+  width: number;
+  height: number;
+  heard?: readonly HeardTones[];
+  /** The time the picture covers; the whole sound's, unless said. */
+  seconds?: number;
+}
+
+const canvasOf = (width: number, height: number) => {
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  return { canvas, context: canvas.getContext("2d")! };
+};
+
+/** A small picture of the whole sound. */
+export function drawPicture(sound: SoundAsset, width: number, height: number): HTMLCanvasElement {
+  const { canvas, context } = canvasOf(width, height);
+  paintSound(context, sound, { width, height });
+  return canvas;
+}
+
+/** How far a recording swings within each block of samples: drawing reads these, not every sample. */
+export class Swings {
+  private static readonly BLOCK = 256;
+  private readonly highest: Float32Array;
+
+  constructor(private readonly samples: Float32Array) {
+    this.highest = new Float32Array(Math.ceil(samples.length / Swings.BLOCK));
+    samples.forEach((v, i) => {
+      const block = Math.floor(i / Swings.BLOCK);
+      this.highest[block] = Math.max(this.highest[block], Math.abs(v));
+    });
+  }
+
+  /** The loudest between two samples. */
+  between(from: number, to: number): number {
+    const { BLOCK } = Swings;
+    let peak = 0;
+    if (to - from < 2 * BLOCK) {
+      const end = Math.min(this.samples.length, Math.max(to, from + 1));
+      for (let i = Math.max(0, Math.floor(from)); i < end; i++)
+        peak = Math.max(peak, Math.abs(this.samples[i]));
+      return peak;
+    }
+    const end = Math.min(this.highest.length, Math.ceil(to / BLOCK));
+    for (let i = Math.max(0, Math.floor(from / BLOCK)); i < end; i++)
+      peak = Math.max(peak, this.highest[i]);
+    return peak;
+  }
+}
+
+/** A small picture of a recording: what becomes a sound in blue, the rest in grey. */
+export function drawRecording(
+  recording: Recording,
+  samples: Float32Array,
+  width: number,
+  height: number
+): HTMLCanvasElement {
+  const { canvas, context } = canvasOf(width, height);
+  const swings = new Swings(samples);
+  const each = samples.length / width;
+  for (let x = 0; x < width; x++) {
+    const at = (x / width) * recording.seconds;
+    const cut = recording.cuts[cutUnder(recording, at)];
+    const tall = Math.max(1, swings.between(x * each, (x + 1) * each) * (height - 8));
+    context.fillStyle = cut?.on ? "#7aa8ff" : "#55555f";
+    context.fillRect(x, (height - tall) / 2, 1, tall);
+  }
   return canvas;
 }

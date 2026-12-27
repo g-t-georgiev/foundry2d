@@ -1,26 +1,39 @@
 import {
   assetPlace,
+  SOUND_FORMATS,
   soundFormats,
   soundPath,
   soundProblems,
   type GameManifest,
   type SoundAsset,
+  type SoundFormat,
 } from "@gs2d/contracts";
-import { encodeWav } from "./audio/wav";
+import { dataUrlToBytes } from "@gs2d/core";
+import { cutOut, formatOf } from "./audio/audioFile";
 import type { Rendered } from "./audio/render";
+import { encodeWav } from "./audio/wav";
+import { tableOf } from "./audio/waves";
+import { cutId } from "./io/soundFile";
 import { soundText } from "./io/soundJson";
-import { forGame, safeId } from "./model/sound";
+import { isWhole, type Cut, type Recording } from "./model/recording";
+import { forGame, safeId, tracksOf, withTracks } from "./model/sound";
 import type { SoundWork } from "./model/SoundProject";
 
-/** The files the tool can write. */
-export const FORMATS = ["json", "wav"] as const;
+/** The files the tool can write; an MP3 only goes on as it came. */
+export const FORMATS = ["json", "wav", "ogg"] as const;
 export type Format = (typeof FORMATS)[number];
 
-export const FORMAT_NAMES: Readonly<Record<string, string>> = {
+export const FORMAT_NAMES: Readonly<Record<SoundFormat, string>> = {
   json: ".sound.json",
   wav: ".wav",
   ogg: ".ogg",
   mp3: ".mp3",
+};
+const MIMES: Readonly<Record<SoundFormat, string>> = {
+  json: "application/json",
+  wav: "audio/wav",
+  ogg: "audio/ogg",
+  mp3: "audio/mpeg",
 };
 
 export interface ExportFile {
@@ -29,39 +42,140 @@ export interface ExportFile {
   bytes: Uint8Array<ArrayBuffer>;
 }
 
-/** Makes the samples of a sound (the browser does; tests bring their own). */
-export type Renderer = (sound: SoundAsset) => Promise<Rendered>;
+/** What only the browser can do; tests bring their own. */
+export interface Maker {
+  /** The samples of notes. */
+  render(sound: SoundAsset): Promise<Rendered>;
+  /** The samples of a recording. */
+  heard(recording: Recording): Promise<Rendered>;
+  /** The notes that sound like these samples. */
+  notes(heard: Rendered, name: { id: string; name: string }): Promise<SoundAsset>;
+  ogg(sound: Rendered): Promise<Uint8Array<ArrayBuffer>>;
+  canOgg(): Promise<boolean>;
+}
 
-/** One file of the sound. */
-export async function exportFile(
-  sound: SoundAsset,
-  format: Format,
-  render: Renderer
-): Promise<ExportFile> {
-  const ready = forGame(sound);
-  if (!ready) throw new Error("There are no notes yet.");
-  if (format === "json") {
-    const bytes = new TextEncoder().encode(soundText(ready));
-    return { name: `${ready.id}.sound.json`, mime: "application/json", bytes };
+const chosenCuts = ({ cuts }: Recording) => cuts.filter((c) => c.on);
+/** Whether a cut's file is the opened file itself, byte for byte. */
+const asItCame = (recording: Recording, cut: Cut, format: SoundFormat) =>
+  isWhole(recording, cut) && formatOf(recording) === format;
+
+/**
+ * Notes made from a recording without what an engine can't play: harmonics
+ * become steps, and swells go. The editor's own notes are never changed so.
+ */
+export function playable(sound: SoundAsset, features: readonly string[]): SoundAsset {
+  let made = sound;
+  if (!features.includes("harmonicWaves") && made.harmonicWaves) {
+    const { harmonicWaves, ...rest } = made;
+    const tables = Object.fromEntries(
+      Object.entries(harmonicWaves).map(([name, wave]) => [name, tableOf(wave)])
+    );
+    made = { ...rest, customWaves: { ...tables, ...rest.customWaves } };
   }
-  const { samples, sampleRate } = await render(ready);
-  return { name: `${ready.id}.wav`, mime: "audio/wav", bytes: encodeWav(samples, sampleRate) };
+  if (!features.includes("envelope")) {
+    const tracks = tracksOf(made);
+    if (tracks.length) {
+      made = withTracks(
+        made,
+        tracks.map((t) => ({ ...t, events: t.events.map(({ envelope: _, ...e }) => e) }))
+      );
+    }
+  }
+  return made;
+}
+
+/** What a game's engine plays beyond the plain notes. */
+export function featuresOf(manifest: GameManifest): readonly string[] {
+  const use = manifest.contracts.sound;
+  return typeof use === "object" ? (use.features ?? []) : [];
+}
+
+/** The files of a sound, or of every chosen cut of a recording. */
+export async function exportFiles(
+  { sound, recording }: SoundWork,
+  format: SoundFormat | ((cut: Cut) => SoundFormat),
+  maker: Maker,
+  manifest?: GameManifest
+): Promise<ExportFile[]> {
+  const audio = async (id: string, kind: SoundFormat, sound: Rendered): Promise<ExportFile> => ({
+    name: `${id}${FORMAT_NAMES[kind]}`,
+    mime: MIMES[kind],
+    bytes: kind === "ogg" ? await maker.ogg(sound) : encodeWav(sound.channels, sound.sampleRate),
+  });
+  const notes = (asset: SoundAsset): ExportFile => ({
+    name: `${asset.id}.sound.json`,
+    mime: MIMES.json,
+    bytes: new TextEncoder().encode(soundText(asset)),
+  });
+
+  if (!recording) {
+    const ready = forGame(sound);
+    if (!ready) throw new Error("There are no notes yet.");
+    const kind = typeof format === "string" ? format : "wav";
+    return [
+      kind === "json" ? notes(ready) : await audio(ready.id, kind, await maker.render(ready)),
+    ];
+  }
+
+  const cuts = chosenCuts(recording);
+  if (!cuts.length) throw new Error("No part of the recording is ticked.");
+  const files: ExportFile[] = [];
+  for (const cut of cuts) {
+    const id = cutId(cut.name);
+    const twin = cuts.find((c) => c !== cut && cutId(c.name).toLowerCase() === id.toLowerCase());
+    if (twin) throw new Error(`${cut.name} and ${twin.name} would both be the file ${id}.`);
+    const kind = typeof format === "string" ? format : format(cut);
+    if (asItCame(recording, cut, kind)) {
+      const bytes = dataUrlToBytes(recording.audio).bytes as Uint8Array<ArrayBuffer>;
+      files.push({ name: `${id}${FORMAT_NAMES[kind]}`, mime: MIMES[kind], bytes });
+      continue;
+    }
+    const heard = cutOut(await maker.heard(recording), recording, cut);
+    if (kind !== "json") {
+      files.push(await audio(id, kind, heard));
+      continue;
+    }
+    const made = await maker.notes(heard, { id, name: cut.name });
+    const ready = forGame(manifest ? playable(made, featuresOf(manifest)) : made);
+    if (!ready) throw new Error(`No notes could be heard in ${cut.name}.`);
+    const problems = manifest ? soundProblems(manifest, ready) : [];
+    if (problems.length) throw new Error(`${cut.name}: ${problems.join(" ")}`);
+    files.push(notes(ready));
+  }
+  return files;
 }
 
 /**
  * Which file this game gets: the one asked for, or the first the game reads
- * that can hold the sound. Throws with the reason when there is none.
+ * that can hold the sound. A recording stays audio if the game reads any.
+ * Without `canOgg`, the next one is taken. Throws with the reason when there is none.
  */
-export function formatFor(manifest: GameManifest, { sound, output }: SoundWork): Format {
+export function formatFor(
+  manifest: GameManifest,
+  { sound, output, recording }: SoundWork,
+  cut?: Cut,
+  canOgg = true
+): SoundFormat {
   const { game } = manifest;
   const reads = soundFormats(manifest);
   const read = reads.map((f) => FORMAT_NAMES[f]).join(", ");
-  const wanted = FORMATS.filter((f) => output === "game" || output === f);
-  const able = reads.flatMap((f) => wanted.filter((w) => w === f));
+  const wanted = SOUND_FORMATS.filter(
+    (f) =>
+      (output === "game" || output === f) &&
+      (f === "json" ||
+        f === "wav" ||
+        (f === "ogg" && canOgg) ||
+        (recording && cut && asItCame(recording, cut, f)))
+  );
+  const able = reads.filter((f) => wanted.includes(f));
   if (!able.length) {
     throw new Error(
       `${game} reads its sounds from ${read}, as contracts.sound.formats in its gs2d.json says, not from ${wanted.map((f) => FORMAT_NAMES[f]).join(" or ")}.`
     );
+  }
+  if (recording && cut) {
+    const audio = able.filter((f) => f !== "json");
+    return audio.find((f) => asItCame(recording, cut, f)) ?? audio[0] ?? "json";
   }
   const problems = soundProblems(manifest, forGame(sound) ?? sound);
   const fits = able.find((f) => f !== "json" || !problems.length);
@@ -73,10 +187,21 @@ export function formatFor(manifest: GameManifest, { sound, output }: SoundWork):
 export async function gameFiles(
   manifest: GameManifest,
   work: SoundWork,
-  render: Renderer
+  maker: Maker
 ): Promise<{ path: string; data: Uint8Array }[]> {
   if (!assetPlace(manifest, "sound")?.tools.includes("sound")) return [];
-  const format = formatFor(manifest, work);
-  const { bytes } = await exportFile(work.sound, format, render);
-  return [{ path: soundPath(manifest, safeId(work.sound.id), format)!, data: bytes }];
+  const { recording, sound } = work;
+  const canOgg = await maker.canOgg();
+  if (!recording) {
+    const format = formatFor(manifest, work, undefined, canOgg);
+    const [{ bytes }] = await exportFiles(work, format, maker);
+    return [{ path: soundPath(manifest, safeId(sound.id), format)!, data: bytes }];
+  }
+  const cuts = chosenCuts(recording);
+  const formats = cuts.map((cut) => formatFor(manifest, work, cut, canOgg));
+  const files = await exportFiles(work, (cut) => formats[cuts.indexOf(cut)], maker, manifest);
+  return files.map(({ bytes }, i) => ({
+    path: soundPath(manifest, cutId(cuts[i].name), formats[i])!,
+    data: bytes,
+  }));
 }

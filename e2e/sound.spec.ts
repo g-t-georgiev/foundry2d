@@ -1,3 +1,4 @@
+import { Buffer } from "node:buffer";
 import { readFile } from "node:fs/promises";
 import { expect, test, type Download, type Page } from "@playwright/test";
 import { drag, expectFirstRunTour, expectOneCopyPerFile, openApp, runOption } from "./helpers";
@@ -6,6 +7,10 @@ import { drag, expectFirstRunTour, expectOneCopyPerFile, openApp, runOption } fr
 interface SoundApp {
   project: {
     name: string;
+    recording: {
+      seconds: number;
+      cuts: { name: string; start: number; end: number; on: boolean }[];
+    } | null;
     sound: {
       id: string;
       durationSec?: number;
@@ -21,6 +26,7 @@ interface SoundApp {
   selection: { track: number; note: number }[];
   player: { playing: boolean; position: number | null };
   timeline: { xOf(seconds: number): number; yOf(hz: number): number };
+  waveform: { xOf(seconds: number): number };
 }
 
 const app = <T>(page: Page, read: (app: SoundApp) => T): Promise<T> =>
@@ -236,6 +242,165 @@ test("export writes notes for a game, or audio that isn't silent", async ({ page
   expect(loudest(wav)).toBeLessThan(1);
 });
 
+/** A 16-bit WAV file of tones, each given as its pitch and seconds; 0 Hz is silence. */
+function wavOf(...parts: [hz: number, seconds: number][]): Buffer {
+  const rate = 48_000;
+  const samples = parts.flatMap(([hz, seconds]) =>
+    Array.from({ length: Math.round(seconds * rate) }, (_, i) =>
+      Math.round(hz ? 12_000 * Math.sin((2 * Math.PI * hz * i) / rate) : 0)
+    )
+  );
+  const file = Buffer.alloc(44 + samples.length * 2);
+  file.write("RIFF", 0);
+  file.writeUInt32LE(36 + samples.length * 2, 4);
+  file.write("WAVEfmt ", 8);
+  file.writeUInt32LE(16, 16);
+  file.writeUInt16LE(1, 20);
+  file.writeUInt16LE(1, 22);
+  file.writeUInt32LE(rate, 24);
+  file.writeUInt32LE(rate * 2, 28);
+  file.writeUInt16LE(2, 32);
+  file.writeUInt16LE(16, 34);
+  file.write("data", 36);
+  file.writeUInt32LE(samples.length * 2, 40);
+  samples.forEach((v, i) => file.writeInt16LE(v, 44 + i * 2));
+  return file;
+}
+
+const take = wavOf([0, 0.3], [440, 0.5], [0, 0.4], [880, 0.5], [0, 0.3]);
+
+const cuts = async (page: Page) =>
+  (await app(page, (a) => a.project.recording?.cuts ?? [])).map(({ name, start, end, on }) => ({
+    name,
+    start: Math.round(start * 10) / 10,
+    end: Math.round(end * 10) / 10,
+    on,
+  }));
+
+async function openTake(page: Page) {
+  await openApp(page, "./?new=effect");
+  await page
+    .locator("#soundInput")
+    .setInputFiles({ name: "take.wav", mimeType: "audio/wav", buffer: take });
+  await expect(page.locator("#statMessage")).toContainText("take.wav: 2 sounds found");
+}
+
+/** A place in the picture of the recording. */
+async function inWave(page: Page, seconds: number) {
+  const x = await page.evaluate(
+    (seconds) => (window.foundry as unknown as SoundApp).waveform.xOf(seconds),
+    seconds
+  );
+  const box = (await page.locator("#waveform").boundingBox())!;
+  return { x: box.x + x, y: box.y + box.height / 2 };
+}
+
+/** How the browser hears an audio file: its length and its loudest sample. */
+const hears = (page: Page, file: Buffer) =>
+  page.evaluate(async (base64) => {
+    const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+    const audio = await new OfflineAudioContext(1, 1, 48_000).decodeAudioData(bytes.buffer);
+    return {
+      length: audio.length,
+      peak: audio.getChannelData(0).reduce((a, v) => Math.max(a, Math.abs(v)), 0),
+    };
+  }, file.toString("base64"));
+
+test("a recording is cut up, trimmed and exported", async ({ page }) => {
+  await openTake(page);
+  expect(await cuts(page)).toEqual([
+    { name: "take 1", start: 0.3, end: 0.8, on: true },
+    { name: "take 2", start: 1.2, end: 1.7, on: true },
+  ]);
+  await expect(page.locator("#timelineBox")).toBeHidden();
+
+  // An edge is dragged, as one undo step.
+  await drag(page, await inWave(page, 1.7), await inWave(page, 1.5));
+  expect((await cuts(page))[1].end).toBe(1.5);
+  await page.keyboard.press("Control+z");
+  expect((await cuts(page))[1].end).toBe(1.7);
+
+  // Cut in two at the red line, joined again; a drag over silence cuts out a new one.
+  const middle = await inWave(page, 1.4);
+  await page.mouse.click(middle.x, middle.y);
+  await page.keyboard.press("s");
+  expect(await cuts(page)).toHaveLength(3);
+  await page.keyboard.press(",");
+  await page.keyboard.press("j");
+  expect(await cuts(page)).toHaveLength(2);
+  await drag(page, await inWave(page, 0.9), await inWave(page, 1.1));
+  expect((await cuts(page))[1]).toMatchObject({ start: 0.9, end: 1.1 });
+  await page.keyboard.press("Delete");
+  expect(await cuts(page)).toHaveLength(2);
+
+  const panel = page.locator("#panel");
+  await panel.getByRole("button", { name: "take 2 0.5" }).click();
+  await panel.getByLabel("Name", { exact: true }).fill("Big hit");
+  await panel.getByLabel("Name", { exact: true }).press("Enter");
+  await panel.getByRole("checkbox", { name: "Export take 1" }).uncheck();
+  const file = await exported(page, "ogg");
+  expect(file.suggestedFilename()).toBe("big-hit.ogg");
+  const ogg = await readFile(await file.path());
+  const { start, end } = (await app(page, (a) => a.project.recording!.cuts))[1];
+  const heard = await hears(page, ogg);
+  expect(Math.abs(heard.length - (end - start) * 48_000)).toBeLessThan(10);
+  expect(heard.peak).toBeGreaterThan(0.3);
+  expect(ogg.length).toBeLessThan((end - start) * 48_000 * 0.4);
+
+  await panel.getByRole("checkbox", { name: "Export take 1" }).check();
+  expect((await exported(page, "wav")).suggestedFilename()).toBe("take.zip");
+
+  // Untouched, it is exported as it came.
+  await panel.getByRole("button", { name: "One sound" }).click();
+  expect(await cuts(page)).toEqual([{ name: "take", start: 0, end: 2, on: true }]);
+  const same = await readFile(await (await exported(page, "wav")).path());
+  expect(same.equals(take)).toBe(true);
+  await panel.getByRole("button", { name: "Find sounds" }).click();
+  await expect.poll(async () => (await cuts(page)).length).toBe(2);
+});
+
+test("a recording plays, becomes notes, and comes back after a crash", async ({ page }) => {
+  await openTake(page);
+  await page.keyboard.press("Space");
+  await expect(page.locator("#playButton")).toHaveText("Stop");
+  // The chosen part only.
+  await expect(page.locator("#playButton")).toHaveText("Play");
+  expect(await app(page, (a) => a.player.playing)).toBe(false);
+
+  await page.evaluate(async () => {
+    const { session } = window.foundry as unknown as {
+      session: { markDirty(): void; flushRecovery(): Promise<void> };
+    };
+    session.markDirty();
+    await session.flushRecovery();
+  });
+  await page.goto("./");
+  await page.waitForFunction(() => window.foundry !== undefined);
+  await expect.poll(async () => (await cuts(page)).length).toBe(2);
+
+  const panel = page.locator("#panel");
+  await page.keyboard.press(".");
+  await expect(panel).toContainText("Notes were heard in it.");
+  await panel.getByRole("button", { name: "Play as notes" }).click();
+  await expect(page.locator("#playButton")).toHaveText("Stop");
+  // Another recording cut at the same places has notes of its own.
+  await page.locator("#soundInput").setInputFiles({
+    name: "other.wav",
+    mimeType: "audio/wav",
+    buffer: wavOf([0, 0.3], [440, 0.5], [0, 0.4], [660, 0.5], [0, 0.3]),
+  });
+  await expect(page.locator("#projectName")).toHaveValue("other");
+  await page.keyboard.press(".");
+  await expect(panel).toContainText("Notes were heard in it.");
+  await panel.getByRole("button", { name: "Edit its notes" }).click();
+  await expect(page.locator("#timelineBox")).toBeVisible();
+  await expect(page.locator("#projectName")).toHaveValue("other 2");
+  // Its steady part: the pitch still settles where the tone sets in.
+  const [{ sweep }] = (await sound(page)).tracks[0].events;
+  const steady = sweep.find(([at], i) => sweep[i + 1]?.[0] - at > 0.2)!;
+  expect(Math.abs(steady[1] - 660)).toBeLessThan(5);
+});
+
 test("unsaved work comes back, and a file has one copy in the browser", async ({ page }) => {
   await start(page, "tune");
   await drawNote(page, 0.5, 1, 330);
@@ -373,6 +538,21 @@ test("a game's sounds: listed, played, opened, and written back on save", async 
   await page.keyboard.press("Control+s");
   await expect(page.locator("#statMessage")).toContainText("sounds/coin.wav");
   expect((await read("sounds/coin.wav")).slice(0, 4)).toBe("RIFF");
+
+  // A recording cut in two gives the game two files, from one work file.
+  await page
+    .locator("#soundInput")
+    .setInputFiles({ name: "take.wav", mimeType: "audio/wav", buffer: take });
+  await expect(page.locator("#statMessage")).toContainText("2 sounds found");
+  await page.keyboard.press("Control+Shift+s");
+  await expect(page.locator("#statMessage")).toContainText("sounds/take-2.wav");
+  expect((await read("sounds/take-1.wav")).slice(0, 4)).toBe("RIFF");
+  await expect(list).toHaveText([/bell/, /coin/, /take-1.*0\.5 s/, /take-2.*0\.5 s/]);
+  await list.nth(0).locator(".sound-open").click();
+  await expect(page.locator("#statMessage")).toContainText("can't read this audio");
+  await list.nth(3).locator(".sound-open").click();
+  await expect(page.locator("#statMessage")).toContainText("Opened take.gs2dsound");
+  await expect(list.nth(3).locator(".sound-open")).toHaveAttribute("aria-current", "true");
 });
 
 test("the first-run tour, and the Help menu", async ({ page }) => {

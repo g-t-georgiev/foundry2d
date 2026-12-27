@@ -1,7 +1,11 @@
-/** A WAV file (16 bits, mono) of samples from -1 to 1; louder ones are cut off. */
-export function encodeWav(samples: Float32Array, sampleRate: number): Uint8Array<ArrayBuffer> {
+/** A WAV file (16 bits) of samples from -1 to 1; louder ones are cut off. */
+export function encodeWav(
+  channels: readonly Float32Array[],
+  sampleRate: number
+): Uint8Array<ArrayBuffer> {
   const HEADER = 44;
-  const size = samples.length * 2;
+  const frame = channels.length * 2;
+  const size = channels[0].length * frame;
   const bytes = new Uint8Array(HEADER + size);
   const view = new DataView(bytes.buffer);
   const text = (at: number, value: string) => {
@@ -12,23 +16,27 @@ export function encodeWav(samples: Float32Array, sampleRate: number): Uint8Array
   text(8, "WAVEfmt ");
   view.setUint32(16, 16, true);
   view.setUint16(20, 1, true); // plain samples
-  view.setUint16(22, 1, true); // mono
+  view.setUint16(22, channels.length, true);
   view.setUint32(24, sampleRate, true);
-  view.setUint32(28, sampleRate * 2, true);
-  view.setUint16(32, 2, true);
+  view.setUint32(28, sampleRate * frame, true);
+  view.setUint16(32, frame, true);
   view.setUint16(34, 16, true);
   text(36, "data");
   view.setUint32(40, size, true);
-  samples.forEach((sample, i) => {
-    const level = Math.max(-1, Math.min(1, sample));
-    view.setInt16(HEADER + i * 2, Math.round(level * 0x7fff), true);
+  channels.forEach((samples, channel) => {
+    samples.forEach((sample, i) => {
+      const level = Math.max(-1, Math.min(1, sample));
+      view.setInt16(HEADER + i * frame + channel * 2, Math.round(level * 0x7fff), true);
+    });
   });
   return bytes;
 }
 
 /** The loudest sample. */
-export function peakOf(samples: Float32Array): number {
+export function peakOf(channels: readonly Float32Array[]): number {
   let peak = 0;
-  for (const sample of samples) peak = Math.max(peak, Math.abs(sample));
+  for (const samples of channels) {
+    for (const sample of samples) peak = Math.max(peak, Math.abs(sample));
+  }
   return peak;
 }

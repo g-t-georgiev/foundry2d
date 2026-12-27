@@ -23,12 +23,12 @@ export const TOURS: Tour[] = [
     steps: [
       {
         title: "Welcome to Sound",
-        text: "Make sounds for your game out of notes: effects, tunes and loops. This tour shows where everything is. Use the arrow keys or the buttons, and Esc to leave.",
+        text: "Make sounds for your game: effects, tunes and loops out of notes, or cut out of recordings. This tour shows where everything is. Use the arrow keys or the buttons, and Esc to leave.",
       },
       {
         target: "#gameSoundsPane",
         title: "The game's sounds",
-        text: "Opened from a game's window, the tool lists its sounds here. Play them, and click one to work on it.",
+        text: "Opened from a game's window, the tool lists its sounds here. Play them, and click one to work on it. From a file… opens a recording (WAV, OGG, MP3) to trim it, cut it up, or turn it into notes.",
         link: more("sound/games"),
       },
       {
@@ -57,7 +57,7 @@ export const TOURS: Tour[] = [
       {
         target: "#exportButton",
         title: "Export",
-        text: "Write notes for the game's own sound engine, or a WAV file for any engine. Saved in a game's folder, the sound goes to the game by itself.",
+        text: "Write notes for the game's own sound engine, or an audio file (WAV or OGG) for any engine. Saved in a game's folder, the sound goes to the game by itself.",
         link: more("sound/games"),
       },
       {

@@ -845,7 +845,11 @@ A tool of the studio, **Sound** (`apps/sound`), in TypeScript like the others, w
   - **Sound:** a sound is turned into samples once (`OfflineAudioContext`, wired like the pilot game's engine), and those are played and written as WAV, so what is heard is what is exported.
   - **Files:** `.gs2dsound` work files; `.sound.json` and `.wav` exports, by hand, with **Send to game**, and on save. `contracts.sound.formats` in `gs2d.json` lists what a game reads; the game check looks for those files. The pilot's own files come back byte for byte when they are opened and exported unchanged.
   - **In the running game:** the pilot plays a sound again when its file is saved (dev builds, its `9393636`). Tried through the desktop app on a copy of the game: a change saved in Sound was heard once, at its new pitch, without a reload.
-- **14.2 Audio files as sounds:** a recording (WAV, OGG, MP3…) opened as a sound: kept as audio and trimmed, or turned into notes; a long one cut into several; more audio formats to export.
+- **14.2 Audio files as sounds ✅ (2026-12-27):** a recording (WAV, OGG, MP3…) opens as a sound: trimmed, cut into several, or turned into notes.
+  - **Cutting:** the recording is never changed; the work file (version 2; files with notes stay at 1) keeps it whole with its cuts, each of which becomes a file of its own in the game. Sounds are found by the silence between them.
+  - **Into notes:** Sound DSP Studio's analysis, taken over unchanged (checked on its 17 sample recordings: the same notes), in a worker. What the game's engine can't play is left out.
+  - **Formats:** `.ogg` (Opus, compressed by the browser's `AudioEncoder`, put into OGG pages here); where the system can't, a game gets the next format it reads. An uncut recording is passed on byte for byte in its own format, `.mp3` too. MP3 isn't written: that needs an encoder library (LAME, under the LGPL), which is the owner's call.
+  - **Left for later:** taking overlapping loops and effects apart (`disentangleContinuousCapture` in Sound DSP Studio).
 - **14.3 Clean-up:** noise reduction (spectral gating, learning the noise from a quiet part), trimming, normalising, fades.
 - **14.4 Recording:** from the microphone, then the computer's own sound (WASAPI loopback on Windows, in Rust; what macOS and Linux allow is to be found out).
 - **14.5 Finishing:** sound sets as skins, sound tools in the MCP server.

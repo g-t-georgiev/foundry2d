@@ -1,0 +1,42 @@
+# Recordings
+
+**From a file…** (bottom left) opens an audio file: WAV, OGG, MP3, FLAC and whatever else the system can play, up to ten minutes. A file dropped on the window does the same. You work on a copy: the file itself never changes.
+
+![A recording with the sounds found in it](../../images/sound-recording.png)
+
+## Cutting
+
+When there is more than one sound in the recording, separated by silence, Sound finds them and marks each with a box. Each box becomes a sound of its own.
+
+- **Drag an edge** of a box to change where the sound starts or ends. That is also how a single sound is trimmed.
+- **Drag over an empty part** to cut out another sound.
+- **Split here (S)** cuts the sound in two at the red line; click in the picture to put the line there.
+- **Join with next (J)** makes one sound of the chosen one and the one after it.
+- **Delete** removes the chosen box; the recording stays whole underneath.
+- `,` and `.` choose a sound, the left and right arrows move its start, and with **Shift** its end.
+
+**Play** plays the chosen sound from the red line to its end; outside the boxes it plays on to the end of the recording.
+
+The list in the panel names the sounds: a sound's file in the game gets its name. Only ticked ones are exported.
+
+## When it finds too many, or too few
+
+Under **Finding sounds**:
+
+- **Silence is** says how quiet silence is. **Found by itself** follows the recording's own hiss; pick a higher limit (−24 dB) for a noisy recording, a lower one (−54 dB) for a very quiet one.
+- **Pause** is the shortest silence between two sounds. Raise it to keep a tune with gaps in one piece.
+- **Find sounds** cuts the recording again that way. **One sound** takes all of it as one.
+
+Both replace the boxes; **Undo** brings the old ones back.
+
+## Turning it into notes
+
+The lower picture shows the chosen sound's pitch as it was heard (grey) and the notes made from it (in colour). **Play as notes** lets you compare them. **Edit its notes** goes on with those notes as a new sound, which you can change like any other (see [Notes, tracks and waves](02-notes.md)); save the recording first if you want to keep it.
+
+This works best with one voice at a time, such as chip sounds, whistles and beeps. Something that swings evenly becomes a siren, a hiss becomes noise. Parts longer than a minute show no notes. Speech and full music come out only roughly: keep those as audio.
+
+## Saving and exporting
+
+The work file (`.gs2dsound`) keeps the whole recording with its boxes, so you can cut it again later.
+
+**Export small audio** (OGG) makes files about a tenth the size of WAV. Several sounds are exported together as a `.zip`. A recording that wasn't cut is exported in its own format exactly as it came; an MP3 can be passed on that way, but not written anew. A game gets a file for each ticked sound whenever the work file is saved in its folder (see [Sounds in a game](04-games.md)).

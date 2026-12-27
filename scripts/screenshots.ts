@@ -11,6 +11,7 @@ import { dirname, join } from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
 import { chromium, type Page } from "@playwright/test";
+import { encodeWav } from "../apps/sound/src/audio/wav";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const out = join(root, "docs/images");
@@ -229,6 +230,41 @@ async function soundEditor(page: Page): Promise<Buffer> {
   return page.screenshot();
 }
 
+/** Three made-up effects in one recording, cut apart. */
+async function recording(page: Page): Promise<Buffer> {
+  const rate = 48_000;
+  const samples = new Float32Array(rate * 3);
+  let phase = 0;
+  const tone = (from: number, length: number, hz: (at: number) => number, fade: number) => {
+    for (let i = 0; i < length * rate; i++) {
+      const at = i / rate;
+      phase += (2 * Math.PI * hz(at)) / rate;
+      samples[Math.round(from * rate) + i] =
+        0.6 * Math.exp(-at * fade) * (Math.sin(phase) + 0.25 * Math.sin(3 * phase));
+    }
+  };
+  tone(0.25, 0.4, (at) => (at < 0.08 ? 988 : 1319), 5);
+  tone(1, 0.7, (at) => 260 + 520 * at, 2);
+  tone(2.1, 0.6, (at) => 700 - 900 * at + 40 * Math.sin(50 * at), 3);
+  await page.locator("#soundInput").setInputFiles({
+    name: "effects.wav",
+    mimeType: "audio/wav",
+    buffer: Buffer.from(encodeWav([samples], rate)),
+  });
+  await page.locator("#cutTools").waitFor();
+  const panel = page.locator("#panel");
+  for (const name of ["coin", "jump", "fall"]) {
+    const field = panel.getByLabel("Name", { exact: true });
+    await field.fill(name);
+    await field.press("Enter");
+    await page.keyboard.press(".");
+  }
+  await page.keyboard.press(",");
+  await panel.getByText("Notes were heard in it.").waitFor();
+  await page.waitForTimeout(3000); // until the message about the opened copy is gone
+  return page.screenshot();
+}
+
 /** The three side by side, for the README. */
 async function combined(page: Page, shots: Buffer[]): Promise<Buffer> {
   const urls = shots.map((s) => `data:image/png;base64,${s.toString("base64")}`);
@@ -294,6 +330,8 @@ try {
     await page.keyboard.press("Control+s");
     await page.waitForTimeout(600);
   }
+  writeFileSync(join(out, "sound-recording.png"), await recording(page));
+  console.log("wrote docs/images/sound-recording.png");
   writeFileSync(join(out, "studio.png"), await studio(page));
   console.log("wrote docs/images/studio.png");
   writeFileSync(join(out, "apps.png"), await combined(page, shots));

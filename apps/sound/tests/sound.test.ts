@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { isSoundAsset, type GameManifest, type SoundAsset } from "@gs2d/contracts";
 import { describe, expect, it } from "vite-plus/test";
 import { encodeWav, peakOf } from "../src/audio/wav";
-import { exportFile, formatFor, gameFiles, type Renderer } from "../src/export";
+import { exportFiles, formatFor, gameFiles, type Maker } from "../src/export";
 import { fromGameSound, fromSoundFile, toSoundFile } from "../src/io/soundFile";
 import { soundText } from "../src/io/soundJson";
 import {
@@ -48,8 +48,14 @@ const template = (id: string) => TEMPLATES.find((t) => t.id === id)!.sound;
 const effect = template("effect");
 const first = { track: 0, note: 0 };
 
-const silence: Renderer = () =>
-  Promise.resolve({ samples: new Float32Array(10), sampleRate: 48_000, loops: false });
+const quiet = { channels: [new Float32Array(10)], sampleRate: 48_000, loops: false };
+const silence: Maker = {
+  render: () => Promise.resolve(quiet),
+  heard: () => Promise.resolve(quiet),
+  notes: () => Promise.resolve(effect),
+  ogg: () => Promise.resolve(new Uint8Array(1)),
+  canOgg: () => Promise.resolve(true),
+};
 
 describe("a game's files", () => {
   it.each(NAMES)("%s is written back as it was read", (name) => {
@@ -213,7 +219,7 @@ describe("what a game gets", () => {
       (await gameFiles(manifest(use), { sound: effect, output }, silence)).map((f) => f.path);
     expect(await paths(1)).toEqual(["sounds/effect.sound.json"]);
     expect(await paths({ version: 1, formats: ["wav", "json"] })).toEqual(["sounds/effect.wav"]);
-    expect(await paths({ version: 1, formats: ["ogg", "wav"] })).toEqual(["sounds/effect.wav"]);
+    expect(await paths({ version: 1, formats: ["ogg", "wav"] })).toEqual(["sounds/effect.ogg"]);
   });
 
   it("is audio when its engine can't play the notes", () => {
@@ -231,14 +237,16 @@ describe("what a game gets", () => {
       assets: { sound: { dir: "sounds", tools: [] } },
     };
     expect(await gameFiles(closed, work, silence)).toEqual([]);
-    await expect(exportFile(template("tune"), "wav", silence)).rejects.toThrow("no notes");
+    await expect(
+      exportFiles({ sound: template("tune"), output: "game" }, "wav", silence)
+    ).rejects.toThrow("no notes");
   });
 });
 
 describe("WAV files", () => {
   it("hold the samples, cut off where they are too loud", () => {
     const samples = new Float32Array([0, 0.5, -2, 1]);
-    const bytes = encodeWav(samples, 48_000);
+    const bytes = encodeWav([samples], 48_000);
     const view = new DataView(bytes.buffer);
     expect(new TextDecoder().decode(bytes.slice(0, 16))).toMatch(/^RIFF.{4}WAVEfmt $/s);
     expect(view.getUint32(24, true)).toBe(48_000);
@@ -246,6 +254,6 @@ describe("WAV files", () => {
     expect([0, 1, 2, 3].map((i) => view.getInt16(44 + i * 2, true))).toEqual([
       0, 16384, -32767, 32767,
     ]);
-    expect(peakOf(samples)).toBe(2);
+    expect(peakOf([samples])).toBe(2);
   });
 });

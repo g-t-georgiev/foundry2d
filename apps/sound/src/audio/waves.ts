@@ -1,4 +1,4 @@
-import type { BuiltinWaveName, WaveTable } from "@gs2d/contracts";
+import type { BuiltinWaveName, HarmonicWaveSpec, WaveTable } from "@gs2d/contracts";
 
 /*
  * The waves of a `SoundAsset`, from Sound DSP Studio: tables of levels
@@ -37,4 +37,39 @@ export function harmonicsOf(
     });
   }
   return { real, imag };
+}
+
+/** One round of harmonics as an oscillator plays it: its loudest point is 1. */
+function roundOf(
+  real: readonly number[] | Float32Array,
+  imag: readonly number[] | Float32Array,
+  steps: number
+): Float32Array | null {
+  const count = Math.min(real.length, imag.length);
+  const cycle = new Float32Array(steps);
+  let peak = 0;
+  for (let i = 0; i < steps; i++) {
+    const at = (i / steps) * 2 * Math.PI;
+    for (let k = 1; k < count; k++) {
+      cycle[i] += real[k] * Math.cos(k * at) + imag[k] * Math.sin(k * at);
+    }
+    peak = Math.max(peak, Math.abs(cycle[i]));
+  }
+  return peak <= 1e-9 ? null : cycle.map((v) => v / peak);
+}
+
+/** How loud a wave of these harmonics is (RMS) at level 1. */
+export function loudnessOf(
+  real: readonly number[] | Float32Array,
+  imag: readonly number[] | Float32Array
+): number {
+  const cycle = roundOf(real, imag, 512);
+  if (!cycle) return 0.707;
+  return Math.max(0.15, Math.sqrt(cycle.reduce((sum, v) => sum + v * v, 0) / cycle.length));
+}
+
+/** Harmonics as a table of steps, for engines that only know those. */
+export function tableOf({ real, imag }: HarmonicWaveSpec): number[] {
+  const cycle = roundOf(real, imag, STEPS) ?? new Float32Array(STEPS);
+  return Array.from(cycle, (v) => Math.round(7.5 + 7.5 * v));
 }
