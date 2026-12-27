@@ -332,8 +332,8 @@ fn take_picture(webview: &PlatformWebview, send: mpsc::Sender<Picture>) {
 #[cfg(target_os = "macos")]
 fn take_picture(webview: &PlatformWebview, send: mpsc::Sender<Picture>) {
     use objc2_app_kit::{NSBitmapImageFileType, NSBitmapImageRep, NSImage};
-    use objc2_foundation::{NSDictionary, NSError};
-    use objc2_web_kit::WKWebView;
+    use objc2_foundation::{MainThreadMarker, NSDictionary, NSError};
+    use objc2_web_kit::{WKSnapshotConfiguration, WKWebView};
 
     fn png(image: &NSImage) -> Option<Vec<u8>> {
         let picture = NSBitmapImageRep::imageRepWithData(&*image.TIFFRepresentation()?)?;
@@ -355,9 +355,16 @@ fn take_picture(webview: &PlatformWebview, send: mpsc::Sender<Picture>) {
         };
         let _ = send.send(taken);
     });
+    let mtm = MainThreadMarker::new().expect("web views are used on the main thread");
     unsafe {
         let view: &WKWebView = &*webview.inner().cast();
-        view.takeSnapshotWithConfiguration_completionHandler(None, &done);
+        // The view reaches behind the window's title bar, and the page doesn't:
+        // the picture would end in an empty strip as high as that.
+        let mut area = view.bounds();
+        area.size.height -= view.safeAreaInsets().top;
+        let options = WKSnapshotConfiguration::new(mtm);
+        options.setRect(area);
+        view.takeSnapshotWithConfiguration_completionHandler(Some(&options), &done);
     }
 }
 
