@@ -14,7 +14,7 @@ import { withMenu, type MenuEntry } from "./menu";
 
 /*
  * What a file opens in, from the studio's own window. Drawings have a choice:
- * the program the system has for them, another one, or Pixel. The system's
+ * the program the system has for them, another one, Pixel or Piskel. The system's
  * own choice stays as it is. Desktop app only: a browser starts no programs.
  */
 
@@ -103,6 +103,7 @@ export class DefaultPrograms {
       })),
       { heading: "In the studio" },
       { label: "Pixel", action: () => this.choose("pixel") },
+      { label: "Piskel", action: () => this.choose("piskel") },
       "rule" as const,
       { label: "Choose a program…", action: () => void this.pick() },
     ];

@@ -37,10 +37,15 @@ export type OpenTarget =
   /** `path` is `null` for the system's own choice. */
   | { name: string; path: string | null };
 
-/** What the user has drawings open in: the system's choice, Pixel or another program. */
-export type ProgramChoice = "system" | "pixel" | Program;
+/** What the user has drawings open in: the system's choice, a tool of the studio or another program. */
+export type ProgramChoice = "system" | "pixel" | "piskel" | Program;
 
-const TOOL_NAMES: Record<ToolId, string> = { pixel: "Pixel", levels: "Levels", packer: "Packer" };
+const TOOL_NAMES: Record<ToolId, string> = {
+  pixel: "Pixel",
+  levels: "Levels",
+  packer: "Packer",
+  piskel: "Piskel",
+};
 
 export const sameProgram = (a: Program, b: Program | null): boolean =>
   a.path.toLowerCase() === b?.path.toLowerCase();
@@ -56,12 +61,15 @@ export function targetsFor(
 ): OpenTarget[] {
   const own = toolForFile(name);
   const program = desktopToolFor(name);
-  const tools: OpenTarget[] = own ? [{ name: TOOL_NAMES[own], tool: own }] : [];
+  const target = (tool: ToolId): OpenTarget => ({ name: TOOL_NAMES[tool], tool });
+  const tools: OpenTarget[] = own ? [target(own)] : [];
+  if (own === "pixel" && program) tools.push(target("piskel"));
   if (!program || (own && !native)) return tools;
   // Levels are LDtk's: nothing else edits them.
   if (!own) return [{ name: program, path: null }];
   const system: OpenTarget = { name: systems?.name ?? program, path: null };
   if (choice === "pixel") return [...tools, system, ...others];
+  if (choice === "piskel") return [target("piskel"), system, target("pixel"), ...others];
   if (choice === "system" || sameProgram(choice, systems)) return [system, ...others, ...tools];
   return [choice, system, ...others.filter((p) => !sameProgram(p, choice)), ...tools];
 }
@@ -74,7 +82,7 @@ const isProgram = (value: unknown): value is Program =>
 export function readProgramChoice(text: string | null): ProgramChoice {
   try {
     const { drawings } = JSON.parse(text ?? "{}") as { drawings?: unknown };
-    if (drawings === "pixel") return "pixel";
+    if (drawings === "pixel" || drawings === "piskel") return drawings;
     if (isProgram(drawings)) return { name: drawings.name, path: drawings.path };
   } catch {
     // As if nothing was chosen.

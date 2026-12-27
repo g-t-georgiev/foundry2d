@@ -17,6 +17,7 @@ export const SITE_APPS = {
   levels: { path: "/levels/", offset: 2 },
   packer: { path: "/packer/", offset: 3 },
   docs: { path: "/docs/", offset: 4 },
+  piskel: { path: "/piskel/", offset: 5 },
 } as const;
 
 export type SiteApp = keyof typeof SITE_APPS;

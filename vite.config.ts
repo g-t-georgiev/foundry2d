@@ -32,6 +32,8 @@ export default defineConfig({
       "**/coverage/**",
       "**/.cache/**",
       "eslint.config.mjs",
+      // Piskel's own pages, as they came.
+      "apps/piskel/public/**",
     ],
     rules: {
       "constructor-super": "error",
@@ -239,6 +241,8 @@ export default defineConfig({
       "docs/api",
       // Generated from the contracts' types; a test compares them as written.
       "packages/contracts/schemas",
+      // Piskel's own pages, as they came.
+      "apps/piskel/public/app",
     ],
   },
 });

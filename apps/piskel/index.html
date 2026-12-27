@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Game Studio 2D · Piskel</title>
+    <link rel="stylesheet" href="/src/styles.css" />
+  </head>
+  <body>
+    <header class="toolbar">
+      <div class="toolbar-group">
+        <a class="btn btn-icon home-link" href="../" title="Studio home" aria-label="Studio home"
+          ><svg class="icon" viewBox="0 0 24 24">
+            <path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z" /></svg
+        ></a>
+        <span class="brand">Game Studio 2D <small>Piskel</small></span>
+        <input id="spriteName" class="sprite-name" aria-label="Sprite name" spellcheck="false" />
+      </div>
+      <div class="toolbar-group">
+        <button class="btn" id="open" title="New or open a drawing (Ctrl+O)">Open</button>
+        <button
+          class="btn btn-primary"
+          id="save"
+          title="Save in the studio, and to the open file if any (Ctrl+S)"
+        >
+          Save
+        </button>
+        <button class="btn" id="saveAs" title="Save to another file (Ctrl+Shift+S)">
+          Save as file…
+        </button>
+        <a class="btn" href="../docs/#pixel/piskel">Manual</a>
+      </div>
+    </header>
+
+    <iframe id="piskel" src="./app/index.html" title="Piskel"></iframe>
+
+    <footer class="statusbar">
+      <span class="statusbar-item">
+        <span class="status-label">Drawing</span>
+        <span class="status-value" id="statFile"></span>
+      </span>
+      <span class="statusbar-item">
+        <span class="status-label">Kept by the studio</span>
+        <span class="status-value" id="statKept"></span>
+      </span>
+      <span class="statusbar-message" id="statMessage" role="status" aria-live="polite"></span>
+    </footer>
+
+    <project-browser id="projectBrowser"></project-browser>
+    <dialog id="lossDialog" class="dialog dialog-compact" aria-labelledby="lossTitle">
+      <form method="dialog" class="dialog-header">
+        <h2 id="lossTitle">Opened as a copy</h2>
+        <button class="btn btn-icon" value="cancel" aria-label="Close">✕</button>
+      </form>
+      <div class="dialog-body">
+        <p><strong id="lossFile"></strong> has things the studio can't keep:</p>
+        <ul id="lossList"></ul>
+        <p>
+          It may look different here. The file itself stays as it is: Save keeps your work in the
+          studio, and Save as file writes a new one.
+        </p>
+      </div>
+      <form method="dialog" class="dialog-footer">
+        <button class="btn btn-primary" autofocus>OK</button>
+      </form>
+    </dialog>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

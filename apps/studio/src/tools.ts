@@ -1,4 +1,4 @@
-import type { ToolTemplate } from "@gs2d/workspace";
+import type { ToolId, ToolTemplate } from "@gs2d/workspace";
 import { TEMPLATES as LEVELS_TEMPLATES } from "../../levels/src/templates";
 import { TEMPLATES as PACKER_TEMPLATES } from "../../packer/src/templates";
 import { TEMPLATES as PIXEL_TEMPLATES } from "../../pixel/src/templates";
@@ -6,12 +6,12 @@ import { TEMPLATES as PIXEL_TEMPLATES } from "../../pixel/src/templates";
 /** A tool of the studio, as the hub shows it. */
 export interface Tool {
   /** Also its id in browser storage and its folder on the site. */
-  id: "pixel" | "levels" | "packer";
+  id: ToolId;
   name: string;
   /** What it is for, in a line. */
   blurb: string;
   templates: readonly ToolTemplate[];
-  /** Its work still opens, but nothing new is started in it from the hub (roadmap 12b.7). */
+  /** Nothing new is started in it from the hub: Levels is kept for its old work, Piskel shares Pixel's sizes. */
   frozen?: boolean;
 }
 
@@ -21,6 +21,13 @@ export const TOOLS: readonly Tool[] = [
     name: "Pixel",
     blurb: "Sprites and animations, pixel by pixel.",
     templates: PIXEL_TEMPLATES,
+  },
+  {
+    id: "piskel",
+    name: "Piskel",
+    blurb: "Sprites and animations in Piskel.",
+    templates: [],
+    frozen: true,
   },
   {
     id: "levels",

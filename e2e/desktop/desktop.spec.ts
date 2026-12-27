@@ -352,7 +352,7 @@ test("drawings open in the program chosen in the settings", async () => {
   await once.click();
   await expect(items.first()).toHaveText(/^Other Paint/);
   await expect(items.first()).toBeDisabled();
-  await expect(items.last()).toHaveText("Pixel");
+  await expect(items.last()).toHaveText("Piskel");
   // Files that change meanwhile leave the open menu alone.
   writeFileSync(join(game, "art/other.aseprite"), readFileSync(plain));
   await expect(file).toHaveCount(2);
@@ -694,6 +694,21 @@ test("an agent works in the open studio, once the settings let it", async () => 
       ).text
     ).toContain("#123456");
     expect((await does("studio_look", { window: "pixel" })).image!.width).toBeGreaterThan(300);
+
+    // Piskel does the same, with the tags and times the studio keeps for it.
+    await does("studio_open", { path: "art/hero.aseprite", program: "Piskel" });
+    const piskel = await windowAt(at("piskel", "desk"));
+    const kept = await readAsepriteLayers(readFileSync(art));
+    await does("studio_draw", { program: "piskel", changes: [{ ...dot, color: "#654321" }] });
+    await expect(piskel.locator("#statFile")).toHaveText("● hero.aseprite");
+    expect((await does("studio_do", { tool: "piskel", do: "save" })).text).toContain("Saved to");
+    const drawn = await readAsepriteLayers(readFileSync(art));
+    expect(Array.from(drawn.drawing.frames[0].cels[0]!.slice(0, 3))).toEqual([0x65, 0x43, 0x21]);
+    expect(drawn.drawing.tags).toEqual(kept.drawing.tags);
+    expect(drawn.drawing.frames.map((f) => f.duration)).toEqual(
+      kept.drawing.frames.map((f) => f.duration)
+    );
+    expect((await does("studio_look", { window: "piskel" })).image!.width).toBeGreaterThan(300);
 
     // It packs that drawing.
     await does("studio_open", { tool: "packer" });

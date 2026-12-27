@@ -51,7 +51,7 @@ import {
 import { FilesPane, type ListedFile, type UnsavedWork } from "./files";
 import type { Opener } from "./opening";
 import { withMenu, type MenuEntry } from "./menu";
-import { toolUrl } from "./tools";
+import { TOOLS, toolUrl } from "./tools";
 import { kindOf, levelFacts, Pictures } from "./pictures";
 import { answers, PreviewPane } from "./preview";
 import { Reports } from "./reports";
@@ -882,10 +882,10 @@ export class GameView {
       opener.open();
       return `Opening ${path} in ${opener.name}.`;
     }
-    const wanted = ["pixel", "packer"].find((t) => t === tool);
+    const wanted = TOOLS.find((t) => t.id === tool);
     if (!wanted) throw new Error("There is nothing to open.");
-    location.assign(toolUrl(wanted as ToolId, undefined, this.game?.record.id ?? null));
-    return `Opened ${wanted === "pixel" ? "Pixel" : "Packer"}.`;
+    location.assign(toolUrl(wanted.id, undefined, this.game?.record.id ?? null));
+    return `Opened ${wanted.name}.`;
   }
 
   /** Runs, shows or plays the game, as the buttons do; starting it may ask the user. */

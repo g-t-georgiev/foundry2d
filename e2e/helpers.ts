@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { expect, type Page } from "@playwright/test";
 
 /**
@@ -191,3 +192,45 @@ export const runOption = (page: Page, button: string, value: string) =>
     },
     [button, value] as const
   );
+
+export const drawingFixture = (name: string) =>
+  readFile(`packages/formats/tests/fixtures/aseprite/${name}.aseprite`);
+
+/** Files for a page's pickers: `put` copies a drawing of the fixtures, `pick` names what is picked. */
+export async function browserFiles(page: Page) {
+  // The browser's private file system stands in for the pickers.
+  const put = async (name: string) =>
+    page.evaluate(
+      async ({ name, bytes }) => {
+        const root = await navigator.storage.getDirectory();
+        const file = await (await root.getFileHandle(name, { create: true })).createWritable();
+        await file.write(new Uint8Array(bytes));
+        await file.close();
+      },
+      { name, bytes: [...(await drawingFixture(name.split(".")[0]))] }
+    );
+  const read = async (name: string) =>
+    new Uint8Array(
+      await page.evaluate(async (name) => {
+        const root = await navigator.storage.getDirectory();
+        const file = await (await root.getFileHandle(name)).getFile();
+        return [...new Uint8Array(await file.arrayBuffer())];
+      }, name)
+    );
+  await page.evaluate(() => {
+    const root = () => navigator.storage.getDirectory();
+    const asked = window as unknown as { pick: string };
+    Object.assign(window, {
+      showOpenFilePicker: async () => [await (await root()).getFileHandle(asked.pick)],
+      showSaveFilePicker: async (options: { suggestedName: string }) => {
+        const name = asked.pick || options.suggestedName;
+        const handle = await (await root()).getFileHandle(name, { create: true });
+        // As the real picker does: the picked file is emptied.
+        await (await handle.createWritable()).close();
+        return handle;
+      },
+    });
+  });
+  const pick = (name: string) => page.evaluate((pick) => Object.assign(window, { pick }), name);
+  return { put, read, pick };
+}

@@ -7,3 +7,6 @@
 *.jpg binary
 *.gif binary
 *.ico binary
+
+# Piskel's own pages, as they came.
+apps/piskel/public/app/** -text linguist-vendored
