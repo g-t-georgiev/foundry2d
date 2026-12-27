@@ -35,7 +35,7 @@ In the desktop app, open **Settings**, and under **AI agents** turn on **Let AI 
 | `studio_state`, `studio_look`   | What the studio's windows have open, and a picture of a window, with the running game in it (pictures: Windows only) |
 | `studio_open`                   | Opening your game, one of its work files, or Pixel and Packer                                                        |
 | `studio_game`                   | Starting and stopping the game, showing it, playing a level                                                          |
-| `studio_drawing`, `studio_draw` | The drawing open in Pixel, with its unsaved changes                                                                  |
+| `studio_drawing`, `studio_draw` | The drawing open in Pixel or Piskel, with its unsaved changes                                                        |
 | `studio_pack`, `studio_sheet`   | The pack open in Packer: its settings, its images, its sheets                                                        |
 | `studio_do`                     | Undo, redo, save, and send to the game                                                                               |
 

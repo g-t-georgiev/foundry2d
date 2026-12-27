@@ -3,10 +3,10 @@
 use tauri::Url;
 
 /// The folders of the site; the hub is its root.
-const TOOLS: [&str; 4] = ["pixel", "levels", "packer", "docs"];
+const TOOLS: [&str; 5] = ["pixel", "levels", "packer", "piskel", "docs"];
 pub const HUB: &str = "hub";
 /// The tools that keep work, which a game's session brings back.
-pub const WORK_TOOLS: [&str; 3] = ["pixel", "levels", "packer"];
+pub const WORK_TOOLS: [&str; 4] = ["pixel", "levels", "packer", "piskel"];
 
 /// One window shows one of these: two windows of a tool for the same game
 /// would keep their unsaved work in the same place.

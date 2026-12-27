@@ -8,9 +8,15 @@ const names = (...args: Parameters<typeof targetsFor>) => targetsFor(...args).ma
 
 describe("what a file opens in", () => {
   it("puts the chosen program first and keeps the others", () => {
-    expect(names("a.aseprite", true, "system", known)).toEqual(["Aseprite", "Pixel"]);
-    expect(names("a.ase", true, "pixel", known)).toEqual(["Pixel", "Aseprite"]);
-    expect(names("a.aseprite", true, other, known)).toEqual(["LibreSprite", "Aseprite", "Pixel"]);
+    expect(names("a.aseprite", true, "system", known)).toEqual(["Aseprite", "Pixel", "Piskel"]);
+    expect(names("a.ase", true, "pixel", known)).toEqual(["Pixel", "Piskel", "Aseprite"]);
+    expect(names("a.ase", true, "piskel", known)).toEqual(["Piskel", "Aseprite", "Pixel"]);
+    expect(names("a.aseprite", true, other, known)).toEqual([
+      "LibreSprite",
+      "Aseprite",
+      "Pixel",
+      "Piskel",
+    ]);
     expect(targetsFor("a.aseprite", true, other, known)[0]).toEqual(other);
   });
 
@@ -22,8 +28,15 @@ describe("what a file opens in", () => {
       "LibreSprite",
       "Paint",
       "Pixel",
+      "Piskel",
     ]);
-    expect(names("a.ase", true, other, all)).toEqual(["LibreSprite", "Aseprite", "Paint", "Pixel"]);
+    expect(names("a.ase", true, other, all)).toEqual([
+      "LibreSprite",
+      "Aseprite",
+      "Paint",
+      "Pixel",
+      "Piskel",
+    ]);
   });
 
   it("leaves the system's choice to the system, under its name", () => {
@@ -32,10 +45,11 @@ describe("what a file opens in", () => {
       path: null,
     });
     const again = { ...aseprite, path: aseprite.path.toUpperCase() };
-    expect(names("a.aseprite", true, again, known)).toEqual(["Aseprite", "Pixel"]);
+    expect(names("a.aseprite", true, again, known)).toEqual(["Aseprite", "Pixel", "Piskel"]);
     expect(names("a.aseprite", true, "system", { default: null, others: [] })).toEqual([
       "Aseprite",
       "Pixel",
+      "Piskel",
     ]);
   });
 
@@ -44,14 +58,16 @@ describe("what a file opens in", () => {
       expect(names("a.ldtk", true, choice, known)).toEqual(["LDtk"]);
       expect(names("a.gs2dpack", true, choice, known)).toEqual(["Packer"]);
       expect(names("a.gs2dsprite", true, choice, known)).toEqual(["Pixel"]);
-      expect(names("a.aseprite", false, choice, known)).toEqual(["Pixel"]);
+      expect(names("a.aseprite", false, choice, known)).toEqual(["Pixel", "Piskel"]);
       expect(names("a.txt", true, choice, known)).toEqual([]);
     }
   });
 
   it("reads a kept choice, and falls back to the system's", () => {
     expect(readProgramChoice(JSON.stringify({ drawings: other }))).toEqual(other);
-    expect(readProgramChoice('{"drawings":"pixel"}')).toBe("pixel");
+    for (const tool of ["pixel", "piskel"]) {
+      expect(readProgramChoice(JSON.stringify({ drawings: tool }))).toBe(tool);
+    }
     for (const text of [null, "", "null", "{", '{"drawings":{"name":"x"}}', '{"drawings":3}']) {
       expect(readProgramChoice(text)).toBe("system");
     }

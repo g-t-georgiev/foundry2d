@@ -82,9 +82,14 @@ const windowList = z.array(
 );
 type StudioWindow = z.infer<typeof windowList>[number];
 
-const TOOLS = { studio: "hub", pixel: "pixel", packer: "packer" } as const;
+const TOOLS = { studio: "hub", pixel: "pixel", packer: "packer", piskel: "piskel" } as const;
 type ToolName = keyof typeof TOOLS;
-const TITLES = { studio: "the studio's own window", pixel: "Pixel", packer: "Packer" } as const;
+const TITLES = {
+  studio: "the studio's own window",
+  pixel: "Pixel",
+  packer: "Packer",
+  piskel: "Piskel",
+} as const;
 
 const drawingState = z.object({
   name: z.string(),
@@ -98,6 +103,8 @@ const samePath = (a: string, b: string) => {
   const plain = (p: string) => (process.platform === "linux" ? p : p.toLowerCase());
   return plain(resolve(a)) === plain(resolve(b));
 };
+/** The two drawing programs of the studio. */
+const inProgram = z.enum(["pixel", "piskel"]).default("pixel").describe("Which has it open");
 const later = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
 const packSettings = z
@@ -158,11 +165,12 @@ export function addStudioTools(server: McpServer, kit: Kit): void {
       { type: "text", text: caption },
     ],
   });
-  const readSprite = async (window: string) => {
+  const readSprite = async (program: "pixel" | "piskel") => {
+    const window = await find(program);
     const state = drawingState.parse(await ask("read", window));
-    const name = `${state.file ?? state.name} in Pixel`;
+    const name = `${state.file ?? state.name} in ${TITLES[program]}`;
     const bytes = Buffer.from(state.drawing, "base64");
-    return { ...state, name, open: await readDrawing("open.aseprite", bytes) };
+    return { ...state, window, name, open: await readDrawing("open.aseprite", bytes) };
   };
 
   const reads = { readOnlyHint: true, openWorldHint: false } as const;
@@ -196,7 +204,7 @@ export function addStudioTools(server: McpServer, kit: Kit): void {
       title: "See a window of the studio",
       description:
         "A picture of one of the studio's windows as the user sees it. The studio's own window shows the running game.",
-      inputSchema: z.object({ window: z.enum(["studio", "pixel", "packer"]) }),
+      inputSchema: z.object({ window: z.enum(["studio", "pixel", "piskel", "packer"]) }),
       annotations: reads,
     },
     ({ window }) =>
@@ -207,15 +215,15 @@ export function addStudioTools(server: McpServer, kit: Kit): void {
   server.registerTool(
     "studio_drawing",
     {
-      title: "Read the drawing open in Pixel",
+      title: "Read the open drawing",
       description:
-        "The drawing as it is in Pixel now, unsaved changes too: its frames as a picture, its layers and tags; with pixels, also a frame as rows of characters.",
-      inputSchema: z.object({ pixels: pixelsAt.optional() }),
+        "The drawing as it is in Pixel or Piskel now, unsaved changes too: its frames as a picture, its layers and tags; with pixels, also a frame as rows of characters.",
+      inputSchema: z.object({ program: inProgram, pixels: pixelsAt.optional() }),
       annotations: reads,
     },
-    ({ pixels }) =>
+    ({ program, pixels }) =>
       answer(async () => {
-        const { name, open } = await readSprite(await find("pixel"));
+        const { name, open } = await readSprite(program);
         const { drawing } = open;
         const about = describeDrawing(name, open);
         const { image } = contactSheet(
@@ -248,7 +256,7 @@ export function addStudioTools(server: McpServer, kit: Kit): void {
       inputSchema: z.object({
         path: z.string().optional().describe("As studio_state lists it"),
         program: z.string().optional().describe("One of the file's programs, such as Pixel"),
-        tool: z.enum(["pixel", "packer"]).optional(),
+        tool: z.enum(["pixel", "piskel", "packer"]).optional(),
       }),
       annotations: changes,
     },
@@ -271,7 +279,9 @@ export function addStudioTools(server: McpServer, kit: Kit): void {
         const said = String(await ask("open", mine.window, { path, program, tool }));
         const opens =
           tool ??
-          (["pixel", "packer"] as const).find((t) => said.toLowerCase().endsWith(` in ${t}.`));
+          (["pixel", "piskel", "packer"] as const).find((t) =>
+            said.toLowerCase().endsWith(` in ${t}.`)
+          );
         if (!opens) return text(said); // another program, which doesn't say when it is there
         const name = path?.slice(path.lastIndexOf("/") + 1);
         for (const until = Date.now() + OPENS; Date.now() < until; await later(250)) {
@@ -305,17 +315,16 @@ export function addStudioTools(server: McpServer, kit: Kit): void {
   server.registerTool(
     "studio_draw",
     {
-      title: "Draw in Pixel",
+      title: "Draw in Pixel or Piskel",
       description:
-        "Makes changes to the drawing open in Pixel, all or none, as one step the user can undo. Takes what drawing_edit takes. Not saved until studio_do save.",
-      inputSchema: z.object({ changes: z.array(drawingChange).min(1) }),
+        "Makes changes to the drawing open there, all or none, as one step the user can undo. Takes what drawing_edit takes. Not saved until studio_do save.",
+      inputSchema: z.object({ program: inProgram, changes: z.array(drawingChange).min(1) }),
       annotations: changes,
     },
-    ({ changes: wanted }) =>
+    ({ program, changes: wanted }) =>
       answer(() =>
         folder.inTurn(async () => {
-          const window = await find("pixel");
-          const { name, revision, open } = await readSprite(window);
+          const { window, name, revision, open } = await readSprite(program);
           changeDrawing(open.drawing, wanted);
           const { data } = await drawingFile("open.aseprite", open.drawing);
           const drawing = Buffer.from(data).toString("base64");
@@ -355,9 +364,9 @@ export function addStudioTools(server: McpServer, kit: Kit): void {
     {
       title: "Undo, save or send to the game",
       description:
-        "In Pixel or Packer: undo or redo a step, save the work, or send it to the game where its gs2d.json says. The answer's message is what the tool told the user.",
+        "In Pixel, Piskel or Packer: undo or redo a step, save the work, or send it to the game where its gs2d.json says (not from Piskel). The answer's message is what the tool told the user.",
       inputSchema: z.object({
-        tool: z.enum(["pixel", "packer"]),
+        tool: z.enum(["pixel", "piskel", "packer"]),
         do: z.enum(["undo", "redo", "save", "send"]),
       }),
       annotations: { ...changes, destructiveHint: true },

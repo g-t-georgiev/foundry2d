@@ -322,9 +322,13 @@ class Library {
 
 /** Recent files of every tool; opening one asks for access here, on the click. */
 async function renderRecent(storage: Storage): Promise<void> {
-  const recent = (await storage.recentFiles.list()).filter(
-    (r) => toolOf(r.app) && isListed(r.game)
-  );
+  const shown = new Set<string>();
+  const recent = (await storage.recentFiles.list()).filter((r) => {
+    if (!toolOf(r.app) || !isListed(r.game)) return false;
+    // A drawing opened in Pixel and in Piskel is one file.
+    const place = r.handle instanceof NativeFile ? r.handle.path : r.id;
+    return !shown.has(place) && shown.add(place);
+  });
   $("#recentSection").hidden = recent.length === 0;
   $("#recentList").replaceChildren(
     ...recent.map((record) => {

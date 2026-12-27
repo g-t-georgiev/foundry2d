@@ -4,25 +4,26 @@ Notes for working on the monorepo: setup, the commands that check a change, and 
 
 ## Layout
 
-| Path                 | What it is                                                                                |
-| -------------------- | ----------------------------------------------------------------------------------------- |
-| `apps/studio`        | The site's root: start page, and in development the server in front of every app (3000)   |
-| `apps/pixel`         | Piskel-like sprite editor, at `/pixel/` (its own server: 3001)                            |
-| `apps/levels`        | LDtk-like level design, at `/levels/` (3002)                                              |
-| `apps/packer`        | Packs images into spritesheets with engine data, at `/packer/` (3003)                     |
-| `apps/mcp`           | Lets AI agents work on a game's files (MCP server); `vp run build:mcp` builds it          |
-| `apps/docs`          | The manual site, built from `docs/manual`, at `/docs/` (3004)                             |
-| `apps/desktop`       | The desktop app: Tauri, showing the built site (Rust in `src-tauri`)                      |
-| `packages/core`      | Documents, layers, tools, commands, selection, storage, ZIP writer (no DOM)               |
-| `packages/render`    | Canvas render passes (layers, grid, cursor, rulers…)                                      |
-| `packages/workspace` | Canvas workspace, input, key map, project session and file workflow                       |
-| `packages/ui`        | Web components, shared theme (`theme/tokens.css`, `theme/components.css`) and DOM helpers |
-| `packages/atlas`     | Rectangle packing and sheet building (no DOM)                                             |
-| `packages/formats`   | Spritesheet data formats for game engines                                                 |
-| `packages/store`     | Small state store for UI preferences                                                      |
-| `packages/adapter-*` | The contracts in a game: plain canvas, PixiJS, Phaser                                     |
-| `examples`           | The same small game drawn with each adapter                                               |
-| `e2e`                | Playwright end-to-end tests for every app                                                 |
+| Path                 | What it is                                                                                                            |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `apps/studio`        | The site's root: start page, and in development the server in front of every app (3000)                               |
+| `apps/pixel`         | Piskel-like sprite editor, at `/pixel/` (its own server: 3001)                                                        |
+| `apps/levels`        | LDtk-like level design, at `/levels/` (3002)                                                                          |
+| `apps/packer`        | Packs images into spritesheets with engine data, at `/packer/` (3003)                                                 |
+| `apps/mcp`           | Lets AI agents work on a game's files (MCP server); `vp run build:mcp` builds it                                      |
+| `apps/docs`          | The manual site, built from `docs/manual`, at `/docs/` (3004)                                                         |
+| `apps/piskel`        | Piskel's own pages (`public/app`, unchanged) as a drawing program of the studio, at `/piskel/` (its own server: 3005) |
+| `apps/desktop`       | The desktop app: Tauri, showing the built site (Rust in `src-tauri`)                                                  |
+| `packages/core`      | Documents, layers, tools, commands, selection, storage, ZIP writer (no DOM)                                           |
+| `packages/render`    | Canvas render passes (layers, grid, cursor, rulers…)                                                                  |
+| `packages/workspace` | Canvas workspace, input, key map, project session and file workflow                                                   |
+| `packages/ui`        | Web components, shared theme (`theme/tokens.css`, `theme/components.css`) and DOM helpers                             |
+| `packages/atlas`     | Rectangle packing and sheet building (no DOM)                                                                         |
+| `packages/formats`   | Spritesheet data formats for game engines                                                                             |
+| `packages/store`     | Small state store for UI preferences                                                                                  |
+| `packages/adapter-*` | The contracts in a game: plain canvas, PixiJS, Phaser                                                                 |
+| `examples`           | The same small game drawn with each adapter                                                                           |
+| `e2e`                | Playwright end-to-end tests for every app                                                                             |
 
 ## Setup and everyday commands
 

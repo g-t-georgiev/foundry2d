@@ -8,7 +8,7 @@ import { appPort, SITE_APPS, type SiteApp } from "../packages/workspace/vite/sit
  *
  * The tests use the site as it is developed (roadmap 11.2): every app on
  * one origin under its path, the studio forwarding to the apps' own dev
- * servers. They run on ports 4170–4174 (`GS2D_PORT_BASE`), never the ones
+ * servers. They run on ports 4170–4175 (`GS2D_PORT_BASE`), never the ones
  * you develop on. Locally an already running test server is reused (e.g.
  * one kept alive by the VS Code Playwright extension); on CI fresh ones are
  * always started. Every test gets a fresh browser context, which also means
@@ -64,6 +64,7 @@ export default defineConfig({
     project("levels", "levels.spec.ts"),
     project("packer", "packer.spec.ts"),
     project("docs", "docs.spec.ts"),
+    project("piskel", "piskel.spec.ts"),
     project("studio", "site.spec.ts"),
     { name: "examples", testMatch: "examples.spec.ts" },
   ],

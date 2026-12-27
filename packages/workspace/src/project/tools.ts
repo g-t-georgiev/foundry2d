@@ -7,7 +7,7 @@ import type { FileHandleLike } from "./files";
  * that owns it, through the browser storage they share: it is kept as that
  * tool's recent file, and the tool opens it with `?recent=`.
  */
-export type ToolId = "pixel" | "levels" | "packer";
+export type ToolId = "pixel" | "levels" | "packer" | "piskel";
 
 /** Work-file names per tool, old ones included (longest first is how they're matched). */
 export const TOOL_FILES: Readonly<Record<ToolId, readonly string[]>> = {
@@ -15,6 +15,7 @@ export const TOOL_FILES: Readonly<Record<ToolId, readonly string[]>> = {
   pixel: [".aseprite", ".ase", ".gs2dsprite", ".f2dsprite", ".f2d.json"],
   levels: [".gs2dlevel", ".f2dlevel", ".gs2dlevel.json", ".f2dlevel.json"],
   packer: [".gs2dpack", ".f2dpack"],
+  piskel: [], // it opens drawings too, but they are Pixel's
 };
 
 /** The tool a work file belongs to, from its name; `null` for anything else. */

@@ -61,6 +61,7 @@ import {
   AddFrameCommand,
   MoveFrameCommand,
   RemoveFrameCommand,
+  ReplaceSpriteCommand,
   SetFrameDurationCommand,
   SetTagsCommand,
   resizeAllFrames,
@@ -351,6 +352,13 @@ export default class Application implements ApplicationContext {
     this.name = clean;
     this.session.markDirty();
     this.session.refresh();
+  }
+
+  /** Puts another sprite's contents in place of this one's, as one step to undo. */
+  replaceSprite(sprite: Sprite): void {
+    this.workspace.input.cancelStroke();
+    this.selection.set(null);
+    this.history.execute(new ReplaceSpriteCommand(this.sprite, sprite));
   }
 
   /** Opens the export dialog. */

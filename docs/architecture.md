@@ -5,7 +5,7 @@ Game Studio 2D is a Bun monorepo: five apps (the studio's hub, Pixel, Levels, Pa
 ## Packages and their boundaries
 
 ```
-   apps/studio (the hub)   apps/pixel   apps/levels   apps/packer   apps/docs
+   apps/studio (the hub)   apps/pixel   apps/levels   apps/packer   apps/piskel   apps/docs
                      │                    │                     │
         ┌────────────┼────────────────────┼─────────────────────┤
         ▼            ▼                    ▼                     ▼
@@ -123,7 +123,7 @@ Packing runs in a module worker (`apps/packer/src/pack/`): the page sends each d
 
 ## One site
 
-The apps are served as one site (`packages/workspace/vite/site.ts`): the studio at `/`, the tools at `/pixel/`, `/levels/` and `/packer/`, the manual at `/docs/`. The desktop app serves this site to its windows; a browser runs it only for development and the end-to-end tests. Being on one origin is what lets the pages share storage, so the studio can list every tool's work. In development the studio's server forwards each path to the app's own Vite server (hot reload included); a build (`vp run build:site`) puts every app in its folder with relative URLs, so the site works from any address. Links between the apps and to the manual are relative for the same reason.
+The apps are served as one site (`packages/workspace/vite/site.ts`): the studio at `/`, the tools at `/pixel/`, `/levels/`, `/packer/` and `/piskel/`, the manual at `/docs/`. The desktop app serves this site to its windows; a browser runs it only for development and the end-to-end tests. Being on one origin is what lets the pages share storage, so the studio can list every tool's work. In development the studio's server forwards each path to the app's own Vite server (hot reload included); a build (`vp run build:site`) puts every app in its folder with relative URLs, so the site works from any address. Links between the apps and to the manual are relative for the same reason.
 
 ## Desktop app
 

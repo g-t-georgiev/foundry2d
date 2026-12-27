@@ -32,4 +32,20 @@ setupHelp(app.ready);
 
 // Exposed for debugging from devtools.
 Object.assign(window, { foundry: app });
-letAgentsDraw(app);
+let revision = 0;
+app.history.onChange(() => revision++);
+app.sprite.events.on("settings:changed", () => revision++);
+app.sprite.events.on("palette:changed", () => revision++);
+letAgentsDraw({
+  session: app.session,
+  name: () => app.spriteName,
+  message: () => document.querySelector("#messageDisplay")?.textContent ?? "",
+  revision: () => revision,
+  frame: () => app.sprite.currentIndex + 1,
+  sprite: () => app.sprite,
+  draw: (sprite) => app.replaceSprite(sprite),
+  undo: () => app.undo(),
+  redo: () => app.redo(),
+  save: () => app.save(),
+  send: () => app.sendTo("game"),
+});

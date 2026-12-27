@@ -2,6 +2,8 @@ import { readFile } from "node:fs/promises";
 import { readAsepriteLayers } from "../packages/formats/src";
 import { expect, test, type Download, type Page } from "@playwright/test";
 import {
+  browserFiles,
+  drawingFixture,
   expectFirstRunTour,
   expectOneCopyPerFile,
   drag,
@@ -438,42 +440,7 @@ test.describe("export downloads (item 16)", () => {
 test("opens and saves Aseprite drawings; one with more than it can keep stays as it was", async ({
   page,
 }) => {
-  const fixture = (name: string) =>
-    readFile(`packages/formats/tests/fixtures/aseprite/${name}.aseprite`);
-  // The browser's private file system stands in for the pickers.
-  const put = async (name: string) =>
-    page.evaluate(
-      async ({ name, bytes }) => {
-        const root = await navigator.storage.getDirectory();
-        const file = await (await root.getFileHandle(name, { create: true })).createWritable();
-        await file.write(new Uint8Array(bytes));
-        await file.close();
-      },
-      { name, bytes: [...(await fixture(name.split(".")[0]))] }
-    );
-  const read = async (name: string) =>
-    new Uint8Array(
-      await page.evaluate(async (name) => {
-        const root = await navigator.storage.getDirectory();
-        const file = await (await root.getFileHandle(name)).getFile();
-        return [...new Uint8Array(await file.arrayBuffer())];
-      }, name)
-    );
-  await page.evaluate(() => {
-    const root = () => navigator.storage.getDirectory();
-    const asked = window as unknown as { pick: string };
-    Object.assign(window, {
-      showOpenFilePicker: async () => [await (await root()).getFileHandle(asked.pick)],
-      showSaveFilePicker: async (options: { suggestedName: string }) => {
-        const name = asked.pick || options.suggestedName;
-        const handle = await (await root()).getFileHandle(name, { create: true });
-        // As the real picker does: the picked file is emptied.
-        await (await handle.createWritable()).close();
-        return handle;
-      },
-    });
-  });
-  const pick = (name: string) => page.evaluate((pick) => Object.assign(window, { pick }), name);
+  const { put, read, pick } = await browserFiles(page);
   const open = async (name: string) => {
     await pick(name);
     await page.keyboard.press("Control+o");
@@ -491,7 +458,7 @@ test("opens and saves Aseprite drawings; one with more than it can keep stays as
   await expect(page.locator("#framesList .frame").first()).toHaveAttribute("title", /walk$/);
   await page.keyboard.press("Control+s");
   await expect(page.locator("#messageDisplay")).toContainText("Saved to plain.aseprite");
-  const before = await readAsepriteLayers(new Uint8Array(await fixture("plain")));
+  const before = await readAsepriteLayers(new Uint8Array(await drawingFixture("plain")));
   expect(await readAsepriteLayers(await read("plain.aseprite"))).toEqual(before);
 
   // Slices, links, notes and pixels outside the canvas: a copy, with the list.
@@ -507,7 +474,7 @@ test("opens and saves Aseprite drawings; one with more than it can keep stays as
   // Even when it is picked as the file to save to.
   await page.keyboard.press("Control+Shift+s");
   await expect(page.locator("#messageDisplay")).toContainText("left as it was");
-  expect(await read("extras.aseprite")).toEqual(new Uint8Array(await fixture("extras")));
+  expect(await read("extras.aseprite")).toEqual(new Uint8Array(await drawingFixture("extras")));
 
   await pick("");
   await page.keyboard.press("Control+Shift+s");

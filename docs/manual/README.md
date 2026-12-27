@@ -17,6 +17,7 @@ How to use the studio and its three tools. Chapters and articles are numbered in
    - [Exporting](02-pixel/06-exporting.md)
    - [Workflow: draw a sprite and export a spritesheet](02-pixel/07-workflow-spritesheet.md)
    - [Keyboard shortcuts](02-pixel/08-shortcuts.md)
+   - [Drawing in Piskel](02-pixel/09-piskel.md)
 3. **Levels**
    - [Concepts and a tour](03-levels/01-tour.md)
    - [World and levels](03-levels/02-world-and-levels.md)
