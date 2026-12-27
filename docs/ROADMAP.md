@@ -854,7 +854,10 @@ A tool of the studio, **Sound** (`apps/sound`), in TypeScript like the others, w
   - **Noise:** a spectral gate that learns the noise from the quietest part, or from one the user chooses, in the worker (ten minutes take about 9 s). It learns by itself only from a part at least 18 dB below the rest: in two of the 17 sample recordings a smaller gap was the end of a sound.
   - **Loudness:** evened out to −18 LUFS (measured as in ITU-R BS.1770) or raised to 1 dB below the limit; each cut on its own.
   - **Trim silence** for every cut, and fades in and out for each.
-- **14.4 Recording:** from the microphone, then the computer's own sound (WASAPI loopback on Windows, in Rust; what macOS and Linux allow is to be found out).
+- **14.4 Recording ✅ (2026-12-27):** **Record…** in Sound; what is heard opens as a recording, its sounds found. Up to four minutes.
+  - **Microphone:** through the web view, unfiltered (no echo or noise removal, no automatic level).
+  - **The computer's own sound:** `recorder.rs` in the desktop app, on Windows (WASAPI loopback, through `cpal`). Windows sends nothing while nothing plays, so pauses are filled with silence. Tried on a real output with a tone too quiet to hear. The desktop tests get a made-up tone and never the user's sound.
+  - **macOS and Linux:** the microphone may work but wasn't tried (macOS asks with the text in `Info.plist`; Linux depends on WebKitGTK). Their own sound isn't offered: `cpal` can record it from macOS 14.6 on, with the user's permission; on Linux it needs PulseAudio or PipeWire.
 - **14.5 Finishing:** sound sets as skins, sound tools in the MCP server.
 - **Later:** real source separation (a voice out of a mix) needs a trained model (e.g. Demucs through ONNX).
 

@@ -6,6 +6,7 @@ import { quietest, soundWithin, withoutNoise } from "../src/analysis/clean";
 import { audioType, finished, formatOf } from "../src/audio/audioFile";
 import { gainFor, loudnessAt } from "../src/audio/loudness";
 import { framesOf, withLength } from "../src/audio/mp3";
+import { fromCore, joined } from "../src/audio/recorder";
 import { oggOf } from "../src/audio/ogg";
 import { encodeWav } from "../src/audio/wav";
 import { exportFiles, gameFiles, playable, type Maker } from "../src/export";
@@ -285,6 +286,26 @@ describe("what is heard in a recording", () => {
     expect(plain.customWaves!.own).toHaveLength(32);
     expect(plain.tracks[0].events[0].envelope).toBeUndefined();
     expect(playable(sound, ["harmonicWaves", "envelope"])).toEqual(sound);
+  });
+});
+
+describe("what is recorded", () => {
+  const ears = (...values: number[][]) => values.map((v) => new Float32Array(v));
+
+  it("is put together, in one ear when both hear the same", () => {
+    const { channels } = joined([ears([0.5, 0.25], [0.5, 0.25]), ears([0.125])], RATE);
+    expect(channels).toEqual(ears([0.5, 0.25, 0.125]));
+    expect(joined([ears([0.5], [0.25])], RATE).channels).toEqual(ears([0.5], [0.25]));
+    expect(joined([], RATE).channels[0]).toHaveLength(0);
+  });
+
+  it("is read as the desktop app sends it", () => {
+    const bytes = new ArrayBuffer(8 + 16);
+    new Uint32Array(bytes, 0, 2).set([44_100, 2]);
+    new Float32Array(bytes, 8).set([0.5, -0.5, 0.25, -0.25]);
+    const heard = fromCore(bytes);
+    expect(heard.sampleRate).toBe(44_100);
+    expect(heard.channels).toEqual(ears([0.5, 0.25], [-0.5, -0.25]));
   });
 });
 

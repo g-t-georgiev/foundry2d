@@ -27,6 +27,7 @@ import {
 import { Analyst } from "./analysis/Analyst";
 import type { Analysis } from "./analysis/analyzer";
 import { quietest, soundWithin } from "./analysis/clean";
+import { encodeWav } from "./audio/wav";
 import { decodeAudio, finished, mixed, openAudio, Recordings, secondsOf } from "./audio/audioFile";
 import { encodeMp3 } from "./audio/mp3";
 import { canEncodeOgg, encodeOgg } from "./audio/ogg";
@@ -89,6 +90,7 @@ import { GameSounds, type GameSound } from "./ui/GameSounds";
 import { Panel } from "./ui/Panel";
 import { drawPicture, drawRecording } from "./ui/picture";
 import type { Finding } from "./ui/recordingPanel";
+import { RecordDialog } from "./ui/RecordDialog";
 import { RecordingView } from "./ui/RecordingView";
 import { Timeline, type TimelineTool } from "./ui/Timeline";
 
@@ -125,6 +127,10 @@ export default class Application {
 
   private readonly analyst = new Analyst();
   private readonly recordings = this.newRecordings();
+  private readonly recordDialog = new RecordDialog(
+    $<HTMLDialogElement>("#recordDialog"),
+    (heard) => void this.startFromTake(heard)
+  );
   private readonly maker: Maker = {
     render: (sound) => render(sound),
     heard: (recording) => this.recordings.heard(recording),
@@ -853,8 +859,28 @@ export default class Application {
     this.files.startFrom(fromGameSound(text), `Opened a copy of ${path}`);
   }
 
-  /** Opens an audio file as a recording; `find` cuts it where it is silent. */
-  private async startFromAudio(file: Blob, name: string, path: string, find = true): Promise<void> {
+  /** What was just recorded, opened as a recording. */
+  private async startFromTake({ channels, sampleRate }: Rendered): Promise<void> {
+    try {
+      const wav = new Blob([encodeWav(channels, sampleRate)], { type: "audio/wav" });
+      await this.startFromAudio(wav, "recording");
+      // Unlike an opened file, it is nowhere else yet: kept after a crash, and asked about.
+      this.session.markDirty();
+    } catch (error) {
+      this.notify((error as Error).message, 5000);
+    }
+  }
+
+  record(): void {
+    if (this.recordDialog.isOpen) return;
+    // Asked first: a "no" afterwards would throw the new recording away.
+    if (!this.files.confirmDiscard("Record a new sound")) return;
+    this.player.stop();
+    void this.recordDialog.open();
+  }
+
+  /** Opens audio as a recording, a copy of the file at `path`; `find` cuts it where it is silent. */
+  private async startFromAudio(file: Blob, name: string, path = "", find = true): Promise<void> {
     const { audio, heard } = await openAudio(file);
     this.recordings.know(audio, heard);
     let recording = whole(audio, secondsOf(heard), name);
@@ -865,7 +891,9 @@ export default class Application {
     const { length } = recording.cuts;
     this.files.startFrom(
       recordingWork(recording, name),
-      length > 1 ? `Opened a copy of ${path}: ${length} sounds found` : `Opened a copy of ${path}`
+      (path ? `Opened a copy of ${path}` : `Recorded ${recording.seconds.toFixed(1)} s`) +
+        (length > 1 ? `: ${length} sounds found` : ""),
+      !path // a new recording: asked before it was made
     );
   }
 
@@ -970,6 +998,7 @@ export default class Application {
     name.addEventListener("keydown", (ev) => {
       if (ev.key === "Enter") name.blur();
     });
+    $("#recordSound").addEventListener("click", () => this.record());
     const picker = $<HTMLInputElement>("#soundInput");
     $("#importSound").addEventListener("click", () => picker.click());
     picker.addEventListener("change", () => {
@@ -997,6 +1026,7 @@ export default class Application {
       open: () => void this.files.showBrowser(),
       export: () => void this.export($<SplitButton>("#exportButton").value),
       play: () => this.togglePlay(),
+      record: () => this.record(),
       toggleLoop: () => this.toggleLoop(),
       toStart: () => this.seek(0),
       setTool: (tool) => this.setTool(tool),
@@ -1015,6 +1045,7 @@ export default class Application {
       zoom: (by) => (this.project.recording ? this.waveform : this.timeline).zoom(by),
     });
     window.addEventListener("keydown", (ev) => {
+      if (this.recordDialog.isOpen) return; // the keys are the dialog's
       // Space presses the button that has the keyboard, as everywhere.
       const pressed = (ev.target as Element).closest?.("button, a, select, input[type=checkbox]");
       if (ev.key === " " && pressed) return;

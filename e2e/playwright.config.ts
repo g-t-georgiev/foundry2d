@@ -66,7 +66,16 @@ export default defineConfig({
   projects: [
     project("pixel", "pixel.spec.ts"),
     project("packer", "packer.spec.ts"),
-    project("sound", "sound.spec.ts"),
+    {
+      ...project("sound", "sound.spec.ts"),
+      use: {
+        ...project("sound", "sound.spec.ts").use,
+        // A made-up microphone that beeps once a second, allowed without asking.
+        launchOptions: {
+          args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"],
+        },
+      },
+    },
     project("docs", "docs.spec.ts"),
     project("piskel", "piskel.spec.ts"),
     project("studio", "site.spec.ts"),

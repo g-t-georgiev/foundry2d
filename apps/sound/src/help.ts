@@ -28,7 +28,7 @@ export const TOURS: Tour[] = [
       {
         target: "#gameSoundsPane",
         title: "The game's sounds",
-        text: "Opened from a game's window, the tool lists its sounds here. Play them, and click one to work on it. From a file… opens a recording (WAV, OGG, MP3) to trim it, cut it up, or turn it into notes.",
+        text: "Opened from a game's window, the tool lists its sounds here. Play them, and click one to work on it. Record… takes a sound from a microphone or the computer; From a file… opens one (WAV, OGG, MP3). Trim it, cut it up, clean it, or turn it into notes.",
         link: more("sound/games"),
       },
       {

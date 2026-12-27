@@ -85,6 +85,13 @@
         <section class="panel-section">
           <button
             class="btn btn-small"
+            id="recordSound"
+            title="Record from a microphone, or what this computer plays (R)"
+          >
+            Record…
+          </button>
+          <button
+            class="btn btn-small"
             id="importSound"
             title="Work on a copy of a recording (WAV, OGG, MP3…) or a .sound.json file; the file itself stays as it is"
           >
@@ -208,6 +215,29 @@
 
     <project-browser id="projectBrowser"></project-browser>
     <guided-tour></guided-tour>
+
+    <dialog id="recordDialog" class="dialog dialog-compact" aria-labelledby="recordTitle">
+      <form method="dialog" class="dialog-header">
+        <h2 id="recordTitle">Record</h2>
+        <button class="btn btn-icon" value="cancel" aria-label="Close">✕</button>
+      </form>
+      <div class="dialog-body">
+        <label class="field">
+          <span class="label">Record from</span>
+          <select class="input" id="recordSource"></select>
+        </label>
+        <div class="record-level">
+          <meter id="recordLevel" min="0" max="60" high="57" aria-label="Loudness"></meter>
+          <output id="recordTime">0.0 s</output>
+        </div>
+        <p class="hint" id="recordMessage" role="status"></p>
+      </div>
+      <div class="dialog-footer">
+        <span class="hint">Up to four minutes</span>
+        <span class="grow"></span>
+        <button type="button" class="btn btn-primary" id="recordButton">Record</button>
+      </div>
+    </dialog>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

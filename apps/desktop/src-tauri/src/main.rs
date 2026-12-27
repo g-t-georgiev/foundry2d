@@ -10,6 +10,7 @@ mod agents;
 mod files;
 mod launch;
 mod programs;
+mod recorder;
 mod server;
 mod session;
 mod target;
@@ -83,6 +84,7 @@ fn main() {
         .manage(launch::Launched::default())
         .manage(session::Sessions::default())
         .manage(updates::Updates::default())
+        .manage(recorder::Recorder::default())
         .invoke_handler(tauri::generate_handler![
             agents::agent_answer,
             agents::agents_allowed,
@@ -99,6 +101,10 @@ fn main() {
             programs::design_programs,
             programs::pick_program,
             programs::open_design,
+            recorder::can_record_computer,
+            recorder::record_computer,
+            recorder::computer_level,
+            recorder::stop_computer,
             watch::watch_folder,
             server::server_status,
             server::server_start,
@@ -124,6 +130,7 @@ fn main() {
             }
             WindowEvent::Destroyed => {
                 watch::closed(window.app_handle(), window.label());
+                recorder::closed(window.app_handle(), window.label());
                 windows::closed(window.app_handle(), window.label());
             }
             _ => {}

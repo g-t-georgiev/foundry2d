@@ -142,4 +142,5 @@ The apps are served as one site (`packages/workspace/vite/site.ts`): the studio 
 
 - **Unit tests** (Vitest, `vp run -r test`) next to each package and app, in Node.
 - **End-to-end tests** (Playwright, `vp run test:e2e`) drive every app in Chromium with real mouse and keyboard input, check downloads byte by byte, and cover crash recovery and files on disk.
+- **Recording** (`recorder.rs`): what the computer plays, for Sound, on Windows; only the window that asked gets it, and closing that window ends it.
 - **Desktop tests** (`vp run test:desktop`, Windows): the built desktop app, driven over WebView2's debugging port: a window per tool, Send to between windows, unsaved work kept when they close, two games at once, a game's tools opened again, a game's folder, the dev server and files from the system. Debug builds answer the system's dialogs with the path in the file `GS2D_TEST_PICK` names.
