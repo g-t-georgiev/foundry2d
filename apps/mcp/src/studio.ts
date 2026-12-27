@@ -104,7 +104,7 @@ const samePath = (a: string, b: string) => {
   const plain = (p: string) => {
     let real = resolve(p);
     try {
-      real = realpathSync(real); // a link is another name for the same folder
+      real = realpathSync.native(real); // a link, or a short name on Windows, is another name for the same folder
     } catch {
       // It is gone: its name has to do.
     }

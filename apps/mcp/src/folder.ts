@@ -20,7 +20,8 @@ export class Folder {
   private last: Promise<unknown> = Promise.resolve();
 
   constructor(root: string) {
-    this.root = realpathSync(root);
+    // The native one also turns Windows' short names (GAME~1) into the real ones, as `realpath` below.
+    this.root = realpathSync.native(root);
   }
 
   /** The full path of a file with one of these endings. */
