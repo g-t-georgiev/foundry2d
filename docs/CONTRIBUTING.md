@@ -8,7 +8,6 @@ Notes for working on the monorepo: setup, the commands that check a change, and 
 | -------------------- | --------------------------------------------------------------------------------------------------------------------- |
 | `apps/studio`        | The site's root: start page, and in development the server in front of every app (3000)                               |
 | `apps/pixel`         | Piskel-like sprite editor, at `/pixel/` (its own server: 3001)                                                        |
-| `apps/levels`        | LDtk-like level design, at `/levels/` (3002)                                                                          |
 | `apps/packer`        | Packs images into spritesheets with engine data, at `/packer/` (3003)                                                 |
 | `apps/mcp`           | Lets AI agents work on a game's files (MCP server); `vp run build:mcp` builds it                                      |
 | `apps/docs`          | The manual site, built from `docs/manual`, at `/docs/` (3004)                                                         |
@@ -35,7 +34,7 @@ vp install
 vp run dev
 ```
 
-`vp run dev` starts every app and the studio in front of them: open http://localhost:3000/, the tools are under `/pixel/`, `/levels/`, `/packer/` and `/docs/`. All on one origin, so they share browser storage (roadmap 11.2). One app alone (`vp run dev:pixel`, `dev:levels`, `dev:packer`, `dev:docs`) is served under its path on its own port (http://localhost:3001/pixel/); its storage is then its own. Ports come from `packages/workspace/vite/site.ts` and start at `GS2D_PORT_BASE` (3000).
+`vp run dev` starts every app and the studio in front of them: open http://localhost:3000/, the tools are under `/pixel/`, `/piskel/`, `/packer/` and `/docs/`. All on one origin, so they share browser storage (roadmap 11.2). One app alone (`vp run dev:pixel`, `dev:packer`, `dev:docs`) is served under its path on its own port (http://localhost:3001/pixel/); its storage is then its own. Ports come from `packages/workspace/vite/site.ts` and start at `GS2D_PORT_BASE` (3000).
 
 The whole site builds into `build/site/` with `vp run build:site` (each app with relative URLs, in its folder) and `vp run preview:site` serves it on port 4180.
 
@@ -128,7 +127,7 @@ The docs are Markdown in `docs/`: the [manual](manual/README.md), [architecture]
 Seen with Vite+ 1.4 on Windows (roadmap item 26):
 
 - **Dev server:** after a file is appended to or rewritten from a shell (not an editor), the dev server can keep serving the old module, and a reload doesn't help.
-- **Tests:** the test runner can keep a stale `import.meta.glob` result (Levels' presets are found that way) until the content of the file that calls the glob changes.
+- **Tests:** the test runner can keep a stale `import.meta.glob` result until the content of the file that calls the glob changes.
 
 What fixes it:
 

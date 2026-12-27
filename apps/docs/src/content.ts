@@ -33,10 +33,6 @@ export const APP_LINKS: Record<string, { label: string; url: string }> = {
     label: "Open Pixel",
     url: import.meta.env.VITE_PIXEL_URL ?? "../pixel/",
   },
-  levels: {
-    label: "Open Levels",
-    url: import.meta.env.VITE_LEVELS_URL ?? "../levels/",
-  },
   packer: {
     label: "Open Packer",
     url: import.meta.env.VITE_PACKER_URL ?? "../packer/",

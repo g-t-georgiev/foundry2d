@@ -294,5 +294,5 @@ export function encodeGif(
 
 // ------------------------------------------------------------------ ZIP
 
-// The ZIP writer moved to core so Levels can use it too.
+// The ZIP writer moved to core so other apps can use it too.
 export { crc32, createZip, type ZipEntry } from "@gs2d/core";

@@ -1,22 +1,23 @@
 # Game Studio 2D
 
-A studio of tools for 2D games, built on one shared engine: a start page (the hub) and three tools that work on their own and together, and with your game.
+A studio of tools for 2D games, built on one shared engine: a start page (the hub) and tools that work on their own and together, and with your game.
 
-| Tool       | What it is for                                                                                                                                                                                                                                     |
-| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Pixel**  | Drawing sprites pixel by pixel, with layers, frames, onion skin and an animated preview. Exports images, GIFs and spritesheets with data for game engines. Opens and saves Aseprite's `.aseprite`.                                                 |
-| **Levels** | Building levels from grids of values, tiles and placed entities, laid out in a world. Tiles can be generated from rules (auto-layers). Exports game JSON, Game Studio 2D contracts, CSV and PNG. No longer developed: new levels are made in LDtk. |
-| **Packer** | Packing many images into spritesheets: trimming, rotation, identical sprites stored once, several sheets when needed, animations and pivots. Writes data for Phaser, PixiJS, Godot, LibGDX and more.                                               |
+| Tool       | What it is for                                                                                                                                                                                       |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Pixel**  | Drawing sprites pixel by pixel, with layers, frames, onion skin and an animated preview. Exports images, GIFs and spritesheets with data for game engines. Opens and saves Aseprite's `.aseprite`.   |
+| **Packer** | Packing many images into spritesheets: trimming, rotation, identical sprites stored once, several sheets when needed, animations and pivots. Writes data for Phaser, PixiJS, Godot, LibGDX and more. |
 
-![The three tools](docs/images/apps.png)
+Piskel is built in as another program to draw in, levels are made in [LDtk](https://ldtk.io), and `.aseprite` drawings also open in Aseprite.
 
-![The studio's start page: templates and saved work of every tool](docs/images/studio.png)
+![Pixel and Packer](docs/images/apps.png)
 
-The studio is a desktop app (Windows so far): a window per tool, several games open at once, and your work kept on your computer (with crash recovery). It has no download yet; build it from the source with `vp run desktop:build` (see [Contributing](docs/CONTRIBUTING.md)).
+![The studio's start page](docs/images/studio.png)
+
+The studio is a desktop app (Windows so far): a window per tool, several games open at once, and your work kept on your computer (with crash recovery). Installers for Windows are on the [releases page](https://github.com/g-t-georgiev/game-studio-2d/releases); elsewhere, build it from the source with `vp run desktop:build` (see [Contributing](docs/CONTRIBUTING.md)).
 
 A game connects through a `gs2d.json` at its root: open the game's folder on the start page, and the tools write their files where the game reads them (on every save of a work file kept in the game, or with **Send to game**). Tools also hand work to each other with **Send to**. See [Your game's gs2d.json](docs/manual/01-getting-started/04-game-manifest.md) and [Asset contracts](docs/contracts.md).
 
-The project was called Foundry2D until November 2026; its files (`.f2dsprite`, `.f2dlevel`, `.f2dpack`) still open. Where it is going next is in the [roadmap](docs/ROADMAP.md).
+The project was called Foundry2D until November 2026; its files (`.f2dsprite`, `.f2dpack`) still open. Where it is going next is in the [roadmap](docs/ROADMAP.md).
 
 ## Quick start
 
@@ -32,7 +33,7 @@ For development, the same pages run in a browser. Start the studio with every to
 vp run dev
 ```
 
-and open http://localhost:3000/: the studio's start page, with unsaved work, your games, new work and recent files; an open game gets a window with its files, the running game and its problems. The tools are at `/pixel/`, `/levels/` and `/packer/`, the manual at `/docs/`, all on one site so they share your saved work. To build the whole site into `build/site/`:
+and open http://localhost:3000/: the studio's start page, with unsaved work, your games, new work and recent files; an open game gets a window with its files, the running game and its problems. The tools are at `/pixel/`, `/piskel/` and `/packer/`, the manual at `/docs/`, all on one site so they share your saved work. To build the whole site into `build/site/`:
 
 ```bash
 vp run build:site
@@ -57,7 +58,7 @@ While a game's own dev server holds port 3000, `vp run dev:at -- 4300` serves th
 apps/
   studio/           the studio: the site's start page and dev server
   pixel/            Pixel
-  levels/           Levels (presets/ holds its project templates)
+  piskel/           Piskel's own pages, as a drawing program of the studio
   mcp/              AI agents' access to a game's files (MCP server)
   packer/           Packer
   docs/             the manual site

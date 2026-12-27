@@ -30,12 +30,6 @@
         "role": "Editor"
       },
       {
-        "name": "Game Studio 2D level",
-        "ext": ["gs2dlevel", "f2dlevel"],
-        "mimeType": "application/vnd.gs2d.level+json",
-        "role": "Editor"
-      },
-      {
         "name": "Game Studio 2D pack",
         "ext": ["gs2dpack", "f2dpack"],
         "mimeType": "application/vnd.gs2d.pack+json",

@@ -12,7 +12,7 @@ describe("send to", () => {
       new File([bytes], "hero.png", { type: "image/png" }),
     ]);
     // Another tool's files are its own.
-    expect(await takeHandoff(storage, "levels")).toBeNull();
+    expect(await takeHandoff(storage, "piskel")).toBeNull();
 
     const handoff = (await takeHandoff(storage, "packer"))!;
     expect(handoff).toMatchObject({ id, from: "pixel", to: "packer" });
@@ -27,10 +27,10 @@ describe("send to", () => {
 
   it("a newer send replaces one not taken yet, and the hub ignores both", async () => {
     const storage = new MemoryStorage();
-    await storeHandoff(storage, "pixel", "levels", [new File(["a"], "a.gs2dsprite")]);
-    await storeHandoff(storage, "pixel", "levels", [new File(["b"], "b.gs2dsprite")]);
-    expect(await storage.recovery.listRecovery()).toEqual(["handoff:levels"]);
-    const handoff = (await takeHandoff(storage, "levels"))!;
+    await storeHandoff(storage, "pixel", "piskel", [new File(["a"], "a.gs2dsprite")]);
+    await storeHandoff(storage, "pixel", "piskel", [new File(["b"], "b.gs2dsprite")]);
+    expect(await storage.recovery.listRecovery()).toEqual(["handoff:piskel"]);
+    const handoff = (await takeHandoff(storage, "piskel"))!;
     expect(handoff.files.map((f) => f.name)).toEqual(["b.gs2dsprite"]);
   });
 

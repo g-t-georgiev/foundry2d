@@ -1,6 +1,6 @@
 # Projects, saving and files
 
-All three tools save the same way. What you are working on is called a **project** here (a sprite, a level project or a pack).
+All tools save the same way. What you are working on is called a **project** here (a sprite or a pack).
 
 ## The studio's start page
 
@@ -28,7 +28,7 @@ Windows keeps its own choice: a drawing you double-click in a folder opens as be
 
 Press **Ctrl+O** or click **Open** (**Projects…** in Pixel) to switch to other work without leaving the tool. It never opens by itself: a tool opened directly opens the file it was given, brings back unsaved work, or starts a new blank project. It has:
 
-- **New:** templates. Pixel offers empty sprites of 16, 32, 64 and 128 pixels; Levels its presets (Blank, Arcade maze, Platformer); Packer packs set up for an engine (Empty for Phaser and PixiJS, Godot 4, LibGDX, Web).
+- **New:** templates. Pixel offers empty sprites of 16, 32, 64 and 128 pixels; Packer packs set up for an engine (Empty for Phaser and PixiJS, Godot 4, LibGDX, Web).
 - **Open file…:** a work file from your disk.
 - **Recent files:** files you opened or saved lately.
 - **In the studio:** your library, with thumbnails, how much storage it uses, and buttons to duplicate (⧉) or delete (✕) an entry. Deleting asks first and never touches files on disk.
@@ -62,19 +62,18 @@ A moment after each change, the app keeps a snapshot of your unsaved work. If th
 ## Opening files
 
 - Use **Open file…** on the start screen, or pick one under **Recent files**.
-- Double-click a work file, or use **Open with**, and the studio opens it in its tool (see [The three tools](01-the-apps.md)). Unsaved work in that tool is set aside, not replaced: the studio lists it under **Unsaved work**.
+- Double-click a work file, or use **Open with**, and the studio opens it in its tool (see [The tools](01-the-apps.md)). Unsaved work in that tool is set aside, not replaced: the studio lists it under **Unsaved work**.
 - A file can be open in another program too (a drawing in Aseprite). When that program saves it, the tool opens the new version by itself. If you have unsaved changes, they stay and the tool says so; **Save** then asks before it replaces the other program's version, and **Save as file** keeps both.
-- Files from before Game Studio 2D (named Foundry2D then: `.f2dsprite`, `.f2dlevel`, `.f2dpack`, and the even older `.f2d.json` and `.f2dlevel.json`) still open; saving writes the new names.
+- Files from before Game Studio 2D (named Foundry2D then: `.f2dsprite`, `.f2dpack`, and the even older `.f2d.json`) still open; saving writes the new names.
 
 ## Send to
 
 Work moves between the tools without saving and opening files by hand:
 
 - **Pixel → Packer:** the sprite's frames are added to the pack as sprites (`name_0`, `name_1`…, or `name` for one frame; with tags, `tag/0`, `tag/1`…). Sending again updates them.
-- **Pixel → Levels:** the sprite becomes a tileset, its frames side by side; sending again updates the tileset of the same name, and every placed tile shows the new art.
-- **Send to game** (Pixel, Packer, Levels): writes the game-ready files into the game's folder now, wherever the work file is (see [Your game's gs2d.json](04-game-manifest.md)).
+- **Send to game** (Pixel, Packer): writes the game-ready files into the game's folder now, wherever the work file is (see [Your game's gs2d.json](04-game-manifest.md)).
 
-In Pixel, **Send to** is next to **Export…**; the arrow picks where, and the button repeats the last choice. In Packer and Levels, **Send to game** is under the **Export** arrow.
+In Pixel, **Send to** is next to **Export…**; the arrow picks where, and the button repeats the last choice. In Packer, **Send to game** is under the **Export** arrow.
 
 When the other tool is open, it takes what you sent at once and this tool says so. Otherwise its window opens and takes it when it starts.
 

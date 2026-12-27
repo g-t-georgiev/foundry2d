@@ -30,44 +30,40 @@ test("the contents lead to articles, and the URL keeps the place", async ({ page
   await page.evaluate(() => scrollTo(0, 0));
 
   // Scrolling through opened every chapter; close one, then open it again.
-  const chapter = page.getByRole("button", { name: "3. Levels" });
-  const autoLayers = page.locator("#tree").getByRole("link", { name: "Auto-layers" });
+  const chapter = page.getByRole("button", { name: "4. Packer" });
+  const settings = page.locator("#tree").getByRole("link", { name: "Packing settings" });
   await page.reload();
   await page.evaluate(() => scrollTo(0, 0));
   await chapter.click();
-  if (!(await autoLayers.isVisible())) await chapter.click();
-  await expect(autoLayers).toBeVisible();
+  if (!(await settings.isVisible())) await chapter.click();
+  await expect(settings).toBeVisible();
   await chapter.click();
-  await expect(autoLayers).toBeHidden();
+  await expect(settings).toBeHidden();
   await chapter.click();
-  await autoLayers.click();
-  await expect(page).toHaveURL(/#levels\/auto-layers$/);
-  await expect.poll(() => topOf(page, "levels/auto-layers")).toBeLessThan(100);
-  await expect(current(page)).toHaveText("Auto-layers");
+  await settings.click();
+  await expect(page).toHaveURL(/#packer\/settings$/);
+  await expect.poll(() => topOf(page, "packer/settings")).toBeLessThan(100);
+  await expect(current(page)).toHaveText("Packing settings");
 
   // Scrolling on marks the next article and moves the URL with it.
-  const next = await topOf(page, "levels/entities");
+  const next = await topOf(page, "packer/animations-and-pivots");
   await page.mouse.move(800, 500);
   await page.mouse.wheel(0, next - 60);
-  await expect(current(page)).toHaveText("Entities, fields and enums");
-  await expect(page).toHaveURL(/#levels\/entities$/);
+  await expect(current(page)).toHaveText("Animations and pivots");
+  await expect(page).toHaveURL(/#packer\/animations-and-pivots$/);
 
   // A reload comes back to the same article.
   await page.reload();
-  await expect.poll(() => topOf(page, "levels/entities")).toBeLessThan(100);
-  await expect.poll(() => topOf(page, "levels/entities")).toBeGreaterThan(0);
-  await expect(current(page)).toHaveText("Entities, fields and enums");
+  await expect.poll(() => topOf(page, "packer/animations-and-pivots")).toBeLessThan(100);
+  await expect.poll(() => topOf(page, "packer/animations-and-pivots")).toBeGreaterThan(0);
+  await expect(current(page)).toHaveText("Animations and pivots");
 });
 
 test("links inside articles jump to other articles and their sections", async ({ page }) => {
-  await page
-    .locator("article")
-    .first()
-    .getByRole("link", { name: "A sprite as a tileset" })
-    .click();
-  await expect(page).toHaveURL(/#levels\/workflow-tileset$/);
-  await expect.poll(() => topOf(page, "levels/workflow-tileset")).toBeLessThan(100);
-  await expect(current(page)).toHaveText("Workflow: a sprite as a tileset");
+  await page.locator("article").first().getByRole("link", { name: "Piskel", exact: true }).click();
+  await expect(page).toHaveURL(/#pixel\/piskel$/);
+  await expect.poll(() => topOf(page, "pixel/piskel")).toBeLessThan(100);
+  await expect(current(page)).toHaveText("Drawing in Piskel");
 
   await page.goto("./#packer/settings/sheet");
   await expect.poll(() => topOf(page, "packer/settings/sheet")).toBeLessThan(100);
@@ -84,7 +80,7 @@ test("search narrows the contents, and Enter opens the first match", async ({ pa
   await expect(shown.first()).toBeVisible();
   const titles = await shown.allTextContents();
   expect(titles).toContain("Selections, clipboard and transforms");
-  expect(titles).not.toContain("Auto-layers");
+  expect(titles).not.toContain("Packing settings");
   await search.press("Enter");
   await expect(page).toHaveURL(new RegExp(`#[a-z-]+/[a-z-]+$`));
   await expect(current(page)).toHaveText(titles[0]);
@@ -98,9 +94,9 @@ test("search narrows the contents, and Enter opens the first match", async ({ pa
 test("chapters link to their app; themes switch and stay; print shows only the text", async ({
   page,
 }) => {
-  await expect(page.getByRole("link", { name: "Open Levels ↗" })).toHaveAttribute(
+  await expect(page.getByRole("link", { name: "Open Packer ↗" })).toHaveAttribute(
     "href",
-    /\/levels\/$/
+    /\/packer\/$/
   );
   const theme = page.locator("#themeToggle");
   const root = page.locator("html");

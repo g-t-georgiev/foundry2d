@@ -8,13 +8,13 @@ import process from "node:process";
  * a build puts them in folders of one output (`vp run build:site`).
  *
  * Ports start at `GS2D_PORT_BASE` (3000 by default; the end-to-end tests
- * use 4170): the studio on the base, the apps on the next ones.
+ * use 4170): the studio on the base, the apps on the next ones (the second
+ * was the old Levels editor's).
  */
 
 export const SITE_APPS = {
   studio: { path: "/", offset: 0 },
   pixel: { path: "/pixel/", offset: 1 },
-  levels: { path: "/levels/", offset: 2 },
   packer: { path: "/packer/", offset: 3 },
   docs: { path: "/docs/", offset: 4 },
   piskel: { path: "/piskel/", offset: 5 },

@@ -42,7 +42,6 @@ export type ProgramChoice = "system" | "pixel" | "piskel" | Program;
 
 const TOOL_NAMES: Record<ToolId, string> = {
   pixel: "Pixel",
-  levels: "Levels",
   packer: "Packer",
   piskel: "Piskel",
 };

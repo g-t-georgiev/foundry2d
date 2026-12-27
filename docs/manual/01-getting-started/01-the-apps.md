@@ -1,14 +1,13 @@
-# The three tools
+# The tools
 
-Game Studio 2D is a start page and three tools for 2D games that share one engine and one look. It works on standard files: drawings are [Aseprite](https://www.aseprite.org)'s `.aseprite` and levels are [LDtk](https://ldtk.io)'s `.ldtk`, so both programs open the same files. Each tool opens in a window of its own.
+Game Studio 2D is a start page and tools for 2D games that share one engine and one look. It works on standard files: drawings are [Aseprite](https://www.aseprite.org)'s `.aseprite` and levels are [LDtk](https://ldtk.io)'s `.ldtk`, so both programs open the same files. Each tool opens in a window of its own.
 
-| Tool       | Use it to…                                                                                    | Work file    |
-| ---------- | --------------------------------------------------------------------------------------------- | ------------ |
-| **Pixel**  | draw sprites and animations pixel by pixel, and export images, GIFs and spritesheets.         | `.aseprite`  |
-| **Levels** | build levels on grids: collision and other values, tiles, and placed objects with properties. | `.gs2dlevel` |
-| **Packer** | pack many images into spritesheets with data for a game engine.                               | `.gs2dpack`  |
+| Tool       | Use it to…                                                                            | Work file   |
+| ---------- | ------------------------------------------------------------------------------------- | ----------- |
+| **Pixel**  | draw sprites and animations pixel by pixel, and export images, GIFs and spritesheets. | `.aseprite` |
+| **Packer** | pack many images into spritesheets with data for a game engine.                       | `.gs2dpack` |
 
-**Levels** is no longer developed: new levels are made in LDtk (see [Levels in LDtk](04-game-manifest.md#levels-in-ldtk)). It still opens and saves its projects, but the start page no longer offers new ones.
+[Piskel](../02-pixel/09-piskel.md) is built in as another program to draw in. Levels are made in LDtk (see [Levels in LDtk](../03-levels/01-ldtk.md)).
 
 ## The studio
 
@@ -18,10 +17,9 @@ The studio is one app: a start page, the tools and this manual. They share what 
 
 ## How they work together
 
-- A sprite from **Pixel** can become a **tileset** in Levels (Project settings → Tilesets → Import…), and it can be re-imported after you change it. See [A sprite as a tileset](../03-levels/09-workflow-tileset.md).
 - **Packer** reads Pixel sprites frame by frame, so a character drawn there joins the rest of a game's art on one sheet.
 - Pixel has its own spritesheet export for a single sprite; Packer is for a whole folder of images.
-- **Send to** (in Pixel, next to **Export…**) hands the open sprite to Packer or to Levels as a tileset without saving a file (see [Send to](02-projects-and-files.md#send-to)).
+- **Send to** (in Pixel, next to **Export…**) hands the open sprite to Packer without saving a file (see [Send to](02-projects-and-files.md#send-to)).
 - With your game's folder open in the studio, every tool writes its files into the game (see [Your game's gs2d.json](04-game-manifest.md)).
 
 ## The desktop app
@@ -36,7 +34,7 @@ The studio is a desktop app, tested on Windows so far. Its installer for Windows
 - **The game's folder is watched:** files that LDtk, Aseprite or another program save show up in the game's window by themselves, under **Changes** too, and its check runs again.
 - **LDtk and Aseprite files** open in their programs from the game's window. Which one opens drawings is up to you (see [Default programs](02-projects-and-files.md#default-programs)).
 - **The running game:** the game's window starts and stops the game's dev server, shows the game running, and plays any of its levels with a click (see [The dev server](04-game-manifest.md#the-dev-server)).
-- **Double-clicking** a `.gs2dsprite`, `.gs2dlevel` or `.gs2dpack` file opens it in its tool, without the start page; the link in the tool's top left corner opens that. A file in a game's folder opens for that game. `.aseprite` files keep opening in Aseprite; use **Open with** to pick the studio.
+- **Double-clicking** a `.gs2dsprite` or `.gs2dpack` file opens it in its tool, without the start page; the link in the tool's top left corner opens that. A file in a game's folder opens for that game. `.aseprite` files keep opening in Aseprite; use **Open with** to pick the studio.
 - It works offline. It only goes online to look for a newer version when the start page opens, and to download it when you say so.
 
 ## Getting around

@@ -10,7 +10,7 @@ Status: **version 1**, written by the tools and read by the pilot game since Pha
 | ------------- | ---------------- | ------------------------------------------------------------------------------- |
 | `spritesheet` | Pixel, Packer    | One image and its named sprites (rectangle, trim, rotation, pivot).             |
 | `animation`   | Pixel, Packer    | Optional: named clips over one sheet's sprites, with durations in ms or frames. |
-| `level`       | Levels           | Value grids with names for their values, tile layers, entities, level fields.   |
+| `level`       | LDtk (version 2) | Value grids with names for their values, tile layers, entities, level fields.   |
 | `sound`       | Sound (Phase 14) | The `SoundAsset` contract of the game's `SoundEngine`.                          |
 
 ### `spritesheet`
@@ -106,7 +106,7 @@ Status: **version 1**, written by the tools and read by the pilot game since Pha
 }
 ```
 
-- The difference from Levels' game JSON today: each grid names its values (`values`), so a game reads cells by name (`cellName`) and renumbering in the editor never breaks it.
+- Each grid names its values (`values`), so a game reads cells by name (`cellName`) and renumbering in the editor never breaks it.
 - Tile layers name their sprite sheet and its tile sprites (`tiles`), cells hold tile id + 1 with flip flags (bits 29 and 30), as now.
 - `drawOrder` (optional, added 2026-11-29): every grid, tile layer and entity layer by name, back to front: the first is drawn first, under the others (LDtk lists its layers the other way, top first). Entities take their layer's place; their order within a layer means nothing, as in LDtk and the engines its importers target (draw order comes from layers). Without it the order is the game's. Not called `layers`, which Levels' own JSON export uses for the cells by layer.
 
@@ -135,8 +135,7 @@ As in the engines (PixiJS's `animations`, Phaser's `generateFrameNames` with `fr
 ## The exporters
 
 - **Pixel and Packer:** the **Game Studio 2D** data format writes `name.sheet.json` and, when there are animations, `name.animation.json` (Packer's animations; Pixel's frames as one clip). Packer reads `.sheet.json` back when unpacking. In `@gs2d/formats` (`gs2d.ts`), so both tools share it.
-- **Levels:** **Export (Game Studio 2D)** writes a ZIP with `name.level.json` and, for each tileset its tile layers use, `tileset.sheet.json` (a sprite per tile, `tile_<id>`) and the tileset image. Number lists (cells) are on one line each. In `apps/levels/src/io/contractFormat.ts`.
-- **Not in the contract yet:** auto-layer tile stacks (a cell keeps its top tile); they can come as an optional field within version 1.
+- **Levels:** no tool of the studio writes `.level.json` any more: the studio's level editor was removed (roadmap 15.5), and LDtk's projects are read directly (version 2). Games may keep reading version 1.
 - **Checked:** the tests validate every file the exporters write against the contracts, and read sheets back.
 
 ## The manifest (roadmap 12.2)
@@ -194,7 +193,7 @@ As in the engines (PixiJS's `animations`, Phaser's `generateFrameNames` with `fr
 - `workFiles`: where the tools keep their work files (`.aseprite`, `.gs2dpack`…) in the game's repository.
 - `requires`: the animation clips the game asks for (from the sheets' frame names and any animation files, see [Clips from frame names](#clips-from-frame-names-decided-2026-11-28); the game may draw the rest itself), and for levels the grids with their value names and the entity types a level may hold.
 - In `@gs2d/contracts`: `validateManifest` lists every problem; `assetPlace` and `assetPath` give where an asset goes; `assetProblems(manifest, asset, tool)` says why a tool shouldn't write it (kind not read, another tool's job, sound features, a level's missing grids, values or unknown entity types); `missingClips` lists the clips no animation gives yet.
-- In the studio: the hub keeps the games opened (the storage's `games` store) and shows them checked; Pixel, Packer and Levels add the game's note to their Game Studio 2D exports, and Levels names its files by `file`. With a game folder open (12.3), work files saved inside it export on save: the tools write the game-ready files where the manifest says (see the manual's "Your game's gs2d.json").
+- In the studio: the hub keeps the games opened (the storage's `games` store) and shows them checked; Pixel and Packer add the game's note to their Game Studio 2D exports. With a game folder open (12.3), work files saved inside it export on save: the tools write the game-ready files where the manifest says (see the manual's "Your game's gs2d.json").
 
 ## Checking a game (roadmap 12.5)
 
@@ -214,20 +213,20 @@ The pilot is called **Nombit** (since 2026-12-27; "Arcade Maze Lab" before, and 
 **Where the game reads** (no `public/`: a Vite game can't list it; root folders are bundled with `import.meta.glob` and hot-reloaded in dev, so **Send to game** shows up in a running dev build):
 
 - `assets/sprites/`: every `*.sheet.json`, every other `*.json` that is TexturePacker JSON (matched by its `meta.image`), every `*.animation.json` as overrides, and each sheet's image beside it. No fixed list; sheets go on top of the default skin.
-- `assets/levels/*.ldtk` (since 2026-12-25, level version 2: `maze.ldtk`, every LDtk level a maze to choose), and still `assets/levels/*.level.json`, any id (its level loader, `src/game/levels.ts`). A level with the id `classic` is shown as an edited copy of the built-in maze, which the golden replays keep; Levels' **Arcade maze** names its level `classic` for this.
+- `assets/levels/*.ldtk` (since 2026-12-25, level version 2: `maze.ldtk`, every LDtk level a maze to choose), and still `assets/levels/*.level.json`, any id (its level loader, `src/game/levels.ts`). A level with the id `classic` is shown as an edited copy of the built-in maze, which the golden replays keep.
 - `src/audio/sounds/*.sound.json`, bundled at build time.
 - The game's `gs2d.json` places sprites and animations in `assets/sprites`, levels in `assets/levels`, sounds in `src/audio/sounds`, work files in `art`.
 
-**Level** (Levels' **Arcade maze** preset follows it, rebuilt from the game's map by `scripts/pacman-preset.ts`): `tileSize` 8, 28 × 36 cells (rows 0–2 and 34–35 are HUD rows).
+**Level**: `tileSize` 8, 28 × 36 cells (rows 0–2 and 34–35 are HUD rows).
 
-- **The enemy house and the fruit can go anywhere** (2026-11-29, the game's `src/game/enemyHouse.ts`), under the game's rules: the door is exactly two `gate` cells side by side, with open, reachable maze in the two cells above; the `Enemy`s with `inHouse` sit on one row below the door, each on the seam of two cells, with `enemy_house` cells from the door down to that row, around each seat (the rows above and below too) and between the seats and the door; VEX starts outside on a corridor seam; the `Fruit` sits on the seam of two reachable corridor cells. A level that breaks a rule is refused with every reason. The game keeps these checks; Levels doesn't check them yet (see the roadmap's "Later").
+- **The enemy house and the fruit can go anywhere** (2026-11-29, the game's `src/game/enemyHouse.ts`), under the game's rules: the door is exactly two `gate` cells side by side, with open, reachable maze in the two cells above; the `Enemy`s with `inHouse` sit on one row below the door, each on the seam of two cells, with `enemy_house` cells from the door down to that row, around each seat (the rows above and below too) and between the seats and the door; VEX starts outside on a corridor seam; the `Fruit` sits on the seam of two reachable corridor cells. A level that breaks a rule is refused with every reason. The game keeps these checks.
 - **Texts and HUD** (2026-11-29, agreed with the game's session; the game reads them once it adds them): one optional entity type per text, each at most once a level; a level that leaves one out gets the arcade's place. The entity's `x`, `y` is the text's anchor, and its box is the room the text takes: left-aligned types start on a grid line (`OneUpLabel`, `HighScoreLabel`, `TwoUpLabel`, `Paused`, `PausedTwoPlayers`, `Credits`, and `Lives`, which grows rightward), right-aligned ones end on one (`OneUpScore`, `HighScore`, `TwoUpScore`, and `FruitRack`, which grows leftward with the oldest fruit at the right), and centred ones sit on their middle (`Message` for READY!, GAME OVER and LEVEL CLEARED!, `PlayerLabel` for PLAYER ONE or TWO, `Replay`). Texts are one character per cell, the icon rows 2 × 2 cells. The preset places them where the game draws them now: the labels on row 0, the scores on row 1, `Paused` at the top right (`PausedTwoPlayers` on row 35), the lives and fruit on rows 34–35, `Credits` on row 35, `PlayerLabel` at 112, 116 and `Message` at 112, 164 (the middle of the arcade's rows 14 and 20, centred on the door's seam; the game drew them 4 px higher before), `Replay` at 112, 280. Every text sits on a row's centre except `Replay`, `Lives` and `FruitRack` (on the line at y 280). They are on their own entity layer, `hud`, drawn over the actors' `entities` layer (`drawOrder` `collision`, `collectibles`, `entities`, `hud`).
-- **Placement in Levels:** `Nibble`, `Enemy` and `Fruit` snap X to grid lines and Y to cell centres (the seam between two tiles, as the arcade seats them: x a multiple of 8, y a row's centre); `ScatterTarget` snaps to cell centres (the game takes `floor(x / 8), floor(y / 8)`). The game reads `dir` (Nibble, Enemy; optional), `name` (Enemy, ScatterTarget) and `inHouse` (optional, must match the seat); not the entities' size, pivot or layer.
+- **Placement:** `Nibble`, `Enemy` and `Fruit` snap X to grid lines and Y to cell centres (the seam between two tiles, as the arcade seats them: x a multiple of 8, y a row's centre); `ScatterTarget` snaps to cell centres (the game takes `floor(x / 8), floor(y / 8)`). The game reads `dir` (Nibble, Enemy; optional), `name` (Enemy, ScatterTarget) and `inHouse` (optional, must match the seat); not the entities' size, pivot or layer.
 - **Free:** walls, dots, energizers, tunnels (`tunnel` cells at both edges of a row), `no_up`, the `Nibble` (on a tile seam: `x` a multiple of 8, `y` a tile's centre), the `ScatterTarget`s, and the house, fruit and texts under the rules above.
 - **Level fields** (optional): `wallColor`, `dotColor`, `gateColor`; `background` is honoured.
 
 - `collision` grid: `wall`, `gate`, `enemy_house`, `tunnel`, `no_up`. Intersections are derived by the game.
-- What is to eat (entities since 2026-12-25; the `collectibles` grid, `dot` and `energizer`, of older levels and of Levels' preset is still read): `Dot` and `Energizer`, in the middle of free cells, all on one layer. `points` is a value of the level's enum `Points`, a `P` and the number (`P10`, `P50`); without it the arcade's 10 and 50.
+- What is to eat (entities since 2026-12-25; the `collectibles` grid, `dot` and `energizer`, of older levels is still read): `Dot` and `Energizer`, in the middle of free cells, all on one layer. `points` is a value of the level's enum `Points`, a `P` and the number (`P10`, `P50`); without it the arcade's 10 and 50.
 - Entities: `Nibble` (1, `dir`), `Enemy` (4, `name` VEX, LOOM, DRIFT or MOPE, `inHouse`, `dir`), `Fruit` (1), `ScatterTarget` (4, `name` of its enemy, a cell on or outside the maze's edge), and the 14 text and HUD types (at most 1 each, no fields). An entity's `x`, `y` is its pivot, so a spawn between two tiles (the game's `seamPx`) is exact.
 
 **Clips the game requires** (`REQUIRED_CLIPS`, 36: the list for `requires.animation.clips` in its `gs2d.json`), drawn with pivot 0.5, 0.5 unless the sheet says otherwise:

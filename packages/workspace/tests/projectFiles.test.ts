@@ -388,8 +388,8 @@ describe("work files and their tools", () => {
     expect(toolForFile("hero.gs2dsprite")).toBe("pixel");
     expect(toolForFile("hero.ASEPRITE")).toBe("pixel");
     expect(toolForFile("hero.F2D.json")).toBe("pixel");
-    expect(toolForFile("maze.gs2dlevel")).toBe("levels");
-    expect(toolForFile("maze.f2dlevel.json")).toBe("levels");
+    // The old Levels editor is gone, and nothing else opens its files.
+    expect(toolForFile("maze.gs2dlevel")).toBeNull();
     expect(toolForFile("game.f2dpack")).toBe("packer");
     expect(toolForFile("notes.json")).toBeNull();
     expect(toolForFile("sheet.png")).toBeNull();
@@ -398,13 +398,13 @@ describe("work files and their tools", () => {
   it("hand a file to its tool as a recent file", async () => {
     const { sendFileToTool } = await import("../src/project/tools");
     const storage = new MemoryStorage();
-    const handle = { kind: "file" as const, name: "maze.gs2dlevel" } as unknown as Parameters<
+    const handle = { kind: "file" as const, name: "game.gs2dpack" } as unknown as Parameters<
       typeof sendFileToTool
     >[1];
-    const url = await sendFileToTool(storage, handle, "levels", new URL("https://site.test/"));
-    expect(url).toBe("https://site.test/levels/?recent=levels%3Amaze.gs2dlevel");
-    expect(await storage.recentFiles.list("levels")).toMatchObject([
-      { id: "levels:maze.gs2dlevel", name: "maze.gs2dlevel" },
+    const url = await sendFileToTool(storage, handle, "packer", new URL("https://site.test/"));
+    expect(url).toBe("https://site.test/packer/?recent=packer%3Agame.gs2dpack");
+    expect(await storage.recentFiles.list("packer")).toMatchObject([
+      { id: "packer:game.gs2dpack", name: "game.gs2dpack" },
     ]);
   });
 });

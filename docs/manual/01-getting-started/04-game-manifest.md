@@ -15,8 +15,8 @@ On the studio's start page:
 
 An open game fills the window: its files on the left, the game in the middle, the file you choose on the right. A narrow window puts the chosen file under the list, and a very narrow one switches between **Files** and **Game**.
 
-- **The files** are those under the game's `workFiles` folder (`.gs2dsprite`, `.gs2dlevel`, `.gs2dpack`, and Aseprite's `.aseprite` and `.ase`), and the LDtk projects of a game that reads them. Unsaved work comes first. A yellow dot marks a file with unsaved changes, a red one a file with a problem. **Find a file** shortens the list.
-- **New…** starts a sprite or a pack, and a level file (see [Levels in LDtk](#levels-in-ldtk)).
+- **The files** are those under the game's `workFiles` folder (`.gs2dsprite`, `.gs2dpack`, and Aseprite's `.aseprite` and `.ase`), and the LDtk projects of a game that reads them. Unsaved work comes first. A yellow dot marks a file with unsaved changes, a red one a file with a problem. **Find a file** shortens the list.
+- **New…** starts a sprite or a pack, and a level file (see [Levels in LDtk](../03-levels/01-ldtk.md)).
 - **The chosen file** shows its picture. A drawing plays its clips; click one to see it. A level file lists its levels. **Open** names the program the file opens in, as a double-click does; for a drawing, its arrow has other programs for one time, and you can [choose the default](02-projects-and-files.md#default-programs).
 - **In the middle** are pictures of the levels, drawings and packs until the game shows there (see [The dev server](#the-dev-server)).
 - **Changes** lists the work files and assets that change on disk, and which of them the running game was told about.
@@ -43,17 +43,8 @@ Work files belong in the game's repository, next to its code. Save one inside th
 
 - **Pixel:** the sprite as a horizontal strip of every frame at 1×, its sheet (`.sheet.json`) and one clip of every frame named after the sprite (`.animation.json`). A drawing with tags isn't exported on save, so its clips don't end up in the game twice: Packer packs them. **Send to game** still writes it, with a clip per tag.
 - **Packer:** every sheet's image, its sheet and its animations, at 1× in the pack's image format (sprites are drawn at the game's size; the pack's other scales are for engine exports).
-- **Levels:** every level (`.level.json`), and each tileset its tile layers use as a sheet with its image.
 
 Only the kinds the game reads, and lets that tool write, are written. Images go next to their sheet. The status bar says what was written, or why nothing was (no permission to write the folder, or a `gs2d.json` with problems: it is read again on every save). Work files saved elsewhere are not part of the game and export nothing.
-
-## Levels in LDtk
-
-A game can read its levels straight from [LDtk](https://ldtk.io) projects. Say `"level": 2` under `contracts`, and keep the `.ldtk` files in the game's levels folder: saving in LDtk changes the game's file, with nothing to export. The game's window lists them with its files.
-
-**Level file**, under **New…** in such a game's window, writes a starting project into that folder (`level_1.ldtk`, then the next free number) with one empty level. It copies the layers, values, entities, fields and enums of the game's first LDtk project. A game without one gets the grids and entity types `requires` names, on 16 pixel cells; set sizes, colours and fields in LDtk. A game that only gave its `gs2d.json` gets the file as a download.
-
-Keep **Save levels to separate files** off in LDtk's project settings. For entities that stand between two cells, use a layer of their own with an offset of half a cell, so LDtk's grid lock lands between the cells.
 
 ## The dev server
 
@@ -118,7 +109,7 @@ No Aseprite on this computer? Pixel opens and saves the same files (see [Aseprit
 
 ## Checks on export
 
-When you export in the **Game Studio 2D** format (Pixel, Packer) or with **Export (Game Studio 2D)** (Levels) from a window that works for a game, the status bar adds what the game makes of it: a kind it doesn't read, a tool it doesn't let write that kind, a level grid or value it needs that's missing, entity types it doesn't know, or how many of the animation clips it asks for the export gives (from the sprites' frame names and any animation file, see [Animations from frame names](../05-file-formats/03-spritesheet-data.md#animations-from-frame-names)). The export is still written. Levels also names its files as the game's `gs2d.json` says.
+When you export in the **Game Studio 2D** format (Pixel, Packer) from a window that works for a game, the status bar adds what the game makes of it: a kind it doesn't read, a tool it doesn't let write that kind, or how many of the animation clips it asks for the export gives (from the sprites' frame names and any animation file, see [Animations from frame names](../05-file-formats/02-spritesheet-data.md#animations-from-frame-names)). The export is still written.
 
 ## The file
 
@@ -153,7 +144,7 @@ When you export in the **Game Studio 2D** format (Pixel, Packer) or with **Expor
 | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `contracts` | The kinds the game reads and their version (1; levels can also be 2, for LDtk projects). Sounds list the optional features the game's sound engine plays: `harmonicWaves`, `envelope`, `noise`. The studio writes nothing else.                                                                                                                       |
 | `assets`    | Where each kind goes, relative to the game's folder: a folder, or `{ dir, file, tools }`. `file` is the file name with `{id}` (by default `{id}.sheet.json`, `{id}.animation.json`, `{id}.level.json` or `{id}.ldtk`, `{id}.sound.json`); `tools` the tools that may write it (`pixel`, `packer`, `levels`, `sound`; by default every tool that can). |
-| `workFiles` | Where the tools' work files (`.aseprite`, `.gs2dsprite`, `.gs2dlevel`, `.gs2dpack`) live in the game's repository.                                                                                                                                                                                                                                    |
+| `workFiles` | Where the tools' work files (`.aseprite`, `.gs2dsprite`, `.gs2dpack`) live in the game's repository.                                                                                                                                                                                                                                                  |
 | `devServer` | The game's dev server on this computer, which the studio starts, and through which it plays levels in the running game (see [The dev server](#the-dev-server)).                                                                                                                                                                                       |
 | `requires`  | What the game needs: animation `clips` (found in the sheets' frame names or in animation files), and for levels the `grids` with the value names each must have and the `entities` types a level may hold.                                                                                                                                            |
 

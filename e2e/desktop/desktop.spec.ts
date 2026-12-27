@@ -69,7 +69,7 @@ async function start(): Promise<Page> {
 }
 
 const skipTours = () => {
-  for (const app of ["studio", "pixel", "levels", "packer", "docs"]) {
+  for (const app of ["studio", "pixel", "packer", "docs"]) {
     localStorage.setItem(`gs2d.tours.${app}`, JSON.stringify(["intro", "workbench"]));
   }
 };
@@ -1060,58 +1060,49 @@ test.describe("a file another program saves too", () => {
     expect(asked).toHaveLength(2);
   });
 
-  for (const { tool, file, content } of [
-    { tool: "packer", file: "pack.gs2dpack", content: emptyPack },
-    {
-      tool: "levels",
-      file: "maze.gs2dlevel",
-      content: readFileSync("apps/levels/presets/blank.gs2dlevel.json", "utf8"),
-    },
-  ]) {
-    test(`${tool}'s own file does the same`, async () => {
-      const path = join(game, "art", file);
-      const named = (name: string) => JSON.stringify({ ...JSON.parse(content), name });
-      const nameIn = () => (JSON.parse(readFileSync(path, "utf8")) as { name: string }).name;
-      writeFileSync(path, named("first"));
-      await launch(path);
-      let page = await windowAt(new RegExp(`/${tool}/`));
-      await toolReady(page);
-      await page.evaluate(skipTours);
-      const name = () => page.locator("#projectName");
-      await expect(name()).toHaveValue("first");
-      writeFileSync(path, named("theirs"));
-      await expect(name()).toHaveValue("theirs");
+  test("a pack does the same", async () => {
+    const path = join(game, "art/pack.gs2dpack");
+    const named = (name: string) => JSON.stringify({ ...JSON.parse(emptyPack), name });
+    const nameIn = () => (JSON.parse(readFileSync(path, "utf8")) as { name: string }).name;
+    writeFileSync(path, named("first"));
+    await launch(path);
+    let page = await windowAt(/\/packer\//);
+    await toolReady(page);
+    await page.evaluate(skipTours);
+    const name = () => page.locator("#projectName");
+    await expect(name()).toHaveValue("first");
+    writeFileSync(path, named("theirs"));
+    await expect(name()).toHaveValue("theirs");
 
-      // Unsaved here, and saved there.
-      await name().fill("mine");
-      await name().press("Enter");
-      writeFileSync(path, named("theirs again"));
-      await expect(page.locator("#statMessage")).toContainText("changed by another program");
-      await expect(name()).toHaveValue("mine");
+    // Unsaved here, and saved there.
+    await name().fill("mine");
+    await name().press("Enter");
+    writeFileSync(path, named("theirs again"));
+    await expect(page.locator("#statMessage")).toContainText("changed by another program");
+    await expect(name()).toHaveValue("mine");
 
-      // Closed and opened again, it still knows, and Save asks first.
-      await close(page);
-      await exited();
-      const hub = await start();
-      await hub.locator("#continueList .card").click();
-      page = await windowAt(new RegExp(`/${tool}/`));
-      await toolReady(page);
-      await expect(name()).toHaveValue("mine");
-      const answers = [false, true];
-      const asked: string[] = [];
-      page.on("dialog", (dialog) => {
-        asked.push(dialog.message());
-        void (answers.shift() ? dialog.accept() : dialog.dismiss());
-      });
-      await page.keyboard.press("Control+s");
-      await expect(page.locator("#statMessage")).toContainText("Not saved");
-      expect(nameIn()).toBe("theirs again");
-      await page.keyboard.press("Control+s");
-      await expect.poll(nameIn).toBe("mine");
-      expect(asked).toHaveLength(2);
-      expect(asked[0]).toContain(`${file} was changed by another program`);
+    // Closed and opened again, it still knows, and Save asks first.
+    await close(page);
+    await exited();
+    const hub = await start();
+    await hub.locator("#continueList .card").click();
+    page = await windowAt(/\/packer\//);
+    await toolReady(page);
+    await expect(name()).toHaveValue("mine");
+    const answers = [false, true];
+    const asked: string[] = [];
+    page.on("dialog", (dialog) => {
+      asked.push(dialog.message());
+      void (answers.shift() ? dialog.accept() : dialog.dismiss());
     });
-  }
+    await page.keyboard.press("Control+s");
+    await expect(page.locator("#statMessage")).toContainText("Not saved");
+    expect(nameIn()).toBe("theirs again");
+    await page.keyboard.press("Control+s");
+    await expect.poll(nameIn).toBe("mine");
+    expect(asked).toHaveLength(2);
+    expect(asked[0]).toContain("pack.gs2dpack was changed by another program");
+  });
 });
 
 test("two games at once: each with its window, its tools and its unsaved work", async () => {

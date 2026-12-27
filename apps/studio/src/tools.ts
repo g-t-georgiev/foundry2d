@@ -1,5 +1,4 @@
 import type { ToolId, ToolTemplate } from "@gs2d/workspace";
-import { TEMPLATES as LEVELS_TEMPLATES } from "../../levels/src/templates";
 import { TEMPLATES as PACKER_TEMPLATES } from "../../packer/src/templates";
 import { TEMPLATES as PIXEL_TEMPLATES } from "../../pixel/src/templates";
 
@@ -11,7 +10,7 @@ export interface Tool {
   /** What it is for, in a line. */
   blurb: string;
   templates: readonly ToolTemplate[];
-  /** Nothing new is started in it from the hub: Levels is kept for its old work, Piskel shares Pixel's sizes. */
+  /** Nothing new is started in it from the hub: Piskel shares Pixel's sizes. */
   frozen?: boolean;
 }
 
@@ -27,13 +26,6 @@ export const TOOLS: readonly Tool[] = [
     name: "Piskel",
     blurb: "Sprites and animations in Piskel.",
     templates: [],
-    frozen: true,
-  },
-  {
-    id: "levels",
-    name: "Levels",
-    blurb: "Levels from values, tiles and entities.",
-    templates: LEVELS_TEMPLATES,
     frozen: true,
   },
   {

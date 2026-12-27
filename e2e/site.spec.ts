@@ -13,7 +13,7 @@ import { runOption } from "./helpers";
 test.beforeEach(async ({ page }) => {
   // The first-run tours would cover the pages; the hub's has its own test.
   await page.addInitScript(() => {
-    for (const app of ["studio", "pixel", "levels", "packer"]) {
+    for (const app of ["studio", "pixel", "packer"]) {
       localStorage.setItem(`gs2d.tours.${app}`, JSON.stringify(["intro", "workbench"]));
     }
   });
@@ -51,7 +51,6 @@ const toolReady = (page: Page) => page.waitForFunction(() => "foundry" in window
 test("the hub links every tool, each under its path of the site", async ({ page }) => {
   for (const [name, path, title] of [
     ["Pixel", "/pixel/", "Game Studio 2D · Pixel"],
-    ["Levels", "/levels/", "Game Studio 2D · Levels"],
     ["Packer", "/packer/", "Game Studio 2D · Packer"],
     ["Manual", "/docs/", "Game Studio 2D · Manual"],
   ]) {
@@ -62,8 +61,8 @@ test("the hub links every tool, each under its path of the site", async ({ page 
     await expect(page).toHaveTitle(new RegExp(title));
   }
   // Without the slash, the path still leads to the tool.
-  await page.goto("./levels");
-  await expect(page).toHaveURL(/\/levels\/$/);
+  await page.goto("./packer");
+  await expect(page).toHaveURL(/\/packer\/$/);
 });
 
 test("new work starts from the hub, and saved work comes back to it", async ({ page }) => {
@@ -71,7 +70,6 @@ test("new work starts from the hub, and saved work comes back to it", async ({ p
   await page.goto("./");
   await hubReady(page);
   await expect(page.locator("#libraryEmpty")).toContainText("Nothing saved");
-  // Levels are made in LDtk now: its templates left New, and its own Open keeps them.
   await page.locator(".new-button").filter({ visible: true }).click();
   const news = page.getByRole("menu");
   await expect(news.locator("p")).toHaveText(["Pixel", "Packer"]);
@@ -82,12 +80,13 @@ test("new work starts from the hub, and saved work comes back to it", async ({ p
   await expect(page).toHaveURL(/\/pixel\/$/);
   await expect(page.locator("#documentSizeSelect")).toHaveValue("32x32");
 
-  await page.goto("./levels/?new=pacman");
+  await page.goto("./packer/?new=godot");
   await toolReady(page);
   // The tool opened the template, without its start panel, and the address is clean again.
-  await expect(page.locator("#projectName")).toHaveValue("pacman");
-  await expect(page).toHaveURL(/\/levels\/$/);
+  await expect(page).toHaveURL(/\/packer\/$/);
   await expect(page.locator("project-browser dialog")).toBeHidden();
+  await page.locator("#projectName").fill("pacman");
+  await page.locator("#projectName").press("Enter");
   await page.keyboard.press("Control+s");
   await expect(page.locator("#statFile")).toContainText("studio library");
 
@@ -154,20 +153,20 @@ test("recent files open in their tool from the hub", async ({ page }) => {
   await page.addInitScript(() => {
     Object.assign(window, {
       showSaveFilePicker: async () =>
-        (await navigator.storage.getDirectory()).getFileHandle("maze.gs2dlevel", { create: true }),
+        (await navigator.storage.getDirectory()).getFileHandle("maze.gs2dpack", { create: true }),
     });
   });
-  await page.goto("./levels/");
+  await page.goto("./packer/");
   await toolReady(page);
   await page.keyboard.press("Control+Shift+s");
-  await expect(page.locator("#statFile")).toContainText("maze.gs2dlevel");
+  await expect(page.locator("#statFile")).toContainText("maze.gs2dpack");
 
   await page.goto("./");
   await hubReady(page);
-  await page.locator("#recentList .recent-open", { hasText: "maze.gs2dlevel" }).click();
+  await page.locator("#recentList .recent-open", { hasText: "maze.gs2dpack" }).click();
   await toolReady(page);
-  await expect(page.locator("#statFile")).toContainText("maze.gs2dlevel");
-  await expect(page).toHaveURL(/\/levels\/$/);
+  await expect(page.locator("#statFile")).toContainText("maze.gs2dpack");
+  await expect(page).toHaveURL(/\/packer\/$/);
 });
 
 test("the tools share one browser storage", async ({ page }) => {
@@ -177,7 +176,7 @@ test("the tools share one browser storage", async ({ page }) => {
   await page.keyboard.press("Control+s");
   await expect(page.locator("#fileDisplay")).toContainText("studio library");
 
-  await page.goto("./levels/");
+  await page.goto("./packer/");
   await toolReady(page);
   const library = await page.evaluate(async () =>
     (await (window as unknown as Window2).foundry.session.storage.projects.list()).map(
@@ -272,23 +271,15 @@ test("the hub keeps the game's gs2d.json, and the tools check their exports agai
   await facts.getByRole("button", { name: "Close" }).click();
   await expect(facts).toHaveCount(0);
 
-  // Levels, opened from the hub, works for the game and says what the game won't take.
-  await page.locator("#toolLinks").getByRole("link", { name: "Levels" }).click();
+  // Pixel, opened from the hub, works for the game and says what the game won't take.
+  await page.locator("#toolLinks").getByRole("link", { name: "Pixel" }).click();
   await toolReady(page);
-  await page.locator('[data-command="open"]').click();
-  await page
-    .locator("project-browser")
-    .getByRole("button", { name: /Arcade maze/ })
-    .click();
-  await page.evaluate(() => {
-    const app = (window as unknown as { foundry: { runExport(action: string): void } }).foundry;
-    app.runExport("gs2d");
-  });
-  await expect(page.locator("#statMessage")).toContainText(
-    'The "collision" grid needs the values: warp.'
-  );
-  await expect(page.locator("#statMessage")).toContainText(
-    /doesn't know the entity types: Enemy, Fruit, ScatterTarget, OneUpLabel, .*, Replay\./
+  await page.keyboard.press("Control+e");
+  await page.getByRole("tab", { name: "Spritesheet" }).click();
+  await page.locator("#exData").selectOption("gs2d");
+  await page.locator("#exRun").click();
+  await expect(page.locator("#messageDisplay")).toContainText(
+    "gs2d.json lets Packer write its sprite sheets, not Pixel."
   );
 
   // Forgotten, the start page doesn't list it any more.
@@ -330,29 +321,10 @@ test("a game's folder: its gs2d.json, its work files, and export on save", async
   expect(JSON.parse(await read("gs2d.json"))).toMatchObject({ version: 1, game: "game" });
   await expect(page.locator("#files")).toContainText("No work files yet");
 
-  // A level saved into the game's work files writes the game's level file
+  // A sprite saved into the game's work files writes its sheet, image and clip
   // (opened from the hub's link, the tab works for the game: ?game=).
-  await page.locator("#toolLinks").getByRole("link", { name: "Levels" }).click();
-  await expect(page).toHaveURL(/\/levels\/\?game=game$/);
-  await toolReady(page);
-  await page.locator('[data-command="open"]').click();
-  await page
-    .locator("project-browser")
-    .getByRole("button", { name: /Arcade maze/ })
-    .click();
-  await page.keyboard.press("Control+Shift+s");
-  await expect(page.locator("#statMessage")).toContainText(
-    "Exported to game: assets/levels/classic.level.json"
-  );
-  const level = JSON.parse(await read("assets/levels/classic.level.json")) as {
-    kind: string;
-    grids: Record<string, { values: Record<string, number> }>;
-  };
-  expect(level.kind).toBe("level");
-  expect(level.grids.collision.values).toMatchObject({ wall: 1, no_up: 5 });
-
-  // So does a sprite from Pixel: its sheet, image and clip.
-  await page.goto("./pixel/?game=game");
+  await page.locator("#toolLinks").getByRole("link", { name: "Pixel" }).click();
+  await expect(page).toHaveURL(/\/pixel\/\?game=game$/);
   await toolReady(page);
   await page.keyboard.press("Control+Shift+s");
   await expect(page.locator("#messageDisplay")).toContainText(
@@ -368,10 +340,10 @@ test("a game's folder: its gs2d.json, its work files, and export on save", async
   await page.goto("./?game=game");
   await hubReady(page);
   const files = page.locator(".tree-file");
-  await expect(files).toHaveText([/pacman\.gs2dlevel/, /untitled\.aseprite/]);
-  await files.filter({ hasText: "gs2dlevel" }).dblclick();
+  await expect(files).toHaveText([/untitled\.aseprite/]);
+  await files.dblclick();
   await toolReady(page);
-  await expect(page.locator("#projectName")).toHaveValue("pacman");
+  await expect(page.locator("#spriteName")).toHaveValue("untitled");
 });
 
 test("the hub plays LDtk levels in the running game", async ({ page }) => {
@@ -630,7 +602,7 @@ test("the hub checks a game and starts LDtk levels for it", async ({ page }) => 
   expect(JSON.stringify((await levels())["level_2.ldtk"].defs)).toContain('"door"');
 });
 
-test("Send to: a sprite goes from Pixel to Packer and to Levels", async ({ page }) => {
+test("Send to: a sprite goes from Pixel to Packer", async ({ page }) => {
   await page.goto("./pixel/");
   await toolReady(page);
   await page.locator("#spriteName").fill("hero");
@@ -649,14 +621,10 @@ test("Send to: a sprite goes from Pixel to Packer and to Levels", async ({ page 
     )
   ).toEqual(["hero"]);
 
-  // Back in Pixel (its work came back), the same sprite becomes a tileset in Levels.
+  // Back in Pixel, its work came back.
   await page.goBack();
   await toolReady(page);
   await expect(page.locator("#spriteName")).toHaveValue("hero");
-  await runOption(page, "#sendButton", "levels");
-  await expect(page).toHaveURL(/\/levels\/$/);
-  await toolReady(page);
-  await expect(page.locator("#statMessage")).toContainText('From Pixel: added tileset "hero"');
 
   // Without a game folder, Send to game says what to do.
   await page.goto("./pixel/");
