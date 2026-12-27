@@ -1,5 +1,7 @@
 import { el } from "@gs2d/ui";
 import type { FileHandleLike } from "@gs2d/workspace";
+import { MENU_CLOSED } from "./menu";
+import { openButton, type Opener } from "./opening";
 import {
   kindOf,
   show,
@@ -15,12 +17,6 @@ import {
  * pictures in the middle while the game doesn't run, and the chosen one with
  * its clips, levels and programs on the right.
  */
-
-/** A program a file opens in; the first of a file's is its main one. */
-export interface Opener {
-  name: string;
-  open: () => void;
-}
 
 export interface ListedFile {
   path: string;
@@ -71,6 +67,8 @@ export class FilesPane {
   /** Counts what the details were asked to show, so an older reading of a file ends. */
   private turn = 0;
   private timer: ReturnType<typeof setTimeout> | undefined;
+  /** The details wait for their menu to close before they are drawn anew. */
+  private late = false;
 
   private readonly search: HTMLInputElement;
   private readonly list = el("div", { className: "tree-list" });
@@ -90,6 +88,9 @@ export class FilesPane {
     });
     this.search.setAttribute("aria-label", "Find a file");
     this.search.addEventListener("input", () => this.renderList());
+    this.details.addEventListener(MENU_CLOSED, () => {
+      if (this.late) this.renderDetails();
+    });
     tree.replaceChildren(el("div", { className: "pane-head" }, this.search, newButton), this.list);
   }
 
@@ -150,7 +151,9 @@ export class FilesPane {
   private render(): void {
     this.renderList();
     this.renderGallery();
-    this.renderDetails();
+    // Files change at any time: an open menu isn't taken from under the pointer.
+    this.late = this.details.querySelector(".menu:not([hidden])") !== null;
+    if (!this.late) this.renderDetails();
   }
 
   /** Marks the chosen file in the lists. */
@@ -317,6 +320,7 @@ export class FilesPane {
   // ------------------------------------------------------------------ the chosen file
 
   private renderDetails(): void {
+    this.late = false;
     this.turn++;
     clearTimeout(this.timer);
     const work = this.unsaved.find((u) => u.key === this.chosen);
@@ -373,15 +377,7 @@ export class FilesPane {
         "div",
         { className: "stack" },
         ...(work ? this.unsavedButtons(work).slice(0, 1) : []),
-        ...file.openers.map(({ name, open }, i) => {
-          const button = el("button", {
-            className: `btn${i || work ? "" : " btn-primary"}`,
-            textContent: `Open in ${name}`,
-          });
-          button.setAttribute("aria-label", `Open ${path} in ${name}`);
-          button.addEventListener("click", open);
-          return button;
-        })
+        ...openButton(path, file.openers, work ? "" : "btn-primary")
       ),
       ...(file.levels.length ? [this.levelList(file)] : []),
       clips

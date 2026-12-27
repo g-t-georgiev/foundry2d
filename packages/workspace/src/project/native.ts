@@ -223,15 +223,41 @@ export async function watchFolder(
   return () => removeEventListener("gs2d:changed", heard);
 }
 
-/** Opens a level or drawing in the program this computer has for it. */
-export const openDesign = async (folder: NativeFolder, path: string): Promise<void> => {
+/** A program of this computer. */
+export interface Program {
+  name: string;
+  path: string;
+}
+
+export interface Programs {
+  /** What the system opens these files with. */
+  default: Program | null;
+  others: Program[];
+}
+
+/** The programs this computer has for a kind of design file, e.g. `aseprite`. */
+export const designPrograms = (extension: string): Promise<Programs> =>
+  call<Programs>("design_programs", { extension });
+
+/** Asks the user for a program, which files may then open in; `null` when they pick none. */
+export const pickProgram = (): Promise<Program | null> => call<Program | null>("pick_program");
+
+/**
+ * Opens a level or drawing in the program this computer has for it, or in
+ * `program` (its path): one of `designPrograms`, or one the user picked.
+ */
+export const openDesign = async (
+  folder: NativeFolder,
+  path: string,
+  program: string | null = null
+): Promise<void> => {
   const separator = folder.path.includes("\\") ? "\\" : "/";
-  await call("open_design", { path: [folder.path, ...path.split("/")].join(separator) });
+  await call("open_design", { path: [folder.path, ...path.split("/")].join(separator), program });
 };
 
 /** The same for a file the app gave the page, e.g. a recent one. */
-export const openDesignFile = (file: NativeFile): Promise<null> =>
-  call<null>("open_design", { path: file.path });
+export const openDesignFile = (file: NativeFile, program: string | null = null): Promise<null> =>
+  call<null>("open_design", { path: file.path, program });
 
 /** Saved work a tool has open: a recent file or a library project, by its id. */
 export type OpenWork = { recent: string } | { project: string };

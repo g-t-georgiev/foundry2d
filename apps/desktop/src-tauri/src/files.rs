@@ -10,15 +10,11 @@ use std::time::UNIX_EPOCH;
 use percent_encoding::percent_decode_str;
 use serde::{Deserialize, Serialize};
 use tauri::ipc::{InvokeBody, Request, Response};
-use tauri::{AppHandle, State, WebviewWindow};
+use tauri::{State, WebviewWindow};
 use tauri_plugin_dialog::{DialogExt, FileDialogBuilder, FilePath};
-use tauri_plugin_opener::OpenerExt;
 
 use crate::access::{Access, FileError, Result};
 use crate::session::STUDIO_FOLDER;
-
-/// The files the studio opens in other programs; never a program or a script.
-const DESIGN_FILES: [&str; 3] = ["ldtk", "aseprite", "ase"];
 
 #[derive(Clone, Debug, Serialize)]
 pub struct Entry {
@@ -94,6 +90,17 @@ fn answered() -> Option<PathBuf> {
 
 fn picked(chosen: Option<FilePath>) -> Option<PathBuf> {
     chosen.and_then(|path| path.into_path().ok())
+}
+
+/// Asks for one file, which the pages don't get to read.
+pub fn pick_one(window: &WebviewWindow, what: &str, endings: &[&str]) -> Option<PathBuf> {
+    answered().or_else(|| {
+        let mut dialog = window.dialog().file().set_parent(window);
+        if !endings.is_empty() {
+            dialog = dialog.add_filter(what, endings);
+        }
+        picked(dialog.blocking_pick_file())
+    })
 }
 
 #[tauri::command(async)]
@@ -253,33 +260,6 @@ pub fn entry_in(
         ));
     }
     Ok(entry)
-}
-
-/// Opens a level or a drawing in the program the system has for it.
-#[tauri::command(async)]
-pub fn open_design(app: AppHandle, access: State<Access>, path: String) -> Result<()> {
-    let path = access.check(&path)?;
-    let extension = path
-        .extension()
-        .map(|e| e.to_string_lossy().to_lowercase())
-        .unwrap_or_default();
-    if !DESIGN_FILES.contains(&extension.as_str()) || !path.is_file() {
-        return Err(FileError::new(
-            "NotAllowedError",
-            "Only .ldtk, .aseprite and .ase files open in other programs.",
-        ));
-    }
-    if cfg!(debug_assertions) && std::env::var_os("GS2D_TEST_PICK").is_some() {
-        return Ok(()); // the tests start no other programs
-    }
-    app.opener()
-        .open_path(path.to_string_lossy(), None::<&str>)
-        .map_err(|_| {
-            FileError::new(
-                "NotFoundError",
-                format!("No program on this computer opens .{extension} files."),
-            )
-        })
 }
 
 #[cfg(test)]

@@ -209,6 +209,8 @@ test("storage: what it keeps is said, and unused images can be removed", async (
   await hubReady(page);
   await page.getByRole("button", { name: "Settings" }).click();
   await expect(page.locator("#storageUsage")).toContainText("used");
+  // A browser starts no programs, so there is nothing to choose.
+  await expect(page.locator("#programsSection")).toBeHidden();
   await page.getByRole("button", { name: "Remove unused images" }).click();
   await expect(page.locator("#storageMessage")).toHaveText("Every stored image is in use.");
 });
@@ -517,7 +519,7 @@ test("the hub plays LDtk levels in the running game", async ({ page }) => {
 
   // Nothing starts Aseprite from a browser: Pixel opens the drawing.
   await files.filter({ hasText: "hero.aseprite" }).click();
-  await details.getByRole("button", { name: "Open art/hero.aseprite in Pixel" }).click();
+  await details.getByRole("button", { name: "Open (Pixel)" }).click();
   await toolReady(page);
   await expect(page.locator("#spriteName")).toHaveValue("hero");
   await expect(page.locator("#fileDisplay")).toHaveText("hero.aseprite");

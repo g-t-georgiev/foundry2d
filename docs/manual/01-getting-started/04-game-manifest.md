@@ -17,7 +17,7 @@ An open game fills the window: its files on the left, the game in the middle, th
 
 - **The files** are those under the game's `workFiles` folder (`.gs2dsprite`, `.gs2dlevel`, `.gs2dpack`, and Aseprite's `.aseprite` and `.ase`), and the LDtk projects of a game that reads them. Unsaved work comes first. A yellow dot marks a file with unsaved changes, a red one a file with a problem. **Find a file** shortens the list.
 - **New…** starts a sprite or a pack, and a level file (see [Levels in LDtk](#levels-in-ldtk)).
-- **The chosen file** shows its picture. A drawing plays its clips; click one to see it. A level file lists its levels. There is a button for each program that opens the file: a drawing has **Open in Aseprite** and **Open in Pixel**. A double-click on a file does what its first button does.
+- **The chosen file** shows its picture. A drawing plays its clips; click one to see it. A level file lists its levels. **Open** names the program the file opens in, as a double-click does; for a drawing, its arrow has other programs for one time, and you can [choose the default](02-projects-and-files.md#default-programs).
 - **In the middle** are pictures of the levels, drawings and packs until the game shows there (see [The dev server](#the-dev-server)).
 - **Changes** lists the work files and assets that change on disk, and which of them the running game was told about.
 - **Problems** is the check of the game's files: every asset against its contract and what the game needs, and the clips in its Aseprite drawings. It names what is wrong with its file, and which clips are drawn but not packed yet, or nowhere. It runs again when files change, or with **Check again**; `vp run game:check -- <game folder>` in the studio's folder does the same in a terminal.

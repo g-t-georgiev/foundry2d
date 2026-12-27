@@ -33,6 +33,7 @@ import {
   writeGameFiles,
   type DirectoryHandleLike,
   type FileHandleLike,
+  type OpenTarget,
   type GameInfo,
   type ToolId,
   addressGameId,
@@ -46,7 +47,8 @@ import {
   TOOL_FILES,
   withGame,
 } from "@gs2d/workspace";
-import { FilesPane, type ListedFile, type Opener, type UnsavedWork } from "./files";
+import { FilesPane, type ListedFile, type UnsavedWork } from "./files";
+import type { Opener } from "./opening";
 import { withMenu, type MenuEntry } from "./menu";
 import { kindOf, levelFacts, Pictures } from "./pictures";
 import { answers, PreviewPane } from "./preview";
@@ -195,6 +197,8 @@ export interface GameHost {
   changed: () => void;
   /** What "New…" offers from the tools. */
   newWork: () => readonly MenuEntry[];
+  /** What a file opens in, its main one first. */
+  programsFor: (name: string, native: boolean) => OpenTarget[];
 }
 
 /** How often the shown output of a running dev server is read again, in ms. */
@@ -302,13 +306,13 @@ export class GameView {
         ],
       });
       if (!handle?.getFile) return;
-      const program = desktopToolFor(handle.name);
-      const tool = toolForFile(handle.name);
-      if (program && handle instanceof NativeFile) {
-        this.host.say(`Opening ${handle.name} in ${program}.`);
-        await openDesignFile(handle);
-      } else if (tool) await this.openIn(tool, handle);
-      else this.host.say(`${handle.name} isn't a Game Studio 2D work file.`);
+      const native = handle instanceof NativeFile;
+      const [target] = this.host.programsFor(handle.name, native);
+      if (target && "tool" in target) await this.openIn(target.tool, handle);
+      else if (target && native) {
+        this.host.say(`Opening ${handle.name} in ${target.name}.`);
+        await openDesignFile(handle, target.path);
+      } else this.host.say(`${handle.name} isn't a Game Studio 2D work file.`);
     } catch (error) {
       if ((error as Error).name !== "AbortError") this.host.say((error as Error).message);
     }
@@ -591,23 +595,16 @@ export class GameView {
 
   /** The programs a file opens in, its main one first. */
   private openersOf(dir: DirectoryHandleLike, path: string, handle: FileHandleLike): Opener[] {
-    const own = toolForFile(handle.name);
-    const program = desktopToolFor(handle.name);
-    return [
-      // A drawing opens in Aseprite where something can start it, else in Pixel.
-      ...(program && (!own || isNativeFolder(dir))
-        ? [
-            {
-              name: program,
-              open: () => {
-                this.say(`Opening ${path}…`);
-                void openInDesktop(dir, path, program).then((message) => this.say(message));
-              },
-            },
-          ]
-        : []),
-      ...(own ? [{ name: TOOL_NAMES[own], open: () => void this.openIn(own, handle) }] : []),
-    ];
+    return this.host.programsFor(handle.name, isNativeFolder(dir)).map((target) => ({
+      name: target.name,
+      open: () => {
+        if ("tool" in target) return void this.openIn(target.tool, handle);
+        this.say(`Opening ${path}…`);
+        void openInDesktop(dir, path, target.name, target.path).then((message) =>
+          this.say(message)
+        );
+      },
+    }));
   }
 
   private stopWatching: () => void = () => undefined;
@@ -638,8 +635,8 @@ export class GameView {
     }
   }
 
-  /** Files changed: the lists and the check follow. */
-  private refresh(): void {
+  /** Files changed, or what opens them: the lists and the check follow. */
+  refresh(): void {
     if (this.game?.manifest) void this.showWorkFiles(false);
   }
 

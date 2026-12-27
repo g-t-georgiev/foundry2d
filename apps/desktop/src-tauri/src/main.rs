@@ -8,6 +8,7 @@
 mod access;
 mod files;
 mod launch;
+mod programs;
 mod server;
 mod session;
 mod target;
@@ -80,7 +81,9 @@ fn main() {
             files::list_folder,
             files::remove_own,
             files::entry_in,
-            files::open_design,
+            programs::design_programs,
+            programs::pick_program,
+            programs::open_design,
             watch::watch_folder,
             server::server_status,
             server::server_start,

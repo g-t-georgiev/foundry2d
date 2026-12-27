@@ -45,6 +45,8 @@ struct Granted {
     files: Vec<PathBuf>,
     /// Game folders whose dev server the user agreed to run, with the command.
     run: Vec<(PathBuf, String)>,
+    /// Programs the user picked to open files with.
+    programs: Vec<PathBuf>,
 }
 
 pub struct Access {
@@ -140,6 +142,22 @@ impl Access {
         granted.run.push((folder.into(), command.into()));
         self.save(&granted);
     }
+
+    pub fn may_use(&self, program: &Path) -> bool {
+        let granted = self.granted.lock().unwrap();
+        granted.programs.iter().any(|p| p == program)
+    }
+
+    /// Lets files open in a program the user picked. The pages still can't read it.
+    pub fn allow_program(&self, program: &Path) -> Result<PathBuf> {
+        let program = real(program)?;
+        let mut granted = self.granted.lock().unwrap();
+        if !granted.programs.contains(&program) {
+            granted.programs.push(program.clone());
+            self.save(&granted);
+        }
+        Ok(program)
+    }
 }
 
 #[cfg(test)]
@@ -174,9 +192,16 @@ mod tests {
         assert_eq!(name("game/no/such.png"), Some("NotFoundError"));
         assert_eq!(access.check("game").unwrap_err().name, "TypeError");
 
+        // A picked program opens files, and isn't one to read.
+        let program = access.allow_program(&root.join("secret.txt")).unwrap();
+        assert!(access.may_use(&program));
+        assert!(!access.may_use(&root.join("one.png")));
+        assert_eq!(name("secret.txt"), Some("NotAllowedError"));
+
         // Kept for the next start.
         let again = Access::load(root.join("data/granted.json"));
         assert!(again.check(root.join("game/art").to_str().unwrap()).is_ok());
+        assert!(again.may_use(&program));
     }
 
     #[cfg(unix)]
