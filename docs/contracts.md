@@ -11,7 +11,7 @@ Status: **version 1**, written by the tools and read by the pilot game since Pha
 | `spritesheet` | Pixel, Packer    | One image and its named sprites (rectangle, trim, rotation, pivot).             |
 | `animation`   | Pixel, Packer    | Optional: named clips over one sheet's sprites, with durations in ms or frames. |
 | `level`       | LDtk (version 2) | Value grids with names for their values, tile layers, entities, level fields.   |
-| `sound`       | Sound (Phase 14) | The `SoundAsset` contract of the game's `SoundEngine`.                          |
+| `sound`       | Sound            | Notes for a game's sound engine (`SoundAsset`); or an audio file instead.       |
 
 ### `spritesheet`
 
@@ -190,7 +190,7 @@ As in the engines (PixiJS's `animations`, Phaser's `generateFrameNames` with `fr
 
 - `contracts`: the kinds and versions the game reads; the studio writes nothing else.
 - `assets`: per kind, a folder relative to the game's, or `{ dir, file, tools }`: `file` is the name with `{id}` (defaults `{id}.sheet.json`, `{id}.animation.json`, `{id}.level.json` (`{id}.ldtk` for level version 2), `{id}.sound.json`) and `tools` the tools that may write it (`pixel`, `packer`, `levels`, `sound`; by default every tool that can: Levels writes its tilesets as sheets).
-- `workFiles`: where the tools keep their work files (`.aseprite`, `.gs2dpack`…) in the game's repository.
+- `workFiles`: where the tools keep their work files (`.aseprite`, `.gs2dpack`, `.gs2dsound`…) in the game's repository.
 - `requires`: the animation clips the game asks for (from the sheets' frame names and any animation files, see [Clips from frame names](#clips-from-frame-names-decided-2026-11-28); the game may draw the rest itself), and for levels the grids with their value names and the entity types a level may hold.
 - In `@gs2d/contracts`: `validateManifest` lists every problem; `assetPlace` and `assetPath` give where an asset goes; `assetProblems(manifest, asset, tool)` says why a tool shouldn't write it (kind not read, another tool's job, sound features, a level's missing grids, values or unknown entity types); `missingClips` lists the clips no animation gives yet.
 - In the studio: the hub keeps the games opened (the storage's `games` store) and shows them checked; Pixel and Packer add the game's note to their Game Studio 2D exports. With a game folder open (12.3), work files saved inside it export on save: the tools write the game-ready files where the manifest says (see the manual's "Your game's gs2d.json").
@@ -251,6 +251,7 @@ The pilot is called **Nombit** (since 2026-12-27; "Arcade Maze Lab" before, and 
 `sound` is **Sound DSP Studio's `SoundAsset`**, a superset of the pilot game's, now kept in `@gs2d/contracts` (`sound.ts`, copied without the playback parts). Its files keep their own `kind`: `sequence` or `loop`.
 
 - **Optional features:** `harmonicWaves`, per-event `envelope` and noise tracks (`kind: "noise"`). A game lists the ones its engine plays in `gs2d.json` (`"sound": { "version": 1, "features": ["envelope"] }`); `soundProblems` tells a tool before it writes a sound the game can't play. The validator refuses unknown keys, so nothing is silently ignored.
+- **Audio files instead:** a game that plays recordings, or has no engine for notes, lists the files it reads in `formats`, the best one first: `"sound": { "version": 1, "features": [], "formats": ["wav", "json"] }` (`json`, `wav`, `ogg`, `mp3`; without it, `json`). They go where the kind goes, named `{id}.wav` and so on (`soundPath`). Sound writes `json` and `wav`; a sound whose notes the engine can't play goes out as audio when the game reads that too. The game check looks for the files the game reads.
 - **Changes:** within version 1 the contract only gains optional fields; a change that breaks existing files is version 2, and a game keeps reading the versions it declares.
 - **Checked:** all 15 sounds the pilot game ships pass the contract, and use none of the optional features.
 - **The copies:** the game and Sound DSP Studio keep their copies (and their hand-written `sound-asset.schema.json`, which describes neither addition) until they can use the package; they then follow this contract rather than each other.
