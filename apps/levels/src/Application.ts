@@ -346,6 +346,7 @@ export default class Application {
     // snapshot that startup() is about to restore.
     this.session.refresh();
     this.ready = this.files.startup();
+    this.files.followFile();
     this.mountGame(document.querySelector("#projectName")!, "#exportButton");
   }
 

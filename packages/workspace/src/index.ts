@@ -7,6 +7,7 @@ export * from "./scenes/GridDocumentScene";
 export * from "./project/files";
 export * from "./project/ProjectSession";
 export * from "./project/ProjectFiles";
+export * from "./project/recoveryKeys";
 export * from "./project/templates";
 export * from "./project/tools";
 export * from "./project/editorState";

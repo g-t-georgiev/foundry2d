@@ -78,17 +78,18 @@ export interface ProjectFilesOptions<Project> {
 
 /**
  * What the address asks a tool to open, e.g. from the studio's hub:
- * `?project=<library id>`, `?recent=<recent file id>` or `?new=<template id>`.
+ * `?project=<library id>`, `?recent=<recent file id>`, `?new=<template id>` or
+ * `?aside=<id>`, unsaved work that was set aside.
  */
 export interface EntryRequest {
-  kind: "project" | "recent" | "new";
+  kind: "project" | "recent" | "new" | "aside";
   id: string;
 }
 
 /** The request in a query string, or `null`. */
 export function readEntry(search: string): EntryRequest | null {
   const params = new URLSearchParams(search);
-  for (const kind of ["project", "recent", "new"] as const) {
+  for (const kind of ["project", "recent", "new", "aside"] as const) {
     const id = params.get(kind);
     if (id) return { kind, id };
   }
@@ -99,7 +100,7 @@ export function readEntry(search: string): EntryRequest | null {
 function forgetEntry(): void {
   if (typeof location === "undefined" || typeof history === "undefined") return;
   const params = new URLSearchParams(location.search);
-  for (const kind of ["project", "recent", "new", "handoff"]) params.delete(kind);
+  for (const kind of ["project", "recent", "new", "aside", "handoff"]) params.delete(kind);
   const query = params.toString();
   history.replaceState(
     history.state,
@@ -162,6 +163,66 @@ export class ProjectFiles<Project> {
     return !this.session.state.dirty || this.confirm(`${action}? Unsaved changes will be lost.`);
   }
 
+  // ------------------------------------------------------------------ changed by others
+
+  /** A change that was seen once: it is acted on when it is still the same, so written whole. */
+  private change: string | null = null;
+  /** The change the user was told about. */
+  private toldChange: string | null = null;
+
+  /**
+   * Follows the open file while other programs save it (a drawing that is
+   * open in Aseprite too). Returns a function that stops.
+   */
+  followFile(interval = 1500): () => void {
+    let looking = false;
+    const look = () => {
+      if (looking || !this.started) return;
+      looking = true;
+      void this.takeFileChange().finally(() => (looking = false));
+    };
+    const timer = setInterval(look, interval);
+    return () => clearInterval(timer);
+  }
+
+  /** Reads the open file again when it changed; with unsaved work, only says so. */
+  async takeFileChange(): Promise<void> {
+    const handle = this.session.fileHandle;
+    // In a browser, looking must not ask for permission.
+    if (handle?.queryPermission && (await handle.queryPermission({ mode: "read" })) !== "granted") {
+      return;
+    }
+    const change = await this.session.fileChange();
+    const settled = change !== null && change === this.change;
+    this.change = change;
+    if (!handle || !settled) return;
+    if (this.session.state.dirty) {
+      if (this.toldChange === change) return;
+      this.toldChange = change;
+      this.options.notify(
+        `${handle.name} was changed by another program. Your unsaved changes are still here; Save asks first.`,
+        10_000
+      );
+      return;
+    }
+    try {
+      const opened = await this.session.readHandle(handle);
+      // Something was drawn or opened meanwhile.
+      if (this.session.state.dirty || this.session.fileHandle !== handle) return;
+      await this.adopt(opened, handle);
+      if (this.session.fileHandle === handle) {
+        this.options.notify(`${handle.name} was changed by another program: opened again`, 5000);
+      }
+    } catch (error) {
+      if (this.toldChange === change) return;
+      this.toldChange = change;
+      this.options.notify(
+        `${handle.name} was changed by another program, and can't be read: ${(error as Error).message}`,
+        8000
+      );
+    }
+  }
+
   private get openAction(): string {
     return `Open another ${this.options.noun.one}`;
   }
@@ -189,7 +250,10 @@ export class ProjectFiles<Project> {
   private async adopt(opened: OpenedProject, handle: FileHandleLike | null): Promise<void> {
     const losses = this.options.losses?.(opened) ?? [];
     this.options.load(this.options.parse(opened));
-    await this.session.adoptFile(opened.name, handle, { copyOnly: losses.length > 0 });
+    await this.session.adoptFile(opened.name, handle, {
+      copyOnly: losses.length > 0,
+      stamp: opened.stamp,
+    });
     const name = handle?.name ?? opened.name;
     this.options.notify(losses.length ? `Opened a copy of ${name}` : `Opened ${name}`);
     this.options.startScreen.close();
@@ -264,6 +328,16 @@ export class ProjectFiles<Project> {
   /** Ctrl+S: saves to the studio library and, if bound, back to the file. */
   async save(): Promise<void> {
     try {
+      const changed = (await this.session.fileChange()) !== null && this.session.state.fileName;
+      if (
+        changed &&
+        !this.confirm(
+          `${changed} was changed by another program since you opened it. Replace it with your version?`
+        )
+      ) {
+        this.options.notify(`Not saved. "Save as file" keeps both versions.`, 6000);
+        return;
+      }
       await this.session.save();
       const { fileName, copyOf } = this.session.state;
       const saved = fileName
@@ -352,17 +426,23 @@ export class ProjectFiles<Project> {
   /**
    * Restores unsaved work from the last session; otherwise the tool starts
    * with a new blank project. Work started before storage answered is never
-   * replaced. What the address asks for (`entry`, see `readEntry`) comes last, asking first when there is
-   * unsaved work. The start screen never opens by itself (roadmap item 45):
+   * replaced. When the address asks for something (`entry`, see `readEntry`),
+   * that opens instead and the unsaved work is set aside: the studio's start
+   * page lists it under Continue. The start screen never opens by itself (roadmap item 45):
    * saved work is on the studio's hub and in Open (Ctrl+O).
    */
   async startup(entry: EntryRequest | null = entryFromAddress()): Promise<void> {
     const handoff = typeof location !== "undefined" && asksForHandoff(location.search);
+    let kept = false;
     try {
+      kept = await this.makeRoom(entry);
       await this.restoreUnsaved();
     } finally {
       this.started = true;
       if (entry) await this.openEntry(entry);
+      if (kept) {
+        this.options.notify("Your unsaved work is kept: see Continue on the start page", 6000);
+      }
       if (entry || handoff) forgetEntry();
       if (this.options.receiveFiles) {
         if (handoff) await this.receiveWaiting();
@@ -423,11 +503,26 @@ export class ProjectFiles<Project> {
     }
   }
 
-  /** Opens what the address asked for. */
+  /** Sets unsaved work aside for what the address asks for; says whether it did. */
+  private async makeRoom(entry: EntryRequest | null): Promise<boolean> {
+    if (!entry) return false;
+    try {
+      if (entry.kind !== "aside") return await this.session.setAside();
+      if (!(await this.session.bringBack(entry.id))) {
+        this.options.notify("That unsaved work is no longer there.", 4000);
+      }
+    } catch (error) {
+      // It is restored then, and opening something else asks first.
+      console.warn("Unsaved work could not be set aside", error);
+    }
+    return false;
+  }
+
+  /** Opens what the address asked for; work set aside is restored already. */
   private async openEntry(entry: EntryRequest): Promise<void> {
     if (entry.kind === "new") this.newFromTemplate(entry.id);
     else if (entry.kind === "project") await this.openLibrary(entry.id);
-    else await this.openRecent(entry.id);
+    else if (entry.kind === "recent") await this.openRecent(entry.id);
   }
 
   /** Unsaved work from the last session comes back, unless work started before storage answered. */

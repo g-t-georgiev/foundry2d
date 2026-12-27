@@ -230,6 +230,7 @@ export default class Application {
     this.load({ name: DEFAULT_NAME, settings: { ...DEFAULT_SETTINGS }, images: [] });
     this.session.refresh();
     this.ready = this.files.startup();
+    this.files.followFile();
     this.mountGame(document.querySelector("#projectName")!, "#exportButton");
   }
 

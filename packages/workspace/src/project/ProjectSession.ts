@@ -11,6 +11,7 @@ import {
   type FileTypeSpec,
 } from "./files";
 import { gameWindows, isNative, type OpenWork } from "./native";
+import { asideKey, tellUnsavedChanged } from "./recoveryKeys";
 
 export interface ProjectSessionOptions {
   /** Editor id used to partition the library, e.g. "pixel" or "level". */
@@ -65,6 +66,8 @@ export interface OpenedProject {
   json: unknown;
   /** File name without extension (for files) or the library name. */
   name: string;
+  /** The date of the file it was read from, for `adoptFile`. */
+  stamp?: string;
 }
 
 export interface RecoverySnapshot {
@@ -73,7 +76,19 @@ export interface RecoverySnapshot {
   recentId: string | null;
   /** See `SessionState.copyOf`. */
   copyOf?: string | null;
+  /** The bound file's date when the tool last read or wrote it. */
+  fileStamp?: string | null;
   data: unknown;
+}
+
+/** A file's date, or `null` when it is gone or may not be read. */
+async function stampOf(handle: FileHandleLike): Promise<string | null> {
+  try {
+    if (handle.stampNow) return await handle.stampNow();
+    return String((await handle.getFile()).lastModified);
+  } catch {
+    return null;
+  }
 }
 
 /** How much older than its library copy a file may look, in ms: file systems round times. */
@@ -100,6 +115,8 @@ export class ProjectSession {
   private libraryId: string | null = null;
   private handle: FileHandleLike | null = null;
   private fileName: string | null = null;
+  /** The file's date when it was last read or written here. */
+  private fileStamp: string | null = null;
   private recentId: string | null = null;
   /** The file this is a copy of, never to be written; its name outlives the handle. */
   private original: FileHandleLike | null = null;
@@ -112,6 +129,8 @@ export class ProjectSession {
   private recoveryTimer: ReturnType<typeof setTimeout> | null = null;
   /** Bumped per snapshot and on clearing: a slow older snapshot must not land last. */
   private recoveryRun = 0;
+  /** Whether the other windows know that there is unsaved work here. */
+  private toldUnsaved = false;
   private readonly recoveryKey: string;
   private readonly encoder = new TextEncoder();
   private readonly decoder = new TextDecoder();
@@ -137,6 +156,17 @@ export class ProjectSession {
   /** The file the project is bound to, if any. */
   get fileHandle(): FileHandleLike | null {
     return this.handle;
+  }
+
+  /**
+   * The bound file's new date when another program changed it since
+   * it was last read or written here; `null` when it is as it was, or gone.
+   */
+  async fileChange(): Promise<string | null> {
+    const { handle } = this;
+    if (!handle || this.fileStamp === null) return null;
+    const now = await stampOf(handle);
+    return this.handle === handle && now !== this.fileStamp ? now : null;
   }
 
   /** The game this window works for, or `null` when detached. */
@@ -211,6 +241,7 @@ export class ProjectSession {
         throw new Error("Permission to write the file was denied.");
       }
       await writeFileHandle(this.handle, await this.encode(json, this.handle.name));
+      this.fileStamp = await stampOf(this.handle);
       await this.touchRecent(this.handle);
     }
     this.dirty = false;
@@ -247,6 +278,7 @@ export class ProjectSession {
       await writeFileHandle(handle, content);
       this.handle = handle;
       this.fileName = handle.name;
+      this.fileStamp = await stampOf(handle);
       await this.touchRecent(handle);
     } else {
       const blob =
@@ -349,6 +381,7 @@ export class ProjectSession {
       json,
       name: stripFileExtension(picked.file.name, this.options.fileType),
       handle: picked.handle,
+      stamp: String(picked.file.lastModified),
     };
   }
 
@@ -356,7 +389,8 @@ export class ProjectSession {
   async readHandle(handle: FileHandleLike): Promise<OpenedProject & { handle: FileHandleLike }> {
     const file = await handle.getFile();
     const json = await this.decode(file);
-    return { json, name: stripFileExtension(file.name, this.options.fileType), handle };
+    const name = stripFileExtension(file.name, this.options.fileType);
+    return { json, name, handle, stamp: String(file.lastModified) };
   }
 
   /**
@@ -366,20 +400,23 @@ export class ProjectSession {
   async adoptFile(
     name: string,
     handle: FileHandleLike | null,
-    { copyOnly = false }: { copyOnly?: boolean } = {}
+    { copyOnly = false, stamp }: { copyOnly?: boolean; stamp?: string } = {}
   ): Promise<void> {
     this.libraryId = null;
     this.handle = copyOnly ? null : handle;
     this.fileName = copyOnly ? null : (handle?.name ?? name);
+    this.fileStamp = null;
     this.setOriginal(copyOnly ? handle : null, copyOnly ? (handle?.name ?? name) : null);
     this.recentId = null;
     this.dirty = false;
     if (handle && copyOnly) await this.touchRecent(handle);
     else if (handle) {
+      const read = stamp ?? (await stampOf(handle));
       const id = await this.libraryCopyOf(handle);
       // Unless something else was opened meanwhile.
       if (this.handle === handle) {
         this.libraryId = id;
+        this.fileStamp = read;
         await this.touchRecent(handle);
       }
     }
@@ -419,6 +456,7 @@ export class ProjectSession {
       json: await this.decode(file),
       name: stripFileExtension(file.name, this.options.fileType),
       handle,
+      stamp: String(file.lastModified),
     };
   }
 
@@ -488,11 +526,14 @@ export class ProjectSession {
         fileName: this.fileName,
         recentId: this.recentId,
         copyOf: this.copyOf,
+        fileStamp: this.fileStamp,
         data: (await this.options.toStored?.(json)) ?? json,
       };
       if (run !== this.recoveryRun) return;
       const bytes = this.encoder.encode(JSON.stringify(snapshot));
       await this.options.storage.recovery.saveRecovery(this.recoveryKey, bytes);
+      if (!this.toldUnsaved) tellUnsavedChanged();
+      this.toldUnsaved = true;
     } catch (error) {
       console.warn("Recovery snapshot failed", error);
     }
@@ -520,6 +561,7 @@ export class ProjectSession {
     this.libraryId = snapshot.libraryId;
     this.fileName = snapshot.fileName;
     this.recentId = snapshot.recentId;
+    this.fileStamp = snapshot.fileStamp ?? null;
     this.handle = null;
     this.setOriginal(null);
     if (snapshot.recentId) {
@@ -544,9 +586,43 @@ export class ProjectSession {
     this.recoveryTimer = null;
     try {
       await this.options.storage.recovery.clearRecovery(this.recoveryKey);
+      this.toldUnsaved = false;
+      tellUnsavedChanged();
     } catch (error) {
       console.warn("Could not clear recovery snapshot", error);
     }
+  }
+
+  /**
+   * Sets the last session's unsaved work aside, so that something else can
+   * open: it keeps a place of its own, which `bringBack` opens again. Says
+   * whether there was any.
+   */
+  async setAside(): Promise<boolean> {
+    const { recovery } = this.options.storage;
+    const bytes = await recovery.loadRecovery(this.recoveryKey);
+    if (!bytes) return false;
+    // Written before the first place is emptied: a failure loses nothing.
+    await recovery.saveRecovery(asideKey(this.recoveryKey, newId()), bytes);
+    await recovery.clearRecovery(this.recoveryKey);
+    tellUnsavedChanged();
+    return true;
+  }
+
+  /**
+   * Makes work that was set aside the unsaved work `loadRecovery` finds,
+   * setting aside what was there. Says whether it still exists.
+   */
+  async bringBack(id: string): Promise<boolean> {
+    const { recovery } = this.options.storage;
+    const key = asideKey(this.recoveryKey, id);
+    const bytes = await recovery.loadRecovery(key);
+    if (!bytes) return false;
+    await this.setAside();
+    await recovery.saveRecovery(this.recoveryKey, bytes);
+    await recovery.clearRecovery(key);
+    tellUnsavedChanged();
+    return true;
   }
 
   // ------------------------------------------------------------------ window

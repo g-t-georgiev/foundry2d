@@ -6,9 +6,10 @@ import { createServer, type AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import process from "node:process";
-import { chromium, expect, test, type Browser, type Page } from "@playwright/test";
+import { chromium, expect, test, type Browser, type Dialog, type Page } from "@playwright/test";
 import { createServer as createDevServer } from "vite-plus";
 import { ldtkText, starterLdtk } from "../../packages/contracts/src/ldtkStarter";
+import { readAseprite, readAsepriteLayers, writeAseprite } from "../../packages/formats/src";
 import { gs2dStudioLink } from "../../packages/workspace/vite/studioLink";
 import { runOption } from "../helpers";
 
@@ -28,8 +29,8 @@ const freePort = () =>
     });
   });
 
-/** Starts the studio, its storage in a folder of the test's own. */
-async function start(...args: string[]): Promise<Page> {
+/** Starts the app, its storage in a folder of the test's own. */
+async function launch(...args: string[]): Promise<void> {
   const port = await freePort();
   app = spawn(EXE, args, {
     env: {
@@ -44,17 +45,23 @@ async function start(...args: string[]): Promise<Page> {
   await expect(async () => {
     browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`, { timeout: 5_000 });
   }).toPass({ timeout: 20_000 });
+}
+
+/** Starts the app and waits for its start window. */
+async function start(): Promise<Page> {
+  await launch();
   const hub = await windowAt(/localhost\/$/);
   // The welcome tours cover the page the first time.
-  await hub.evaluate(() => {
-    for (const app of ["studio", "pixel", "packer", "docs"]) {
-      localStorage.setItem(`gs2d.tours.${app}`, JSON.stringify(["intro"]));
-    }
-  });
-  // A tool opening at the same time (a file the studio is started with) cancels a reload.
-  await expect(() => hub.reload()).toPass({ timeout: 10_000 });
+  await hub.evaluate(skipTours);
+  await hub.reload();
   return hub;
 }
+
+const skipTours = () => {
+  for (const app of ["studio", "pixel", "levels", "packer", "docs"]) {
+    localStorage.setItem(`gs2d.tours.${app}`, JSON.stringify(["intro"]));
+  }
+};
 
 /** What the system's dialogs answer from now on. */
 const answer = (path: string) => writeFileSync(join(data, "pick"), path);
@@ -72,6 +79,9 @@ async function windowAt(address: RegExp): Promise<Page> {
 }
 
 const toolReady = (page: Page) => page.waitForFunction(() => "foundry" in window);
+
+const at = (tool: string, id: string) => new RegExp(`/${tool}/.*game=${id}`);
+const count = (address: RegExp) => pages().filter((p) => address.test(p.url())).length;
 
 /** Asks a window to close, as its ✕ does. */
 const close = (page: Page) =>
@@ -134,6 +144,58 @@ test("tools open in windows of their own, once each", async () => {
   await expect(pixel.locator("#spriteName")).toHaveValue("hero");
   await pixel.locator("#sendButton button").first().click();
   await expect(pixel.locator("#messageDisplay")).toContainText("Sent to Packer");
+});
+
+test("opening something else keeps the unsaved work, which Continue brings back", async () => {
+  writeFileSync(join(game, "gs2d.json"), manifest("http://localhost:4998"));
+  writeFileSync(join(game, "art/hero.aseprite"), readFileSync(plain));
+  const hub = await start();
+  await openGame(hub);
+  await hub.locator("#toolLinks").getByRole("link", { name: "Pixel" }).click();
+  let pixel = await windowAt(at("pixel", "desk"));
+  await toolReady(pixel);
+  await pixel.locator("#spriteName").fill("never saved");
+  await pixel.locator("#spriteName").press("Enter");
+  await close(pixel);
+  await expect.poll(() => pages().filter((p) => p.url().includes("/pixel/")).length).toBe(0);
+
+  // Another drawing, only looked at.
+  const asked: string[] = [];
+  const listen = (dialog: Dialog) => {
+    asked.push(dialog.message());
+    void dialog.accept();
+  };
+  browser.contexts()[0].on("dialog", listen);
+  await hub.getByRole("button", { name: "Open art/hero.aseprite in Pixel" }).click();
+  pixel = await windowAt(at("pixel", "desk"));
+  await toolReady(pixel);
+  await expect(pixel.locator("#spriteName")).toHaveValue("hero");
+  await close(pixel);
+  await expect.poll(() => pages().filter((p) => p.url().includes("/pixel/")).length).toBe(0);
+
+  expect(asked).toEqual([]);
+  browser.contexts()[0].off("dialog", listen);
+  await hub.locator("#continueList .card", { hasText: "never saved" }).click();
+  pixel = await windowAt(at("pixel", "desk"));
+  await toolReady(pixel);
+  await expect(pixel.locator("#spriteName")).toHaveValue("never saved");
+
+  // A drawing among the recent files can go to Aseprite too.
+  await hub.reload();
+  await hub.getByRole("button", { name: "Open hero.aseprite in Aseprite" }).click();
+  await expect(hub.locator("#recentMessage")).toHaveText("Opening hero.aseprite in Aseprite.");
+
+  // Its card is the only one, and goes when it is removed.
+  await close(pixel);
+  await expect.poll(() => pages().filter((p) => p.url().includes("/pixel/")).length).toBe(0);
+  await expect(hub.locator("#continueList .card")).toHaveCount(1);
+  const remove = hub.getByRole("button", { name: 'Remove the unsaved work in "never saved"' });
+  hub.once("dialog", (dialog) => void dialog.dismiss());
+  await remove.click();
+  await expect(hub.locator("#continueList .card")).toHaveCount(1); // a no is a no
+  hub.once("dialog", (dialog) => void dialog.accept());
+  await remove.click();
+  await expect(hub.locator("#continueSection")).toBeHidden();
 });
 
 test("closing a window keeps its unsaved work, also after a restart", async () => {
@@ -277,11 +339,12 @@ createServer((_, res) => res.end("the game")).listen(${port}, "localhost");`
   await expect.poll(answers).toBe("nothing");
 });
 
-test("a level plays in the running game, which hears about changed assets", async () => {
+/** A game in play that says what the studio tells it, at its dev server. */
+async function runningGame(manifest: object) {
   const contracts = join(process.cwd(), "packages/contracts/src/studioLink.ts");
   writeFileSync(
     join(game, "index.html"),
-    `<h1></h1><p></p><script type="module">
+    `<h1></h1><p></p><output>0</output><script type="module">
 import { connectStudio } from ${JSON.stringify(`/@fs/${contracts.replaceAll("\\", "/")}`)};
 let level = null;
 const studio = connectStudio(import.meta.hot, {
@@ -293,9 +356,10 @@ const studio = connectStudio(import.meta.hot, {
     studio.changed();
   },
   reloadAssets(paths) {
-    document.querySelector("p").textContent = paths.join();
+    document.querySelector("p").textContent += paths.join() + " ";
   },
 });
+setInterval(() => document.querySelector("output").textContent++, 50);
 </script>`
   );
   const server = await createDevServer({
@@ -308,24 +372,35 @@ const studio = connectStudio(import.meta.hot, {
   });
   await server.listen();
   const url = `http://127.0.0.1:${(server.httpServer!.address() as AddressInfo).port}`;
+  writeFileSync(join(game, "gs2d.json"), JSON.stringify({ ...manifest, devServer: url }));
+  const player = await chromium.launch();
+  const page = await player.newPage();
+  await page.goto(url);
+  return {
+    page,
+    /** The frames played: a page that loaded again starts over. */
+    frames: async () => Number(await page.locator("output").textContent()),
+    async stop() {
+      await player.close();
+      await server.close();
+    },
+  };
+}
+
+test("a level plays in the running game, which hears about changed assets", async () => {
   const levels = {
     version: 1,
     game: "Desk",
     contracts: { level: 2 },
     assets: { level: "levels" },
-    devServer: url,
   } as const;
-  writeFileSync(join(game, "gs2d.json"), JSON.stringify(levels));
   mkdirSync(join(game, "levels"));
   const project = ldtkText(
     starterLdtk(levels, { level: "First", newId: () => crypto.randomUUID() })
   );
   writeFileSync(join(game, "levels/maze.ldtk"), project);
-
-  const player = await chromium.launch();
+  const { page, frames, stop } = await runningGame(levels);
   try {
-    const page = await player.newPage();
-    await page.goto(url);
     const hub = await start();
     await openGame(hub);
     await expect(hub.locator("#runningGame")).toHaveText("Maze is running.");
@@ -333,13 +408,41 @@ const studio = connectStudio(import.meta.hot, {
     await expect(page.locator("h1")).toHaveText("First");
     await expect(hub.locator("#runningGame")).toHaveText("Maze plays First (levels/maze.ldtk).");
 
+    const played = await frames();
     writeFileSync(join(game, "levels/maze.ldtk"), `${project}\n`);
-    await expect(page.locator("p")).toHaveText("levels/maze.ldtk");
+    await expect(page.locator("p")).toContainText("levels/maze.ldtk");
+    expect(await frames()).toBeGreaterThan(played); // it plays on
     await page.close();
     await expect(hub.locator("#runningGame")).toContainText("isn't running");
   } finally {
-    await player.close();
-    await server.close();
+    await stop();
+  }
+});
+
+test("a drawing changed in Aseprite and in Pixel reaches the game while it runs", async () => {
+  const art = join(game, "art/hero.aseprite");
+  writeFileSync(art, readFileSync(plain));
+  const { page, frames, stop } = await runningGame(JSON.parse(manifest("")) as object);
+  try {
+    const hub = await start();
+    await openGame(hub);
+    await expect(hub.locator("#runningGame")).toHaveText("Maze is running.");
+    // Double-clicked, not opened in the studio: it still opens for its game.
+    openFromOutside(art);
+    const pixel = await windowAt(at("pixel", "desk"));
+    await toolReady(pixel);
+    await expect(spriteName(pixel)).toHaveValue("hero");
+    const played = await frames();
+
+    // Another program saves it: Pixel takes it, and sends that to the game.
+    await recolour(art, 30);
+    await expect.poll(() => redsShown(pixel)).toEqual([30]);
+    await runOption(pixel, "#sendButton", "game");
+    await expect(page.locator("p")).toContainText("assets/sprites/hero");
+    expect(await redsIn(art)).toEqual([30]);
+    expect(await frames()).toBeGreaterThan(played);
+  } finally {
+    await stop();
   }
 });
 
@@ -428,14 +531,7 @@ test("a pack of the drawings beside it shows them, from a button that says Packe
   mkdirSync(join(game, "levels"));
   writeFileSync(join(game, "levels/maze.ldtk"), "{}");
   writeFileSync(join(game, "art/hero.aseprite"), drawing("gray"));
-  const pack = JSON.stringify({
-    format: "gs2d.pack",
-    version: 1,
-    name: "sprites",
-    settings: { dataFormat: "gs2d", drawings: true },
-    sprites: [],
-  });
-  writeFileSync(join(game, "art/sprites.gs2dpack"), pack);
+  writeFileSync(join(game, "art/sprites.gs2dpack"), emptyPack);
   const hub = await start();
   await hub.getByRole("button", { name: "Open game folder…" }).click();
   for (const [file, program] of [
@@ -458,7 +554,7 @@ test("a pack of the drawings beside it shows them, from a button that says Packe
   writeFileSync(join(game, "art/hero.aseprite"), drawing("layers"));
   await expect(packer.locator("#spriteCount")).toHaveText("6");
   await expect(packer.locator("#statFile")).toHaveText("sprites.gs2dpack");
-  expect(readFileSync(join(game, "art/sprites.gs2dpack"), "utf8")).toBe(pack);
+  expect(readFileSync(join(game, "art/sprites.gs2dpack"), "utf8")).toBe(emptyPack);
 });
 
 test("the hub offers a newer version, and refuses one the owner didn't sign", async () => {
@@ -501,22 +597,206 @@ test("the hub offers a newer version, and refuses one the owner didn't sign", as
   }
 });
 
-test("a file the studio is started with opens in its tool, also when it runs already", async () => {
-  const first = join(game, "art/first one.aseprite");
-  const second = join(game, "art/second.aseprite");
-  for (const file of [first, second]) writeFileSync(file, readFileSync(plain));
-  await start(first);
-  const pixel = await windowAt(/\/pixel\//);
-  await toolReady(pixel);
-  await expect(pixel.locator("#spriteName")).toHaveValue("first one");
-
-  const { ...env } = process.env;
-  spawn(EXE, [second], { env: { ...env, WEBVIEW2_USER_DATA_FOLDER: data } });
-  await expect(pixel.locator("#spriteName")).toHaveValue("second");
+const emptyPack = JSON.stringify({
+  format: "gs2d.pack",
+  version: 1,
+  name: "sprites",
+  settings: { dataFormat: "gs2d", drawings: true },
+  sprites: [],
 });
 
-const at = (tool: string, id: string) => new RegExp(`/${tool}/.*game=${id}`);
-const count = (address: RegExp) => pages().filter((p) => address.test(p.url())).length;
+/** What Explorer does with a file when the app runs already. */
+const openFromOutside = (file: string) =>
+  spawn(EXE, [file], { env: { ...process.env, WEBVIEW2_USER_DATA_FOLDER: data } });
+
+/** The windows there are, but not the one that finds the files' tools. */
+const windowsOpen = () => pages().map((p) => new URL(p.url()).pathname);
+
+const spriteName = (page: Page) => page.locator("#spriteName");
+const rename = async (pixel: Page, name: string) => {
+  await spriteName(pixel).fill(name);
+  await spriteName(pixel).press("Enter");
+};
+/** The pixels of a drawing's first frame, as Aseprite would save it with another colour. */
+async function recolour(file: string, red: number): Promise<void> {
+  const { drawing } = await readAsepriteLayers(readFileSync(file));
+  for (const { cels } of drawing.frames) {
+    for (const cel of cels) {
+      for (let i = 0; cel && i < cel.length; i += 4) if (cel[i + 3]) cel[i] = red;
+    }
+  }
+  writeFileSync(file, await writeAseprite(drawing));
+}
+const redsIn = async (file: string) => {
+  const { data } = (await readAseprite(readFileSync(file))).frames[0];
+  return [...new Set([...data].filter((_, i) => i % 4 === 0 && data[i + 3]))];
+};
+const redsShown = (pixel: Page) =>
+  pixel.evaluate(() => {
+    type Doc = {
+      width: number;
+      height: number;
+      getActiveLayer(): { get(x: number, y: number): number };
+    };
+    const { doc } = (window as unknown as { foundry: { doc: Doc } }).foundry;
+    const layer = doc.getActiveLayer();
+    const reds = new Set<number>();
+    for (let y = 0; y < doc.height; y++) {
+      for (let x = 0; x < doc.width; x++) {
+        const colour = layer.get(x, y);
+        if (colour >>> 24) reds.add(colour & 255);
+      }
+    }
+    return [...reds];
+  });
+
+test.describe("a tool on its own", () => {
+  test("a double-clicked file opens its tool alone, also when it runs already", async () => {
+    const first = join(game, "art/first one.aseprite");
+    const second = join(game, "art/second.aseprite");
+    const pack = join(game, "art/pack.gs2dpack");
+    for (const file of [first, second]) writeFileSync(file, readFileSync(plain));
+    writeFileSync(pack, emptyPack);
+    await launch(first);
+    const pixel = await windowAt(/\/pixel\//);
+    await toolReady(pixel);
+    await expect(spriteName(pixel)).toHaveValue("first one");
+    await expect.poll(windowsOpen).toEqual(["/pixel/"]);
+
+    // Saving goes to that file, with no studio window.
+    const before = readFileSync(first);
+    await pixel.evaluate(skipTours);
+    await pixel.reload();
+    await toolReady(pixel);
+    openFromOutside(first);
+    await expect(spriteName(pixel)).toHaveValue("first one");
+    await recolour(first, 9);
+    await expect.poll(() => redsShown(pixel)).toEqual([9]);
+    expect(readFileSync(first).equals(before)).toBe(false);
+
+    openFromOutside(second);
+    await expect(spriteName(pixel)).toHaveValue("second");
+    openFromOutside(pack);
+    await toolReady(await windowAt(/\/packer\//));
+    await expect.poll(() => windowsOpen().sort()).toEqual(["/packer/", "/pixel/"]);
+
+    // The way home opens the start window; the app ends with its last window.
+    await pixel.locator('a[href="../"]').click();
+    const hub = await windowAt(/localhost\/$/);
+    for (const page of [hub, await windowAt(/\/packer\//), pixel]) await close(page);
+    await exited();
+  });
+
+  test("a file no tool takes opens the start window, which says so", async () => {
+    writeFileSync(join(game, "notes.txt"), "x");
+    await launch(join(game, "notes.txt"));
+    const hub = await windowAt(/localhost\/(\?.*)?$/);
+    await expect(hub.locator("#launchMessage")).toHaveText(
+      "notes.txt isn't a Game Studio 2D work file."
+    );
+    await expect.poll(windowsOpen).toEqual(["/"]);
+  });
+});
+
+test.describe("a file another program saves too", () => {
+  const art = () => join(game, "art/hero.aseprite");
+
+  test("a drawing is read again; unsaved changes stay, and Save asks first", async () => {
+    writeFileSync(art(), readFileSync(plain));
+    await launch(art());
+    const pixel = await windowAt(/\/pixel\//);
+    await toolReady(pixel);
+    await pixel.evaluate(skipTours);
+    await recolour(art(), 10);
+    await expect.poll(() => redsShown(pixel)).toEqual([10]);
+
+    // Unsaved here, and saved there.
+    await rename(pixel, "mine");
+    await recolour(art(), 20);
+    await expect(pixel.locator("#messageDisplay")).toContainText("changed by another program");
+    expect(await redsShown(pixel)).toEqual([10]);
+
+    // Closed and opened again, it still knows.
+    await close(pixel);
+    await exited();
+    const hub = await start();
+    await hub.locator("#continueList .card").click();
+    const again = await windowAt(/\/pixel\//);
+    await toolReady(again);
+    const answers = [false, true];
+    const asked: string[] = [];
+    again.on("dialog", (dialog) => {
+      asked.push(dialog.message());
+      void (answers.shift() ? dialog.accept() : dialog.dismiss());
+    });
+    await again.keyboard.press("Control+s");
+    await expect(again.locator("#messageDisplay")).toContainText("Not saved");
+    expect(await redsIn(art())).toEqual([20]);
+    await again.keyboard.press("Control+s");
+    await expect.poll(() => redsIn(art())).toEqual([10]);
+    expect(asked).toHaveLength(2);
+    expect(asked[0]).toContain("hero.aseprite was changed by another program");
+
+    // Its own saves are no such change.
+    await rename(again, "hero");
+    await again.keyboard.press("Control+s");
+    await expect(again.locator("#messageDisplay")).toContainText("Saved to hero.aseprite");
+    expect(asked).toHaveLength(2);
+  });
+
+  for (const { tool, file, content } of [
+    { tool: "packer", file: "pack.gs2dpack", content: emptyPack },
+    {
+      tool: "levels",
+      file: "maze.gs2dlevel",
+      content: readFileSync("apps/levels/presets/blank.gs2dlevel.json", "utf8"),
+    },
+  ]) {
+    test(`${tool}'s own file does the same`, async () => {
+      const path = join(game, "art", file);
+      const named = (name: string) => JSON.stringify({ ...JSON.parse(content), name });
+      const nameIn = () => (JSON.parse(readFileSync(path, "utf8")) as { name: string }).name;
+      writeFileSync(path, named("first"));
+      await launch(path);
+      let page = await windowAt(new RegExp(`/${tool}/`));
+      await toolReady(page);
+      await page.evaluate(skipTours);
+      const name = () => page.locator("#projectName");
+      await expect(name()).toHaveValue("first");
+      writeFileSync(path, named("theirs"));
+      await expect(name()).toHaveValue("theirs");
+
+      // Unsaved here, and saved there.
+      await name().fill("mine");
+      await name().press("Enter");
+      writeFileSync(path, named("theirs again"));
+      await expect(page.locator("#statMessage")).toContainText("changed by another program");
+      await expect(name()).toHaveValue("mine");
+
+      // Closed and opened again, it still knows, and Save asks first.
+      await close(page);
+      await exited();
+      const hub = await start();
+      await hub.locator("#continueList .card").click();
+      page = await windowAt(new RegExp(`/${tool}/`));
+      await toolReady(page);
+      await expect(name()).toHaveValue("mine");
+      const answers = [false, true];
+      const asked: string[] = [];
+      page.on("dialog", (dialog) => {
+        asked.push(dialog.message());
+        void (answers.shift() ? dialog.accept() : dialog.dismiss());
+      });
+      await page.keyboard.press("Control+s");
+      await expect(page.locator("#statMessage")).toContainText("Not saved");
+      expect(nameIn()).toBe("theirs again");
+      await page.keyboard.press("Control+s");
+      await expect.poll(nameIn).toBe("mine");
+      expect(asked).toHaveLength(2);
+      expect(asked[0]).toContain(`${file} was changed by another program`);
+    });
+  }
+});
 
 test("two games at once: each with its window, its tools and its unsaved work", async () => {
   const other = join(data, "other");

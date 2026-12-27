@@ -200,12 +200,43 @@ fn show(app: &AppHandle, label: &str, url: &Url) {
         return;
     };
     if asks_to_open(url) {
-        // Its unsaved work first: the page asks about it once it is back.
+        // Its unsaved work first: the page sets it aside once it is back.
         let address = format!("{:?}", url.as_str());
         let _ = window.eval(format!(
             "(async () => {{ await window.gs2dKeepWork?.(); location.assign({address}); }})()"
         ));
     }
+}
+
+/// Shows an address of the site in the window it belongs to, whoever asks.
+pub fn open_site(app: &AppHandle, url: &Url) {
+    if !is_site(app, url) {
+        return;
+    }
+    let route = route(
+        &mut app.state::<Windows>().open.lock().unwrap(),
+        None,
+        Target::of(url),
+    );
+    match route {
+        Route::Show(label) => show(app, &label, url),
+        Route::Open(label) => open(app, &label, url),
+        Route::Stay => {}
+    }
+}
+
+/// What the labels of the windows that open files start with.
+pub const OPENER: &str = "opener-";
+
+/// The window of the page that finds the tools of files (see `launch`): never shown.
+pub fn build_opener(app: &AppHandle, label: &str) -> tauri::Result<WebviewWindow> {
+    WebviewWindowBuilder::new(app, label, WebviewUrl::App("open.html".into()))
+        .title("Game Studio 2D")
+        .visible(false)
+        .focused(false)
+        .skip_taskbar(true)
+        .on_navigation(|url| url.path() == "/open.html")
+        .build()
 }
 
 fn open(app: &AppHandle, label: &str, url: &Url) {

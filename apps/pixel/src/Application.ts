@@ -315,6 +315,7 @@ export default class Application implements ApplicationContext {
     this.showFrame(true);
     this.session.refresh();
     this.ready = this.files.startup();
+    this.files.followFile();
     this.mountGame(document.querySelector("#spriteName")!, "#sendButton");
   }
 

@@ -56,11 +56,15 @@ export class NativeFile implements FileHandleLike {
   }
 
   async getFile(): Promise<File> {
-    const [entry, bytes] = await Promise.all([
-      call<Entry>("stat", { path: this.path }),
-      call<ArrayBuffer>("read_file", { path: this.path }),
-    ]);
+    // The date first: a change while it is read then shows as one, and isn't missed.
+    const entry = await call<Entry>("stat", { path: this.path });
+    const bytes = await call<ArrayBuffer>("read_file", { path: this.path });
     return new File([bytes], this.name, { lastModified: entry.modified });
+  }
+
+  async stampNow(): Promise<string> {
+    const { modified } = await call<Entry>("stat", { path: this.path });
+    return String(modified);
   }
 
   isSameEntry(other: FileHandleLike): Promise<boolean> {
@@ -185,18 +189,21 @@ export function installNative(): void {
 }
 
 /**
- * For the hub: calls `consumer` with every file the app is started with, now
- * and while it runs (double-clicking a work file, "Open with").
+ * For the page that opens the files the app is started with (double-clicked,
+ * "Open with"): `addressOf` says where each one opens, inside the site. The
+ * app opens those windows and closes this page's, when no more files came.
  */
-export function onLaunchedFiles(consumer: (file: FileHandleLike) => void): void {
-  if (!isNative()) return;
-  const take = async () => {
+export async function openLaunchedFiles(
+  addressOf: (file: FileHandleLike) => Promise<string>
+): Promise<void> {
+  let done = false;
+  while (!done) {
+    const addresses: string[] = [];
     for (const entry of await call<Entry[]>("take_launched")) {
-      consumer(handleOf(entry) as NativeFile);
+      addresses.push(await addressOf(handleOf(entry) as NativeFile));
     }
-  };
-  addEventListener("gs2d:launched", () => void take());
-  void take();
+    done = await call<boolean>("open_launched", { addresses });
+  }
 }
 
 /**
@@ -221,6 +228,10 @@ export const openDesign = async (folder: NativeFolder, path: string): Promise<vo
   const separator = folder.path.includes("\\") ? "\\" : "/";
   await call("open_design", { path: [folder.path, ...path.split("/")].join(separator) });
 };
+
+/** The same for a file the app gave the page, e.g. a recent one. */
+export const openDesignFile = (file: NativeFile): Promise<null> =>
+  call<null>("open_design", { path: file.path });
 
 /** Saved work a tool has open: a recent file or a library project, by its id. */
 export type OpenWork = { recent: string } | { project: string };
