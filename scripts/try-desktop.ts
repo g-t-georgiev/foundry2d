@@ -30,6 +30,7 @@ const work = mkdtempSync(join(tmpdir(), "gs2d-try-"));
 let data = join(work, "studio");
 if (/[\\/]debug[\\/]/.test(program)) {
   process.env.GS2D_TEST_DATA = data;
+  process.env.GS2D_TEST_QUIET = "1";
   process.env.WEBVIEW2_USER_DATA_FOLDER = work;
 } else {
   if (!process.env.CI) throw new Error("A release build would use your own studio's data.");
