@@ -15,6 +15,7 @@
     "@gs2d/sound-engine": "workspace:*",
     "@gs2d/ui": "workspace:*",
     "@gs2d/workspace": "workspace:*",
+    "onnxruntime-web": "1.31.1",
     "wasm-media-encoders": "0.7.0"
   },
   "devDependencies": {

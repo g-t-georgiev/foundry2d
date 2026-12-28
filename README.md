@@ -101,4 +101,4 @@ The installers aren't signed with a paid certificate from Microsoft's or Apple's
 
 ## Licence
 
-[MIT](LICENSE), for the studio and for the sound engine games install. Two parts made by others keep their own licences: Piskel ([Apache 2.0](apps/piskel/public/app/LICENSE)) and the LAME MP3 encoder ([LGPL](apps/sound/public/lame/README.txt)).
+[MIT](LICENSE), for the studio and for the sound engine games install. Parts made by others keep their own licences: Piskel ([Apache 2.0](apps/piskel/public/app/LICENSE)), ONNX Runtime ([MIT](apps/sound/public/onnxruntime/README.txt)) and the LAME MP3 encoder ([LGPL](apps/sound/public/lame/README.txt)).

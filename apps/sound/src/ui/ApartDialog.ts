@@ -20,6 +20,8 @@ export interface ApartHost {
   samples(): Promise<Ears>;
   map(fineness: number): Promise<SoundMap>;
   lift(what: Lifted): Promise<Part>;
+  /** Drums, bass, voice and the rest, by a trained model; `null` when the user doesn't want it. */
+  splitMusic(say: (message: string) => void, signal: AbortSignal): Promise<TakenOut[] | null>;
   play(sound: Partial<Ears> & Pick<Ears, "samples">, from?: number): void;
   stop(): void;
   /** Seconds into what plays; `null` when nothing does. */
@@ -69,6 +71,7 @@ export class ApartDialog {
     click("#apartFit", () => this.view.fit());
     click("#apartUse", () => this.use("after"));
     click("#apartMix", () => this.use("mix"));
+    click("#apartMusic", () => this.splitMusic());
     for (const made of dialog.querySelectorAll<HTMLElement>("[data-map-tool]"))
       made.addEventListener("click", () => this.setTool(made.dataset.mapTool as MapTool));
     // Not the dialog's own: a button that was just disabled has lost the focus to the page.
@@ -85,6 +88,8 @@ export class ApartDialog {
     dialog.addEventListener("close", () => {
       this.run++;
       this.asked++;
+      this.splitting?.abort();
+      this.splitting = null;
       this.host?.stop();
       this.host?.closed();
       this.picking = this.samples = null;
@@ -114,7 +119,8 @@ export class ApartDialog {
     return Number(this.$<HTMLSelectElement>("#apartFineness").value);
   }
 
-  private async start(): Promise<void> {
+  /** `said`: what the user should still read afterwards. */
+  private async start(said = ""): Promise<void> {
     const run = ++this.run;
     const { host } = this;
     this.show("Listening for the sounds in it…");
@@ -126,7 +132,8 @@ export class ApartDialog {
       this.view.show();
       this.view.setHead(0);
       this.show(
-        "Play each sound. Click what doesn't belong in it, or drag over it, and move it to another sound or a new one."
+        said ||
+          "Play each sound. Click what doesn't belong in it, or drag over it, and move it to another sound or a new one."
       );
     } catch (error) {
       if (run === this.run) this.show((error as Error).message);
@@ -259,6 +266,41 @@ export class ApartDialog {
     }
   }
 
+  /** Set while a model takes the music apart. */
+  private splitting: AbortController | null = null;
+
+  private async splitMusic(): Promise<void> {
+    if (this.splitting) return this.splitting.abort();
+    const { host } = this;
+    if (!host || this.busy) return;
+    const run = ++this.run;
+    const stop = (this.splitting = new AbortController());
+    this.busy = true;
+    this.show();
+    let said = "";
+    try {
+      const stems = await host.splitMusic((message) => {
+        if (run === this.run) this.show(message);
+      }, stop.signal);
+      if (run !== this.run) return;
+      if (stems) {
+        this.busy = false;
+        this.dialog.close();
+        return host.use(stems, "mix");
+      }
+    } catch (error) {
+      if (!stop.signal.aborted) said = (error as Error).message;
+    } finally {
+      if (this.splitting === stop) this.splitting = null;
+      if (run === this.run) {
+        this.busy = false;
+        this.show(said);
+        // It was stopped before the sounds were found.
+        if (!this.picking) void this.start(said);
+      }
+    }
+  }
+
   /** What no sound took: with it, the lanes together are the recording again. */
   private rest({ samples, ears }: Ears, sounds: readonly TakenOut[]): TakenOut[] {
     const without = (all: Float32Array<ArrayBuffer>, of: (part: Part) => Float32Array) => {
@@ -331,6 +373,8 @@ export class ApartDialog {
     const kept = sounds.filter((s) => s.keep).length;
     set("#apartUse", !kept || this.busy);
     set("#apartMix", !kept || this.busy);
+    set("#apartMusic", this.busy && !this.splitting);
+    this.$("#apartMusic").textContent = this.splitting ? "Stop" : "Split music…";
     this.$("#apartUse").textContent = `Add ${kept} sound${kept === 1 ? "" : "s"}`;
     this.$("#apartCount").textContent = sounds.length ? String(sounds.length) : "";
 

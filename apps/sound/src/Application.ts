@@ -29,6 +29,14 @@ import {
 } from "@gs2d/workspace";
 import { Analyst, type Ears } from "./analysis/Analyst";
 import type { Lifted } from "./analysis/apart";
+import { takeMusicApart } from "./analysis/music";
+import {
+  downloadModel,
+  hasModel,
+  MUSIC_MODEL,
+  readModel,
+  type ModelFile,
+} from "./analysis/musicModel";
 import { quietest, soundWithin } from "./analysis/clean";
 import { notesLike, playsClose, type HeardNotes } from "./analysis/likeNotes";
 import { encodeWav } from "./audio/wav";
@@ -170,6 +178,8 @@ export default class Application {
   private readonly analyst = new Analyst();
   /** Takes recordings apart: it remembers much, and mustn't wait for notes to be found. */
   private readonly separator = new Analyst();
+  /** The tests put a small one in its place. */
+  musicModel: ModelFile = MUSIC_MODEL;
   private readonly recordings = this.newRecordings();
   private readonly laneSounds = new LaneSounds();
   private readonly recordDialog = new RecordDialog(
@@ -928,6 +938,28 @@ export default class Application {
         samples,
         map: async (fineness) => this.separator.map(await samples(), SAMPLE_RATE, key, fineness),
         lift: async (what: Lifted) => this.separator.lift(await samples(), SAMPLE_RATE, key, what),
+        splitMusic: async (say, signal) => {
+          const { name, bytes } = this.musicModel;
+          const size = `${Math.round(bytes / 1e6)} MB`;
+          if (!(await hasModel(this.musicModel))) {
+            const wanted = confirm(
+              `Splitting music needs a trained model: ${name}, ${size}, from huggingface.co. It is downloaded once and stays on this computer, and so do your recordings. Download it?`
+            );
+            if (!wanted) return null;
+            const progress = (part: number) =>
+              say(`Downloading the model: ${Math.floor(part * 100)}% of ${size}…`);
+            progress(0);
+            await downloadModel(this.musicModel, progress, signal);
+          }
+          say("Splitting the music… This can take minutes.");
+          const model = await readModel(this.musicModel);
+          return takeMusicApart(
+            await samples(),
+            model,
+            (part) => say(`Splitting the music: ${Math.floor(part * 100)}%…`),
+            signal
+          );
+        },
         play: (part, from) => {
           this.aside = true;
           this.player.play(

@@ -452,8 +452,24 @@ async function renderStorage(storage: Storage): Promise<void> {
       : `${usage} Projects, images, recent files and unsaved work are kept by the studio for every tool.`;
 }
 
+const MODELS = "gs2d-models";
+
 function bindStorage(storage: Storage): void {
   const message = $("#storageMessage");
+  // What Sound downloaded to split music (its musicModel.ts), 166 MB.
+  const models = $("#removeModels");
+  const showModels = async () => {
+    models.hidden = !("caches" in window) || !(await caches.has(MODELS));
+  };
+  void showModels();
+  addEventListener("focus", () => void showModels());
+  models.addEventListener("click", () => {
+    void caches.delete(MODELS).then(async () => {
+      message.textContent = "Removed. Sound asks to download it again when it is needed.";
+      await showModels();
+      await renderStorage(storage);
+    });
+  });
   $("#pruneAssets").addEventListener("click", () => {
     void pruneUnusedAssets(storage).then(async (removed) => {
       message.textContent = removed
