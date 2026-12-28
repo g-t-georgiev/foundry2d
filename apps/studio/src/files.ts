@@ -1,6 +1,7 @@
 import { el, ShowMore } from "@gs2d/ui";
 import type { FileHandleLike } from "@gs2d/workspace";
 import { isDrawingPath } from "../../packer/src/io/drawings";
+import type { Workbench } from "./memory";
 import { MENU_CLOSED } from "./menu";
 import { openButton, type Opener } from "./opening";
 import {
@@ -63,6 +64,8 @@ export class FilesPane {
   /** A file's path, or an unsaved work's key. */
   private chosen: string | null = null;
   private clip: string | null = null;
+  /** The file to choose again once it is listed. */
+  private wanted: string | null = null;
   /** The files the check found something wrong with. */
   private wrong: ReadonlySet<string> = new Set();
   private playable = false;
@@ -82,7 +85,9 @@ export class FilesPane {
     private readonly gallery: HTMLElement,
     private readonly details: HTMLElement,
     newButton: HTMLElement,
-    private readonly play: (file: ListedFile, level: string) => void
+    private readonly play: (file: ListedFile, level: string) => void,
+    /** The user chose or searched. */
+    private readonly left: (change: Pick<Workbench, "file" | "clip" | "search">) => void
   ) {
     this.search = el("input", {
       id: "findFile",
@@ -91,18 +96,38 @@ export class FilesPane {
       placeholder: "Find a file",
     });
     this.search.setAttribute("aria-label", "Find a file");
-    this.search.addEventListener("input", () => this.renderList());
+    this.search.addEventListener("input", () => {
+      this.renderList();
+      this.left({ search: this.search.value });
+    });
     this.details.addEventListener(MENU_CLOSED, () => {
       if (this.late) this.renderDetails();
     });
     tree.replaceChildren(el("div", { className: "pane-head" }, this.search, newButton), this.list);
   }
 
+  /** Shows what was chosen and searched for the last time. */
+  restore({ file, clip, search }: Workbench): void {
+    this.search.value = search ?? "";
+    this.wanted = file ?? null;
+    this.clip = clip ?? null;
+    this.keepChoice();
+    this.render();
+  }
+
+  /** Keeps the chosen file while it is there; else the one wanted, else the first. */
+  private keepChoice(): void {
+    if (this.isThere(this.wanted)) {
+      this.chosen = this.wanted;
+      this.wanted = null;
+    } else if (!this.isThere(this.chosen)) this.chosen = this.files[0]?.path ?? null;
+  }
+
   setFiles(files: readonly ListedFile[], pictures: Pictures): void {
     this.files = files;
     this.pictures = pictures;
     this.note = [];
-    if (!this.isThere(this.chosen)) this.chosen = this.files[0]?.path ?? null;
+    this.keepChoice();
     this.render();
   }
 
@@ -116,7 +141,7 @@ export class FilesPane {
 
   setUnsaved(unsaved: readonly UnsavedWork[]): void {
     this.unsaved = unsaved;
-    if (!this.isThere(this.chosen)) this.chosen = this.files[0]?.path ?? null;
+    this.keepChoice();
     this.render();
   }
 
@@ -140,7 +165,9 @@ export class FilesPane {
 
   choose(id: string): void {
     if (this.chosen !== id) this.clip = null;
+    this.wanted = null;
     this.chosen = id;
+    this.left({ file: id, clip: this.clip ?? "" });
     this.mark();
     this.renderDetails();
   }
@@ -436,6 +463,7 @@ export class FilesPane {
       const button = el("button", { className: "clip", textContent: clip.name });
       button.addEventListener("click", () => {
         this.clip = clip.name;
+        this.left({ clip: clip.name });
         start(clip);
       });
       return button;
