@@ -18,6 +18,7 @@
     "build:site": "vpx scripts/build-site.ts",
     "build:mcp": "vpx scripts/build-mcp.ts",
     "build:engine": "vpx scripts/build-engine.ts",
+    "build:contracts": "vpx scripts/build-contracts.ts",
     "preview:site": "vp run --filter ./apps/studio preview:site",
     "dev:pixel": "vp run --filter ./apps/pixel dev",
     "dev:packer": "vp run --filter ./apps/packer dev",
