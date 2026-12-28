@@ -24,7 +24,38 @@
       "grids": {
         "collision": ["wall"]
       },
-      "entities": ["Player", "Coin", "Sign"]
+      "entities": ["Player", "Coin", "Sign"],
+      "size": {
+        "tileSize": 16
+      },
+      "rules": [
+        {
+          "entity": "Player",
+          "count": 1,
+          "why": "It is where the hero starts."
+        },
+        {
+          "entity": "Player",
+          "at": "middle",
+          "on": {
+            "grid": "collision",
+            "values": [null]
+          }
+        },
+        {
+          "entity": "Coin",
+          "at": "middle",
+          "on": {
+            "grid": "collision",
+            "values": [null]
+          }
+        },
+        {
+          "entity": "Coin",
+          "min": 1,
+          "why": "The level ends when every coin is taken."
+        }
+      ]
     }
   }
 }

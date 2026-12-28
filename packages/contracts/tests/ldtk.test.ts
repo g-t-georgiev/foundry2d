@@ -170,6 +170,24 @@ describe("a starter project for a game", () => {
     expect(iids(starter).filter((id) => iids(like).includes(id))).toEqual([]);
   });
 
+  it("keeps what every level of the game starts with", () => {
+    const like = project();
+    const start = { grids: { collision: ["gate", "enemy_house"] }, entities: ["Nibble"] };
+    const asks: GameManifest = { ...manifest, requires: { level: { start } } };
+    expect(validateManifest(asks).errors).toEqual([]);
+    const starter = starterLdtk(asks, { ...options, like });
+    const [before] = levelsFromLdtk(like).levels;
+    const [level] = levelsFromLdtk(starter).levels;
+    const { gate, enemy_house: house } = before.grids.collision.values;
+    expect(level.grids.collision.cells).toEqual(
+      before.grids.collision.cells.map((c) => (c === gate || c === house ? c : 0))
+    );
+    expect(level.grids.collision.cells).toContain(gate);
+    const [nibble] = before.entities!.filter((e) => e.type === "Nibble");
+    expect(level.entities).toEqual([{ ...nibble, id: expect.any(String) as string }]);
+    expect(level.entities![0].id).not.toBe(nibble.id);
+  });
+
   it("starts from gs2d.json when the game's project can't be used", () => {
     const like = { ...project(), externalLevels: true };
     const starter = starterLdtk(manifest, { ...options, like });
