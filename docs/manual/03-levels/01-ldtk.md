@@ -8,7 +8,11 @@ A game can read its levels straight from LDtk projects. Say `"level": 2` under `
 
 ## Start a level file
 
-**Level file**, under **New…** in such a game's window, writes a starting project into that folder (`level_1.ldtk`, then the next free number) with one empty level. It copies the layers, values, entities, fields and enums of the game's first LDtk project. A game without one gets the grids and entity types `requires` names, on 16 pixel cells; set sizes, colours and fields in LDtk. A game that only gave its `gs2d.json` gets the file as a download.
+**Level file**, under **New…** in such a game's window, writes a starting project into that folder (`level_1.ldtk`, then the next free number) with one empty level. It copies the layers, values, entities, fields and enums of the game's first LDtk project. Cells and entities that `requires.level.start` names in `gs2d.json`, such as an enemy house, are there already, as in that project's first level. A game without one gets the grids and entity types `requires` names, on 16 pixel cells; set sizes, colours and fields in LDtk. A game that only gave its `gs2d.json` gets the file as a download.
+
+## Rules
+
+A game can say in its `gs2d.json` what its levels must keep to: their size, exactly one player, one enemy of each name, coins on empty cells, two gates side by side. **Problems**, under the game in its window, names each broken rule with its level whenever you save in LDtk.
 
 ## Settings in LDtk
 

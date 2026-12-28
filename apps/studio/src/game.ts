@@ -107,6 +107,15 @@ function requirements(requires: Requirements | undefined): [name: string, value:
   }
   const entities = requires?.level?.entities ?? [];
   if (entities.length) asked.push(["Entities", entities.join(", ")]);
+  const { size, rules = [] } = requires?.level ?? {};
+  const parts = [
+    ...(size?.columns ? [plural(size.columns, "column")] : []),
+    ...(size?.rows ? [plural(size.rows, "row")] : []),
+    ...(size?.tileSize ? [`cells of ${plural(size.tileSize, "pixel")}`] : []),
+  ];
+  if (parts.length) asked.push(["Level size", parts.join(", ")]);
+  if (rules.length)
+    asked.push(["Level rules", `${plural(rules.length, "rule")}, checked on every save`]);
   return asked;
 }
 

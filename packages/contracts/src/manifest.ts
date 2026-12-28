@@ -1,6 +1,7 @@
 import { isInt, isRecord, isText, result, type ValidationResult } from "./common";
 import type { AnimationAsset } from "./animation";
 import type { LevelAsset } from "./level";
+import { brokenRules, ruleMistakes, type LevelRule, type LevelSize } from "./levelRules";
 import { SOUND_FEATURES, soundFeatures, type SoundAsset, type SoundFeature } from "./sound";
 import type { SpriteSheetAsset } from "./spritesheet";
 
@@ -101,6 +102,15 @@ export interface Requirements {
     grids?: Record<string, string[]>;
     /** Entity types a level may hold; others are refused. */
     entities?: string[];
+    /** The size every level has. */
+    size?: LevelSize;
+    /** What else a level must keep to: how many, where, and what belongs together. */
+    rules?: LevelRule[];
+    /**
+     * What a new level starts with, copied from the first level of the game's first LDtk
+     * project: cells by grid and value name, and entities by type.
+     */
+    start?: { grids?: Record<string, string[]>; entities?: string[] };
   };
 }
 
@@ -252,6 +262,16 @@ function checkRequirements(raw: unknown, errors: string[]): void {
   if (level.entities !== undefined && !isNameList(level.entities)) {
     errors.push("requires.level.entities must be a list of different entity types.");
   }
+  errors.push(...ruleMistakes(level.rules, level.size));
+  const { start } = level;
+  if (start === undefined) return;
+  const isStart =
+    isRecord(start) &&
+    (start.entities === undefined || isNameList(start.entities)) &&
+    (start.grids === undefined ||
+      (isRecord(start.grids) && Object.values(start.grids).every(isNameList)));
+  if (!isStart)
+    errors.push("requires.level.start must be { grids, entities }, as requires.level has them.");
 }
 
 export function validateManifest(raw: unknown): ValidationResult {
@@ -448,7 +468,7 @@ export function soundProblems(manifest: GameManifest, sound: SoundAsset): string
     : [];
 }
 
-/** What a level misses of the game's `requires.level`, or holds that the game doesn't know. */
+/** What a level misses of the game's `requires.level`, holds that the game doesn't know, or breaks. */
 export function levelProblems(manifest: GameManifest, level: LevelAsset): string[] {
   const needs = manifest.requires?.level;
   if (!needs) return [];
@@ -473,6 +493,7 @@ export function levelProblems(manifest: GameManifest, level: LevelAsset): string
       problems.push(`${manifest.game} doesn't know the entity types: ${unknown.join(", ")}.`);
     }
   }
+  problems.push(...brokenRules(level, needs));
   return problems;
 }
 

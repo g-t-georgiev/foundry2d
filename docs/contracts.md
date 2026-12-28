@@ -192,13 +192,37 @@ As in the engines (PixiJS's `animations`, Phaser's `generateFrameNames` with `fr
 - `contracts`: the kinds and versions the game reads; the studio writes nothing else. Sprite sheets can list `scales`, 1 among them (`{ "version": 1, "scales": [1, 2] }`): the resolutions Pixel and Packer write every sheet in.
 - `assets`: per kind, a folder relative to the game's, or `{ dir, file, tools }` (sounds also `sets`, see [the sound contract](#the-sound-contract-decided-2026-11-28)): `file` is the name with `{id}` (defaults `{id}.sheet.json`, `{id}.animation.json`, `{id}.level.json` (`{id}.ldtk` for level version 2), `{id}.sound.json`) and `tools` the tools that may write it (`pixel`, `packer`, `levels`, `sound`; by default every tool that can: Levels writes its tilesets as sheets).
 - `workFiles`: where the tools keep their work files (`.aseprite`, `.gs2dpack`, `.gs2dsound`…) in the game's repository.
-- `requires`: the animation clips the game asks for (from the sheets' frame names and any animation files, see [Clips from frame names](#clips-from-frame-names-decided-2026-11-28); the game may draw the rest itself), and for levels the grids with their value names and the entity types a level may hold.
+- `requires`: the animation clips the game asks for (from the sheets' frame names and any animation files, see [Clips from frame names](#clips-from-frame-names-decided-2026-11-28); the game may draw the rest itself), and for levels the grids with their value names and the entity types a level may hold, its `size`, the `rules` it must keep (below) and what a new one `start`s with.
 - In `@gs2d/contracts`: `validateManifest` lists every problem; `assetPlace` and `assetPath` give where an asset goes; `assetProblems(manifest, asset, tool)` says why a tool shouldn't write it (kind not read, another tool's job, sound features, a level's missing grids, values or unknown entity types); `missingClips` lists the clips no animation gives yet.
 - In the studio: the hub keeps the games opened (the storage's `games` store) and shows them checked; Pixel and Packer add the game's note to their Game Studio 2D exports. With a game folder open (12.3), work files saved inside it export on save: the tools write the game-ready files where the manifest says (see the manual's "Your game's gs2d.json").
 
+### Rules for levels (2026-12-28)
+
+What a game would refuse in a level, it can say in `requires.level`, so the studio names it when the level is saved:
+
+```json
+"level": {
+  "size": { "columns": 28, "rows": 36, "tileSize": 8 },
+  "rules": [
+    { "entity": "Player", "count": 1, "at": "row-seam" },
+    { "entity": "Enemy", "each": { "field": "name", "values": ["VEX", "LOOM"] } },
+    { "entity": "Dot", "min": 1, "on": { "grid": "collision", "values": [null, "no_up"] } },
+    { "grid": "collision", "value": "gate", "count": 2, "together": "row", "why": "Enemies leave through it." }
+  ],
+  "start": { "grids": { "collision": ["gate", "enemy_house"] }, "entities": ["Enemy"] }
+}
+```
+
+- **About an entity type:** how many (`count`, or `min` and `max`); `each`: exactly one for every value of a field; `on`: what the cell under it may hold (`null` is an empty cell; off the level is never right); `at`: the `middle` of a cell, or the seam between two cells of a row (`row-seam`) or a column (`column-seam`).
+- **About a grid's value:** how many cells, and `together`: side by side in one `row` or `column`, or touching in any way (`group`).
+- `why` is added to the problem, in the game's words. `brokenRules` in `@gs2d/contracts` is the check.
+- `start`: what **New…**, **Level file** copies from the first level of the game's first project: cells by value name, entities by type.
+
+Rules that need the game's own knowledge (can every dot be reached?) stay in the game.
+
 ## Checking a game (roadmap 12.5)
 
-`vp run game:check -- <game folder>` reads a game's folder (never writes) and checks it against its `gs2d.json`: every file of each kind in the folder and with the file name the manifest gives, against its contract; a sheet's image next to it; an animation's sprites on its sheet; levels against `requires.level`; sounds against the features the game's engine plays; and the required clips against the sheets' frame names and any animation files. Errors make it exit with 1; required clips no file gives and kinds with no files yet are warnings (the game draws or bundles its own). The check itself is `checkGame` in `@gs2d/contracts`, plain data in and out, so the hub can run it on a folder handle too.
+`vp run game:check -- <game folder>` reads a game's folder (never writes) and checks it against its `gs2d.json`: every file of each kind in the folder and with the file name the manifest gives, against its contract; a sheet's image next to it; an animation's sprites on its sheet; levels against `requires.level`, rules included; sounds against the features the game's engine plays; and the required clips against the sheets' frame names and any animation files. Errors make it exit with 1; required clips no file gives and kinds with no files yet are warnings (the game draws or bundles its own). The check itself is `checkGame` in `@gs2d/contracts`, plain data in and out, so the hub can run it on a folder handle too.
 
 Run on a copy of the pilot game's assets with the draft `gs2d.json` (2026-11-29): its default skin sheet passes, all 36 required clips resolve from its frame names, all 15 sounds pass, and Levels' Arcade maze exported where the manifest says passes too (a test). Live in the game's running dev build (2026-11-29, from the owner's browser into the real repository): Levels' **Send to game** put the Arcade maze in as "classic (edited copy)", which played; Pixel's sprite `fruit.Cherry` replaced the cherry in the maze and the HUD, without a reload. The app's built-in browser pane cancels folder pickers, so a game's folder is opened from Chrome or Edge. Before that, on the game (at `298dc63` with its `gs2d.json` and level loader): its real folder passes (sound files only so far); Levels' Arcade maze export matches the game's own export of its built-in maze cell for cell, with the same entities and colours; and the whole loop on a copy of the repository (the hub opening its folder, Levels and Pixel saving into `art/`, export on save writing `assets/levels/classic.level.json` and `assets/sprites/fruit.Cherry.*`) passes the check.
 

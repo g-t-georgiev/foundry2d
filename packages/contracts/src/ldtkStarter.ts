@@ -259,8 +259,20 @@ export function ldtkLayerInstance(layer: {
   };
 }
 
-/** The game's own project with everything placed taken out: its first level, empty. */
-function emptied(like: unknown, { level: name, newId }: LdtkStarter): Json | null {
+/** A reference to an entity points at one that is gone, or has a new id. */
+function unlink(field: Json): void {
+  if (!String(field.__type).includes("EntityRef")) return;
+  field.__value = String(field.__type).startsWith("Array") ? [] : null;
+  field.realEditorValues = [];
+}
+
+type Start = NonNullable<NonNullable<NonNullable<GameManifest["requires"]>["level"]>["start"]>;
+
+/**
+ * The game's own project with its first level only, and what is placed there
+ * taken out, except for what every level of the game starts with.
+ */
+function emptied(like: unknown, { level: name, newId }: LdtkStarter, start: Start): Json | null {
   if (!isLdtkProject(like)) return null;
   const project = structuredClone(like);
   const worlds = list(project.worlds);
@@ -279,15 +291,31 @@ function emptied(like: unknown, { level: name, newId }: LdtkStarter): Json | nul
     worldDepth: 0,
     __neighbours: [],
   });
-  for (const field of list(level.fieldInstances)) {
-    if (!String(field.__type).includes("EntityRef")) continue;
-    // What it pointed at is gone.
-    field.__value = String(field.__type).startsWith("Array") ? [] : null;
-    field.realEditorValues = [];
-  }
+  for (const field of list(level.fieldInstances)) unlink(field);
+  const defs = isRecord(project.defs) ? list(project.defs.layers) : [];
   for (const layer of list(level.layerInstances)) {
-    Object.assign(layer, { iid: newId(), autoLayerTiles: [], gridTiles: [], entityInstances: [] });
-    if (Array.isArray(layer.intGridCsv)) layer.intGridCsv = layer.intGridCsv.map(() => 0);
+    const kept = list(layer.entityInstances).filter((e) =>
+      start.entities?.includes(String(e.__identifier))
+    );
+    for (const entity of kept) {
+      entity.iid = newId();
+      for (const field of list(entity.fieldInstances)) unlink(field);
+    }
+    Object.assign(layer, {
+      iid: newId(),
+      autoLayerTiles: [],
+      gridTiles: [],
+      entityInstances: kept,
+    });
+    const names = start.grids?.[String(layer.__identifier)] ?? [];
+    const values = new Set(
+      list(defs.find((d) => d.uid === layer.layerDefUid)?.intGridValues)
+        .filter((v) => names.includes(String(v.identifier)))
+        .map((v) => v.value)
+    );
+    if (Array.isArray(layer.intGridCsv)) {
+      layer.intGridCsv = layer.intGridCsv.map((v) => (values.has(v) ? (v as number) : 0));
+    }
   }
   Object.assign(project, { iid: newId(), dummyWorldIid: newId(), toc: [] });
   if (inWorlds) {
@@ -356,7 +384,8 @@ function fromRequirements(manifest: GameManifest, { level, newId }: LdtkStarter)
 
 /** The starter project's JSON; write it with `ldtkText`. */
 export function starterLdtk(manifest: GameManifest, options: LdtkStarter): unknown {
-  return emptied(options.like, options) ?? fromRequirements(manifest, options);
+  const start = manifest.requires?.level?.start ?? {};
+  return emptied(options.like, options, start) ?? fromRequirements(manifest, options);
 }
 
 export const ldtkText = (project: unknown) => `${JSON.stringify(project, null, "\t")}\n`;

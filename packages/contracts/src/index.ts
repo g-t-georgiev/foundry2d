@@ -14,6 +14,7 @@ export * from "./common";
 export * from "./spritesheet";
 export * from "./animation";
 export * from "./level";
+export * from "./levelRules";
 export * from "./ldtk";
 export { ldtkText, nextLevelName, starterLdtk, type LdtkStarter } from "./ldtkStarter";
 export * from "./sound";

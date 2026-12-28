@@ -163,7 +163,20 @@ const manifestOf = (name: string, port: number): GameManifest => ({
   devServer: `http://localhost:${port}`,
   requires: {
     animation: { clips: ["hero.idle", "hero.walk", "coin", "sign"] },
-    level: { grids: { collision: ["wall"] }, entities: Object.values(ENTITIES) },
+    level: {
+      grids: { collision: ["wall"] },
+      entities: Object.values(ENTITIES),
+      size: { tileSize: CELL },
+      rules: [
+        { entity: "Player", count: 1, why: "It is where the hero starts." },
+        ...["Player", "Coin"].map((entity) => ({
+          entity,
+          at: "middle" as const,
+          on: { grid: "collision", values: [null] },
+        })),
+        { entity: "Coin", min: 1, why: "The level ends when every coin is taken." },
+      ],
+    },
   },
 });
 

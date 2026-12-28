@@ -289,12 +289,191 @@
                 "type": "string"
               },
               "description": "Entity types a level may hold; others are refused."
+            },
+            "size": {
+              "$ref": "#/definitions/LevelSize",
+              "description": "The size every level has."
+            },
+            "rules": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/LevelRule"
+              },
+              "description": "What else a level must keep to: how many, where, and what belongs together."
+            },
+            "start": {
+              "type": "object",
+              "properties": {
+                "grids": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "entities": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "additionalProperties": false,
+              "description": "What a new level starts with, copied from the first level of the game's first LDtk project: cells by grid and value name, and entities by type."
             }
           },
           "additionalProperties": false
         }
       },
       "additionalProperties": false
+    },
+    "LevelSize": {
+      "type": "object",
+      "properties": {
+        "columns": {
+          "type": "number"
+        },
+        "rows": {
+          "type": "number"
+        },
+        "tileSize": {
+          "type": "number"
+        }
+      },
+      "additionalProperties": false,
+      "description": "The size every level of the game has; what isn't named is free."
+    },
+    "LevelRule": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/EntityRule"
+        },
+        {
+          "$ref": "#/definitions/CellRule"
+        }
+      ],
+      "description": "Rules a game declares for its levels (`requires.level.rules` in gs2d.json): what the studio checks when a level is saved, so that it is known before the game refuses it. Each is about an entity type or about a grid's value."
+    },
+    "EntityRule": {
+      "type": "object",
+      "properties": {
+        "why": {
+          "type": "string",
+          "description": "Why, in the game's words; shown after the problem."
+        },
+        "count": {
+          "type": "number",
+          "description": "Exactly this many."
+        },
+        "min": {
+          "type": "number"
+        },
+        "max": {
+          "type": "number"
+        },
+        "entity": {
+          "type": "string"
+        },
+        "each": {
+          "type": "object",
+          "properties": {
+            "field": {
+              "type": "string"
+            },
+            "values": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "field",
+            "values"
+          ],
+          "additionalProperties": false,
+          "description": "Exactly one entity for each of these values of a field, and no other value."
+        },
+        "on": {
+          "type": "object",
+          "properties": {
+            "grid": {
+              "type": "string"
+            },
+            "values": {
+              "type": "array",
+              "items": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          },
+          "required": [
+            "grid",
+            "values"
+          ],
+          "additionalProperties": false,
+          "description": "What the cell under it may hold, by the grid's value names; `null` is an empty cell."
+        },
+        "at": {
+          "type": "string",
+          "enum": [
+            "middle",
+            "row-seam",
+            "column-seam"
+          ],
+          "description": "Where it stands: in the middle of a cell, or on the seam between two in a row or a column."
+        }
+      },
+      "required": [
+        "entity"
+      ],
+      "additionalProperties": false,
+      "description": "About the entities of one type."
+    },
+    "CellRule": {
+      "type": "object",
+      "properties": {
+        "why": {
+          "type": "string",
+          "description": "Why, in the game's words; shown after the problem."
+        },
+        "count": {
+          "type": "number",
+          "description": "Exactly this many."
+        },
+        "min": {
+          "type": "number"
+        },
+        "max": {
+          "type": "number"
+        },
+        "grid": {
+          "type": "string"
+        },
+        "value": {
+          "type": "string"
+        },
+        "together": {
+          "type": "string",
+          "enum": [
+            "row",
+            "column",
+            "group"
+          ],
+          "description": "They are one group: side by side in one row, in one column, or touching in any way."
+        }
+      },
+      "required": [
+        "grid",
+        "value"
+      ],
+      "additionalProperties": false,
+      "description": "About the cells of one value."
     }
   },
   "$id": "https://gs2d.dev/schemas/gs2d.schema.json",
