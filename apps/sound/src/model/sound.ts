@@ -93,12 +93,100 @@ function withDuration(sound: SoundSequenceAsset, length: number): SoundSequenceA
 export function setDuration(sound: SoundAsset, length: number): SoundAsset {
   if (sound.kind === "sequence") return lasting(withDuration(sound, length));
   const periodSec = Math.max(SHORTEST, seconds(length));
+  // A loop that says its time in frames alone goes on doing so.
+  const cycle = sound.lfo ?? sound.pattern;
+  const frames =
+    cycle?.framesPerCycle !== undefined &&
+    cycle.periodSec === undefined &&
+    sound.lfo?.rateHz === undefined
+      ? { framesPerCycle: Math.max(1, round(length * basisOf(sound), 3)) }
+      : null;
   if (sound.loopMode === "lfo") {
     const { rateHz: _rate, framesPerCycle: _frames, ...lfo } = sound.lfo!;
-    return { ...sound, lfo: { ...lfo, periodSec } };
+    return { ...sound, lfo: { ...lfo, ...(frames ?? { periodSec }) } };
   }
   const { framesPerCycle: _frames, ...pattern } = sound.pattern!;
-  return { ...sound, pattern: { ...pattern, periodSec } };
+  return { ...sound, pattern: { ...pattern, ...(frames ?? { periodSec }) } };
+}
+
+// ------------------------------------------------------------------ frames
+
+/** How many frames a second the sound follows a game's; `null` when it keeps its own time. */
+export const framesOf = ({ timing }: SoundAsset): number | null =>
+  timing && timing.lockToFps !== false ? timing.fpsBasis : null;
+
+const exactly = (value: number) => round(value, 5);
+
+/** The sound with every time in seconds, at any frame rate. */
+function inSeconds(sound: SoundAsset): SoundAsset {
+  const basis = basisOf(sound);
+  const tracks = tracksOf(sound).map((track) => ({
+    ...track,
+    events: track.events.map(({ delayFrames: _, ...event }, i) => ({
+      ...event,
+      delaySec: exactly(startOf(track.events[i], basis)),
+    })),
+  }));
+  const { timing: _, ...plain } = sound;
+  if (plain.kind === "sequence") return { ...plain, tracks };
+  if (plain.loopMode === "lfo") {
+    const { rateHz: _r, framesPerCycle: _f, ...lfo } = plain.lfo!;
+    return { ...plain, lfo: { ...lfo, periodSec: exactly(lfoPeriod(sound as SoundLoopAsset)) } };
+  }
+  const periodSec = exactly(patternPeriod(sound as SoundLoopAsset));
+  return { ...plain, pattern: { periodSec, tracks } };
+}
+
+/** Lets the sound follow a game's frames, or keep its own time (`null`); it sounds the same. */
+export function setFrames(sound: SoundAsset, fps: number | null): SoundAsset {
+  const plain = inSeconds(sound);
+  if (fps === null) return plain;
+  const durationFrames =
+    plain.kind === "sequence" ? { durationFrames: Math.round(plain.durationSec * fps) } : {};
+  return { ...plain, timing: { fpsBasis: fps, ...durationFrames, lockToFps: true } };
+}
+
+/**
+ * Moves every start and end to a whole frame. Starts and loops are then
+ * written as frames alone: two numbers for one time can only disagree.
+ */
+export function toWholeFrames(sound: SoundAsset): SoundAsset {
+  const fps = framesOf(sound);
+  if (fps === null) return sound;
+  const plain = inSeconds(sound);
+  const whole = (time: number, least = 1) => Math.max(least, Math.round(time * fps));
+  const { timing } = sound;
+  if (plain.kind === "loop" && plain.loopMode === "lfo") {
+    const { periodSec, ...lfo } = plain.lfo!;
+    return { ...plain, timing, lfo: { ...lfo, framesPerCycle: whole(periodSec!) } };
+  }
+  const tracks = tracksOf(plain).map((track) => ({
+    ...track,
+    events: track.events.map(({ delaySec = 0, ...event }) => {
+      const length = exactly(whole(lengthOf(event)) / fps);
+      const { sweep, ...rest } = setLength(event, length);
+      return {
+        delayFrames: whole(delaySec, 0),
+        ...rest,
+        sweep: sweep.map((p, i) => (i && i === sweep.length - 1 ? ([length, p[1]] as const) : p)),
+      };
+    }),
+  }));
+  if (plain.kind === "loop") {
+    return {
+      ...plain,
+      timing,
+      pattern: { framesPerCycle: whole(plain.pattern!.periodSec!), tracks },
+    };
+  }
+  const ends = tracks.flatMap((t) => t.events.map((e) => whole(e.delayFrames / fps + lengthOf(e))));
+  const durationFrames = Math.max(whole(plain.durationSec), ...ends);
+  return {
+    ...plain,
+    durationSec: exactly(durationFrames / fps),
+    timing: { ...timing!, durationFrames },
+    tracks,
+  };
 }
 
 export function changeTrack(
@@ -180,6 +268,20 @@ export const transpose = (event: SoundSequenceEvent, by: number): SoundSequenceE
   ...event,
   sweep: event.sweep.map(([at, hz]) => [at, pitch(hz * by)]),
 });
+
+/** Evens out a note's bends, by ear: each point goes a little towards its neighbours. */
+export function smooth(event: SoundSequenceEvent): SoundSequenceEvent {
+  const { sweep } = event;
+  const at = (i: number) => Math.log2(sweep[i][1]);
+  return {
+    ...event,
+    sweep: sweep.map((point, i) =>
+      i && i < sweep.length - 1
+        ? [point[0], pitch(2 ** ((at(i - 1) + 2 * at(i) + at(i + 1)) / 4))]
+        : point
+    ),
+  };
+}
 
 /** Sets one point of a note's bend; between its neighbours, the first one at the start. */
 export function setBend(
@@ -281,6 +383,13 @@ export const removeTrack = (sound: SoundAsset, index: number): SoundAsset =>
         sound,
         tracksOf(sound).filter((_, i) => i !== index)
       );
+
+/** One track as a sound of its own, at the same times. */
+export function onlyTrack(sound: SoundAsset, index: number): SoundAsset {
+  const track = tracksOf(sound)[index];
+  const name = `${sound.name} ${track.name ?? track.id}`;
+  return { ...withTracks(sound, [track]), name, id: safeId(name.toLowerCase()) };
+}
 
 /** What a sound says besides its notes, in either kind. */
 function common(sound: SoundAsset) {

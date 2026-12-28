@@ -1,7 +1,16 @@
 import type { Analysis, SegmentationOptions } from "./analyzer";
-import type { Noise } from "./clean";
+import type { Lifted, Part, SoundMap } from "./apart";
+import type { Band, Noise } from "./clean";
+import type { SoundAsset } from "@gs2d/contracts";
+import type { Detail } from "./partials";
 import { runJob, type Request, type Results, type Span } from "./jobs";
 import type { Reply } from "./worker";
+
+/** Both ears as one, and each by itself unless they hear the same. */
+export interface Ears {
+  samples: Float32Array<ArrayBuffer>;
+  ears: readonly Float32Array<ArrayBuffer>[];
+}
 
 interface Pending {
   request: Request;
@@ -31,17 +40,45 @@ export class Analyst {
   find(
     samples: Float32Array,
     sampleRate: number,
-    options: Partial<SegmentationOptions>
+    options: Partial<SegmentationOptions>,
+    join: boolean
   ): Promise<Span[]> {
-    return this.run({ type: "find", samples, sampleRate, options });
+    return this.run({ type: "find", samples, sampleRate, options, join });
+  }
+
+  partials(
+    samples: Float32Array,
+    sampleRate: number,
+    { id, name }: { id: string; name: string },
+    detail: Detail
+  ): Promise<SoundAsset> {
+    return this.run({ type: "partials", samples, sampleRate, id, name, detail });
+  }
+
+  like(samples: Float32Array, other: Float32Array, sampleRate: number): Promise<number> {
+    return this.run({ type: "like", samples, other, sampleRate });
   }
 
   clean(
     samples: Float32Array,
     sampleRate: number,
-    noise: Noise
+    what: { noise?: Noise; band?: Band }
   ): Promise<Float32Array<ArrayBuffer>> {
-    return this.run({ type: "clean", samples, sampleRate, noise });
+    return this.run({ type: "clean", samples, sampleRate, noise: what.noise, band: what.band });
+  }
+
+  /** `key` names what is taken apart, for `lift` to pick from. */
+  map(
+    { samples, ears }: Ears,
+    sampleRate: number,
+    key: string,
+    fineness: number
+  ): Promise<SoundMap> {
+    return this.run({ type: "map", samples, ears, sampleRate, key, fineness });
+  }
+
+  lift({ samples, ears }: Ears, sampleRate: number, key: string, what: Lifted): Promise<Part> {
+    return this.run({ type: "lift", samples, ears, sampleRate, key, what });
   }
 
   private run<T extends Request>(request: T): Promise<Results[T["type"]]> {
@@ -72,6 +109,14 @@ export class Analyst {
     } catch {
       this.alone = true;
     }
+  }
+
+  /** Ends its worker, with all it remembers; the next question starts another. */
+  rest(): void {
+    this.worker?.terminate();
+    this.worker = null;
+    for (const { reject } of this.pending.values()) reject(new Error("It was stopped."));
+    this.pending.clear();
   }
 
   private giveUp(): void {

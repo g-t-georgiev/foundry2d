@@ -28,6 +28,10 @@ struct Take {
     peak: f32,
     /// The output is gone, for example unplugged.
     lost: bool,
+    /// When it was paused, while it is.
+    paused: Option<Duration>,
+    /// How long all pauses before were: nothing of them is kept.
+    skipped: Duration,
 }
 
 impl Take {
@@ -38,6 +42,8 @@ impl Take {
             samples: Vec::new(),
             peak: 0.0,
             lost: false,
+            paused: None,
+            skipped: Duration::ZERO,
         }
     }
 
@@ -45,8 +51,31 @@ impl Take {
         self.samples.len() / self.channels
     }
 
+    /// A time since the start without the pauses.
+    fn heard(&self, at: Duration) -> Duration {
+        self.paused.unwrap_or(at).saturating_sub(self.skipped)
+    }
+
+    fn pause(&mut self, paused: bool, at: Duration) {
+        match (paused, self.paused) {
+            (true, None) => {
+                self.fill(at);
+                self.paused = Some(at);
+            }
+            (false, Some(since)) => {
+                self.skipped += at.saturating_sub(since);
+                self.paused = None;
+            }
+            _ => {}
+        }
+    }
+
     /// Puts silence where nothing came, up to a time since the start.
     fn fill(&mut self, until: Duration) {
+        self.fill_heard(self.heard(until));
+    }
+
+    fn fill_heard(&mut self, until: Duration) {
         let frames = (until.min(LONGEST).as_secs_f64() * f64::from(self.rate)) as usize;
         let late = (LATE.as_secs_f64() * f64::from(self.rate)) as usize;
         if frames > self.frames() + late {
@@ -56,11 +85,15 @@ impl Take {
 
     /// Adds what came `at` a time since the start, `channels` samples at once.
     fn add(&mut self, data: &[f32], channels: usize, at: Duration) {
-        if at > LONGEST || channels == 0 {
+        if self.paused.is_some() || channels == 0 {
+            return;
+        }
+        let at = self.heard(at);
+        if at > LONGEST {
             return;
         }
         let length = Duration::from_secs_f64((data.len() / channels) as f64 / f64::from(self.rate));
-        self.fill(at.saturating_sub(length));
+        self.fill_heard(at.saturating_sub(length));
         for frame in data.chunks_exact(channels) {
             for &sample in &frame[..self.channels.min(channels)] {
                 self.peak = self.peak.max(sample.abs());
@@ -219,10 +252,27 @@ pub fn computer_level(window: WebviewWindow, recorder: State<Recorder>) -> Resul
         .ok_or_else(|| failed("Nothing is being recorded."))?;
     let mut take = recording.take.lock().unwrap();
     Ok(Level {
-        seconds: recording.started.elapsed().as_secs_f64(),
+        seconds: take.heard(recording.started.elapsed()).as_secs_f64(),
         peak: std::mem::take(&mut take.peak),
         lost: take.lost,
     })
+}
+
+/// Leaves out what comes, until it goes on.
+#[tauri::command]
+pub fn pause_computer(
+    window: WebviewWindow,
+    recorder: State<Recorder>,
+    paused: bool,
+) -> Result<()> {
+    let current = recorder.0.lock().unwrap();
+    let recording = current
+        .as_ref()
+        .filter(|r| r.window == window.label())
+        .ok_or_else(|| failed("Nothing is being recorded."))?;
+    let mut take = recording.take.lock().unwrap();
+    take.pause(paused, recording.started.elapsed());
+    Ok(())
 }
 
 /// Ends the window's recording and gives its samples.
@@ -268,6 +318,22 @@ mod tests {
         assert_eq!(take.peak, 0.75);
         take.fill(ms(1500));
         assert_eq!(take.frames(), 1500);
+    }
+
+    #[test]
+    fn nothing_of_a_pause_is_kept() {
+        let mut take = Take::new(1000, 1);
+        take.add(&[0.5; 100], 1, ms(100));
+        take.pause(true, ms(100));
+        take.add(&[0.9; 100], 1, ms(500));
+        assert_eq!(take.heard(ms(700)), ms(100));
+        take.pause(false, ms(2100));
+        take.add(&[0.25; 100], 1, ms(2200));
+        assert_eq!(take.frames(), 200);
+        assert_eq!(take.samples[100], 0.25);
+        assert_eq!(take.peak, 0.5);
+        take.fill(ms(2500));
+        assert_eq!(take.frames(), 500);
     }
 
     #[test]

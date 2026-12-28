@@ -293,6 +293,14 @@ ul {
 
 /* ------------------------------------------------------------------ panel */
 
+.right-sidebar .button-row {
+  flex-wrap: wrap;
+}
+
+.right-sidebar .button-row .btn {
+  white-space: nowrap;
+}
+
 .right-sidebar .field.inline {
   justify-content: space-between;
 }
@@ -417,7 +425,81 @@ ul {
   font-variant-numeric: tabular-nums;
 }
 
+/* The recorder alone, in a small window above all others. */
+.small-window {
+  display: block;
+  overflow: hidden;
+  background: var(--theme-bg-panel);
+}
+
+.small-window #recordDialog[open] {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+}
+
+.small-window #recordDialog .dialog-header,
+.small-window #recordPart .hint:not([role="status"]) {
+  display: none;
+}
+
+.small-window #recordPart .dialog-body {
+  gap: 8px;
+  padding: 10px 12px;
+}
+
+.small-window #recordPart .dialog-footer {
+  padding: 8px 12px;
+}
+
+.small-window #recordPart .label {
+  display: none;
+}
+
 #recordButton.stops {
   background: var(--theme-danger);
   border-color: var(--theme-danger);
+}
+
+/* ------------------------------------------------------------------ dialogs */
+
+.harmonics {
+  display: block;
+  width: 100%;
+}
+
+.harmonics g:hover rect {
+  fill: #ffffff14;
+}
+
+.harmonics-label {
+  fill: var(--theme-text-muted);
+  font-size: 9px;
+}
+
+.harmonics-key {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 4px;
+  color: var(--theme-text-muted);
+  font-size: 11px;
+}
+
+.harmonics-key span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+#soundText {
+  max-height: 55vh;
+  overflow: auto;
+  font-size: 11px;
+  user-select: text;
 }

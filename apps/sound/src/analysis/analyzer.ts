@@ -72,12 +72,28 @@ export interface PitchFrame {
 }
 
 /** What a stretch of a recording is, and the notes that sound like it. */
+/** What a recording's tones sound like: its harmonics, beside the waves every engine has. */
+export interface Timbre {
+  /** The first 16, the loudest at 1. */
+  harmonics: number[];
+  best: BuiltinWaveName;
+  /** How alike each built-in wave is, 0 to 1. */
+  like: Readonly<Record<BuiltinWaveName, number>>;
+  /** A wave made of its own harmonics. */
+  own: { steps: number[]; harmonics?: HarmonicWaveSpec };
+}
+
 export interface Analysis {
   kind: "siren" | "notes" | "noise";
   /** The tones heard, over time. */
   pitchFrames: PitchFrame[];
   asset: SoundAsset;
+  /** Of its tones; none for silence and noise. */
+  timbre?: Timbre;
 }
+
+/** The name of a wave made of a recording's own harmonics. */
+export const OWN_WAVE = "recorded";
 
 const DEFAULT_SEG_OPTS: SegmentationOptions = {
   silenceThresholdDbfs: -44,
@@ -2640,7 +2656,16 @@ export function analyze(
     span.centerHz = estimateSpectralCentroidHz(samples, sampleRate, span.startSec, span.endSec);
   }
   const table = analyzeWavetable(samples, sampleRate, frames);
-  const ownWave = "recorded";
+  const ownWave = OWN_WAVE;
+  const timbre: Timbre = {
+    harmonics: table.capturedHarmonics16,
+    best: table.bestWave,
+    like: table.similarities,
+    own: {
+      steps: table.extractedTable32,
+      ...(table.extractedHarmonicSpec ? { harmonics: table.extractedHarmonicSpec } : {}),
+    },
+  };
   const wave: WaveRef = table.useCustomWave ? ownWave : table.bestWave;
   const customWaves: Record<string, number[]> = {};
   const harmonicWaves: Record<string, HarmonicWaveSpec> = {};
@@ -2675,7 +2700,7 @@ export function analyze(
       },
       ...waves(),
     };
-    return { kind: "siren", pitchFrames: frames, asset };
+    return { kind: "siren", pitchFrames: frames, asset, timbre };
   }
 
   const tracks = buildSequenceTracks(
@@ -2702,5 +2727,7 @@ export function analyze(
     tracks,
     ...waves(),
   };
-  return { kind: isNoise ? "noise" : "notes", pitchFrames: frames, asset };
+  return isNoise
+    ? { kind: "noise", pitchFrames: frames, asset }
+    : { kind: "notes", pitchFrames: frames, asset, timbre };
 }

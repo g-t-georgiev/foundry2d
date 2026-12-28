@@ -1,4 +1,4 @@
-import type { SoundLoopAsset, SoundSequenceTrack } from "@gs2d/contracts";
+import { soundMistakes, type SoundLoopAsset, type SoundSequenceTrack } from "@gs2d/contracts";
 import { el } from "@gs2d/ui";
 import { BUILTIN_WAVES } from "@gs2d/sound-engine";
 import { FORMATS } from "../export";
@@ -9,6 +9,7 @@ import {
   changeTrack,
   convert,
   durationOf,
+  framesOf,
   kindOf,
   lengthOf,
   lfoPeriod,
@@ -19,11 +20,15 @@ import {
   semitoneOf,
   setCustomWave,
   setDuration,
+  setFrames,
   setLength,
   setStart,
   setTrackLevel,
+  smooth,
   startOf,
+  toWholeFrames,
   tracksOf,
+  transpose,
   type NoteRef,
   type SoundKind,
 } from "../model/sound";
@@ -47,6 +52,10 @@ export interface PanelHost extends RecordingPanelHost {
   setSet(set: string): void;
   setTrack(track: number): void;
   toggle(which: "muted" | "solo", track: number): void;
+  /** Goes on with the chosen track alone, as a sound of its own. */
+  extractTrack(): void;
+  /** Shows the sound as its file has it. */
+  showText(): void;
   /** A track was removed: what is remembered by index moves up. */
   trackRemoved(track: number): void;
 }
@@ -76,6 +85,13 @@ const KINDS: readonly (readonly [SoundKind, string])[] = [
   ["once", "Plays once"],
   ["loop", "Repeats its notes"],
   ["siren", "Siren"],
+];
+const RATES: readonly (readonly [string, string])[] = [
+  ["", "Its own time"],
+  ["60", "60 frames a second"],
+  ["60.60606", "60.6 (arcade)"],
+  ["120", "120 frames a second"],
+  ["other", "Another rate"],
 ];
 const SHAPES = [
   ["triangle", "Up and down"],
@@ -201,6 +217,17 @@ export class Panel {
   private trackSection(): HTMLElement {
     const track = tracksOf(this.host.project.sound)[this.host.track];
     const noise = track.kind === "noise";
+    const move = (text: string, title: string, semitones: number) =>
+      button(text, title, () =>
+        this.change("Move a track's pitch", (t) => ({
+          ...t,
+          events: t.events.map((e) => transpose(e, 2 ** (semitones / 12))),
+        }))
+      );
+    const extract = button("On its own…", "Go on with this track alone, as a new sound", () =>
+      this.host.extractTrack()
+    );
+    extract.disabled = !track.events.length || tracksOf(this.host.project.sound).length < 2;
     return section(
       "Track",
       textField("Name", track.name ?? track.id, (name) =>
@@ -239,7 +266,17 @@ export class Panel {
               (q) => this.change("Change the noise", (t) => ({ ...t, noise: { ...t.noise, q } }))
             ),
           ]
-        : [])
+        : [
+            el(
+              "div",
+              { className: "button-row" },
+              move("−8ve", "All its notes an octave lower", -12),
+              move("−1", "All its notes a semitone lower", -1),
+              move("+1", "All its notes a semitone higher", 1),
+              move("+8ve", "All its notes an octave higher", 12)
+            ),
+          ]),
+      el("div", { className: "button-row" }, extract)
     );
   }
 
@@ -360,8 +397,16 @@ export class Panel {
       { min: 0, step: 0.005, title: "How long its end takes to go silent" },
       (releaseSec) => change("Change the fade", (e) => ({ ...e, releaseSec }))
     );
+    const even = button(
+      "Smooth the bend",
+      "Evens out small jumps in the pitch; again for more",
+      () => change("Smooth a bend", smooth)
+    );
+    even.disabled = !selection.some((s) => (noteAt(sound, s)?.sweep.length ?? 0) > 2);
+    const smoothing = el("div", { className: "button-row" }, even);
     if (selection.length > 1) {
-      return section("Notes", hint(`${selection.length} notes are chosen.`), level, release);
+      const chosen = hint(`${selection.length} notes are chosen.`);
+      return section("Notes", chosen, level, release, smoothing);
     }
     const { sweep } = event;
     const end = sweep.length - 1;
@@ -408,7 +453,8 @@ export class Panel {
             return points ? { ...e, envelope: points.map(([at, v]) => [at * length, v]) } : e;
           }),
         "How loud the note is from its start to its end"
-      )
+      ),
+      smoothing
     );
   }
 
@@ -462,8 +508,54 @@ export class Panel {
       ),
       numberField(length, Number(shown.toFixed(4)), { min: 0.01 }, (value) =>
         this.edit("Change the length", setDuration(sound, value))
+      ),
+      ...this.frameFields(shown),
+      ...soundMistakes(sound)
+        .slice(0, 3)
+        .map((textContent) => el("p", { className: "hint", textContent })),
+      el(
+        "div",
+        { className: "button-row" },
+        button("As text…", "The sound as its .sound.json has it, and whether it is right", () =>
+          this.host.showText()
+        )
       )
     );
+  }
+
+  /** A game counts its time in frames; a sound can follow them. */
+  private frameFields(seconds: number): HTMLElement[] {
+    const { sound } = this.host.project;
+    const fps = framesOf(sound);
+    const follow = (to: number | null) => this.edit("Change the frames", setFrames(sound, to));
+    const known = fps === null || RATES.some(([value]) => value === String(fps));
+    const choice = choiceField(
+      "Follows",
+      fps === null ? "" : known ? String(fps) : "other",
+      RATES,
+      (value) => follow(value === "" ? null : value === "other" ? 50 : Number(value)),
+      "A sound that has to end with a game's animation can count in its frames"
+    );
+    if (fps === null) return [choice];
+    const frames = seconds * fps;
+    const off = ((Math.round(frames) - frames) / fps) * 1000;
+    return [
+      choice,
+      ...(known
+        ? []
+        : [numberField("Frames a second", fps, { min: 1, max: 1000 }, (value) => follow(value))]),
+      el("p", {
+        className: "hint",
+        textContent: `${Math.round(frames)} frames${Math.abs(off) < 0.05 ? "." : `, ${Math.abs(off).toFixed(1)} ms ${off > 0 ? "longer" : "shorter"} than it is now.`}`,
+      }),
+      el(
+        "div",
+        { className: "button-row" },
+        button("Fit to frames", "Moves every start and end to a whole frame", () =>
+          this.edit("Fit to frames", toWholeFrames(sound))
+        )
+      ),
+    ];
   }
 
   private exportSection(): HTMLElement {

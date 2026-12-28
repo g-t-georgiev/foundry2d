@@ -4,7 +4,8 @@ import { peakOf } from "./wav";
 
 /*
  * Records from a microphone, through the browser, or what the computer
- * plays, through the desktop app (its other side is recorder.rs).
+ * plays: through the desktop app (its other side is recorder.rs), or by
+ * sharing a tab or the screen in a browser.
  */
 
 /** Longer takes would make a file larger than the tool opens. */
@@ -14,6 +15,8 @@ export const LONGEST_TAKE = 4 * 60;
 export interface Take {
   /** The loudest sample since the last call, and the seconds so far. */
   level(): Promise<{ seconds: number; peak: number; lost?: boolean }>;
+  /** Leaves out what comes until it goes on. */
+  pause(paused: boolean): void | Promise<void>;
   /** Ends it and gives what was heard. */
   stop(): Promise<Rendered>;
   /** Ends it for nothing. */
@@ -25,14 +28,19 @@ const WORKLET = `registerProcessor("take", class extends AudioWorkletProcessor {
   constructor() {
     super();
     this.parts = [];
-    this.port.onmessage = () => { this.send(); this.port.postMessage(null); };
+    this.paused = false;
+    this.port.onmessage = ({ data }) => {
+      this.send();
+      if (data === null) this.port.postMessage(null);
+      else this.paused = data;
+    };
   }
   send() {
     if (this.parts.length) this.port.postMessage(this.parts);
     this.parts = [];
   }
   process([input]) {
-    if (input.length) this.parts.push(input.slice(0, 2).map((ear) => ear.slice()));
+    if (input.length && !this.paused) this.parts.push(input.slice(0, 2).map((ear) => ear.slice()));
     if (this.parts.length >= 16) this.send();
     return true;
   }
@@ -75,23 +83,26 @@ const REFUSED: Readonly<Record<string, string>> = {
   NotReadableError: "Another program is using the microphone.",
 };
 
-/** Records from a microphone, as it hears: nothing is filtered or evened out. */
+/** Sound as it is: nothing is filtered or evened out. */
+const PLAIN = { echoCancellation: false, noiseSuppression: false, autoGainControl: false };
+
+/** Records from a microphone. */
 export async function recordMicrophone(id?: string): Promise<Take> {
   if (!navigator.mediaDevices?.getUserMedia) throw new Error("Nothing can be recorded here.");
   let stream: MediaStream;
   try {
     stream = await navigator.mediaDevices.getUserMedia({
-      audio: {
-        echoCancellation: false,
-        noiseSuppression: false,
-        autoGainControl: false,
-        ...(id ? { deviceId: { exact: id } } : {}),
-      },
+      audio: { ...PLAIN, ...(id ? { deviceId: { exact: id } } : {}) },
     });
   } catch (error) {
     const { name, message } = error as Error;
     throw new Error(REFUSED[name] ?? message, { cause: error });
   }
+  return listenTo(stream);
+}
+
+/** Records the sound of a stream until it is stopped or its source ends. */
+async function listenTo(stream: MediaStream): Promise<Take> {
   const context = new AudioContext({ sampleRate: SAMPLE_RATE });
   const end = () => {
     for (const track of stream.getTracks()) track.stop();
@@ -123,6 +134,7 @@ export async function recordMicrophone(id?: string): Promise<Take> {
         peak = 0;
         return Promise.resolve(now);
       },
+      pause: (paused) => node.port.postMessage(paused),
       stop: async () => {
         await new Promise<void>((resolve) => {
           flushed = resolve;
@@ -140,9 +152,41 @@ export async function recordMicrophone(id?: string): Promise<Take> {
   }
 }
 
-/** Whether what the computer plays can be recorded: in the desktop app, on Windows. */
+/** Whether what plays is recorded by sharing a tab or the screen: in a browser that can. */
+export const recordsBySharing = (): boolean =>
+  !isNative() && typeof navigator.mediaDevices?.getDisplayMedia === "function";
+
+/** Whether what the computer plays can be recorded: in the desktop app on Windows, or by sharing. */
 export const canRecordComputer = (): Promise<boolean> =>
-  isNative() ? call<boolean>("can_record_computer").catch(() => false) : Promise.resolve(false);
+  isNative()
+    ? call<boolean>("can_record_computer").catch(() => false)
+    : Promise.resolve(recordsBySharing());
+
+/**
+ * Records a tab or the screen the user picks in the browser's own window.
+ * Browsers share no sound without a picture; that one goes nowhere.
+ */
+async function recordShared(): Promise<Take> {
+  let stream: MediaStream;
+  try {
+    stream = await navigator.mediaDevices.getDisplayMedia({
+      video: { frameRate: 1 },
+      audio: PLAIN,
+      // Offers the whole computer's sound with a screen; not in the types yet.
+      systemAudio: "include",
+    } as DisplayMediaStreamOptions);
+  } catch (error) {
+    const { name, message } = error as Error;
+    throw new Error(name === "NotAllowedError" ? "Nothing was shared." : message, { cause: error });
+  }
+  if (!stream.getAudioTracks().length) {
+    for (const track of stream.getTracks()) track.stop();
+    throw new Error(
+      "It was shared without its sound. Pick a tab or the whole screen, and turn on its audio there."
+    );
+  }
+  return listenTo(stream);
+}
 
 /** What the desktop app sends: the rate, the number of channels, and the samples of each in turn. */
 export function fromCore(bytes: ArrayBuffer): Rendered {
@@ -154,10 +198,12 @@ export function fromCore(bytes: ArrayBuffer): Rendered {
 }
 
 export async function recordComputer(): Promise<Take> {
+  if (!isNative()) return recordShared();
   await call("record_computer");
   const stop = () => call<ArrayBuffer>("stop_computer");
   return {
     level: () => call("computer_level"),
+    pause: (paused) => call("pause_computer", { paused }),
     stop: async () => fromCore(await stop()),
     cancel: () => void stop().catch(() => {}),
   };

@@ -5,8 +5,11 @@ import { problemsOf, safeId } from "../model/sound";
 import { OUTPUTS, type SoundOutput, type SoundWork } from "../model/SoundProject";
 
 export const SOUND_FORMAT = "gs2d.sound";
-/** Files with notes stay at version 1, so that older studios still open them. */
-export const SOUND_VERSION = 2;
+/**
+ * The newest version. A file gets the oldest that can say what is in it, so
+ * that older studios open it, or say that they can't.
+ */
+export const SOUND_VERSION = 4;
 /** Branded work-file extension; the content is JSON. */
 export const SOUND_EXTENSION = ".gs2dsound";
 export const SOUND_MIME = "application/vnd.gs2d.sound+json";
@@ -24,7 +27,7 @@ export interface SoundFile {
   set?: string;
   /** The sound contract's `SoundAsset`; its tracks may still be empty. */
   sound?: SoundAsset;
-  /** Version 2: a recording and its cuts, instead of notes. */
+  /** Version 2: a recording and its cuts, instead of notes. Version 3: its `band` or `detail`. Version 4: its `wave`. */
   recording?: Recording;
 }
 
@@ -52,7 +55,7 @@ export const recordingWork = (
 
 export const toSoundFile = ({ sound, output, recording, set }: SoundWork): SoundFile => ({
   format: SOUND_FORMAT,
-  version: recording ? 2 : 1,
+  version: !recording ? 1 : recording.wave ? 4 : recording.band || recording.detail ? 3 : 2,
   name: sound.name,
   output,
   ...(set === undefined ? {} : { set }),

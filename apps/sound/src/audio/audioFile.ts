@@ -1,7 +1,7 @@
-import type { Noise } from "../analysis/clean";
 import { bytesToDataUrl, dataUrlToBytes } from "@gs2d/core";
 import { isUntouched, soundsLike, type Cut, type Recording } from "../model/recording";
 import { gainFor } from "./loudness";
+import { encodeWav } from "./wav";
 import { SAMPLE_RATE, type Rendered } from "@gs2d/sound-engine";
 
 /** Longer recordings would fill the memory. */
@@ -65,11 +65,11 @@ export async function openAudio(file: Blob): Promise<{ audio: string; heard: Ren
   };
 }
 
-/** Takes the noise out of one ear's samples. */
+/** Takes a recording's noise, and the pitches outside its band, out of one ear's samples. */
 type Clean = (
   samples: Float32Array,
   sampleRate: number,
-  noise: Noise
+  what: Pick<Recording, "noise" | "band">
 ) => Promise<Float32Array<ArrayBuffer>>;
 
 /** A recording's samples, kept for the last one asked for. */
@@ -79,15 +79,14 @@ export class Recordings {
 
   constructor(private readonly clean: Clean) {}
 
-  /** As it is worked on: without its noise, if that is taken out. */
+  /** As it is worked on: without its noise and what is outside its band. */
   heard(recording: Recording): Promise<Rendered> {
-    const { noise } = recording;
-    if (!noise) return this.original(recording);
+    if (!recording.noise && !recording.band) return this.original(recording);
     if (!this.cleaned || !soundsLike(this.cleaned.of, recording)) {
       const heard = this.original(recording).then(async (raw) => ({
         ...raw,
         channels: await Promise.all(
-          raw.channels.map((channel) => this.clean(channel, raw.sampleRate, noise))
+          raw.channels.map((channel) => this.clean(channel, raw.sampleRate, recording))
         ),
       }));
       this.cleaned = { of: recording, heard };
@@ -131,6 +130,32 @@ export function finished(heard: Rendered, recording: Recording, cut: Cut): Rende
     for (const samples of channels) samples.forEach((v, i) => (samples[i] = v * gain));
   }
   return { channels, sampleRate, loops: false };
+}
+
+/** A recording with sounds put after it, a moment apart, and where each of them is. */
+export function withParts(
+  { channels, sampleRate }: Rendered,
+  parts: readonly { samples: Float32Array; ears?: readonly Float32Array[] }[]
+) {
+  const rest = Math.round(0.3 * sampleRate);
+  let at = channels[0].length;
+  const spans = parts.map(({ samples }) => {
+    const start = at + rest;
+    at = start + samples.length;
+    return { start: start / sampleRate, end: at / sampleRate };
+  });
+  if (at / sampleRate > LONGEST) throw new Error("The recording would be longer than ten minutes.");
+  const longer = channels.map((channel, ear) => {
+    const made = new Float32Array(at);
+    made.set(channel);
+    parts.forEach(({ samples, ears }, i) =>
+      made.set(ears?.[ear] ?? samples, Math.round(spans[i].start * sampleRate))
+    );
+    return made;
+  });
+  const audio = bytesToDataUrl(encodeWav(longer, sampleRate), "audio/wav");
+  const heard: Rendered = { channels: longer, sampleRate, loops: false };
+  return { audio, heard, spans, seconds: at / sampleRate };
 }
 
 /** Both ears as one, which is what is analysed. */

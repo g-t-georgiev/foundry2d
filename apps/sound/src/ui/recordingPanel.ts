@@ -1,21 +1,31 @@
 import { el } from "@gs2d/ui";
-import type { Analysis } from "../analysis/analyzer";
-import { changeCut, moveEdge, SHORTEST_CUT, type Recording } from "../model/recording";
+import type { HeardNotes } from "../analysis/likeNotes";
+import {
+  changeCut,
+  moveEdge,
+  SHORTEST_CUT,
+  type NotesDetail,
+  type Recording,
+} from "../model/recording";
 import type { SoundProject } from "../model/SoundProject";
+import { BUILTIN_WAVES, harmonicsOf } from "@gs2d/sound-engine";
+import { harmonicsChart } from "./harmonicsChart";
 import { button, choiceField, numberField, section, textField } from "./fields";
 
 /** How sounds are found in a recording. */
 export interface Finding {
   /** Quieter is silence, in dB; `null` finds it by itself. */
   silence: number | null;
-  /** Shorter pauses don't end a sound, in milliseconds. */
-  pause: number;
+  /** Shorter pauses don't end a sound, in milliseconds; `null` joins what sounds like one. */
+  pause: number | null;
 }
 
 export interface RecordingPanelHost {
   readonly project: SoundProject;
   readonly cut: number;
-  readonly heardNotes: Analysis | null;
+  readonly heardNotes: HeardNotes | null;
+  /** Why the open game gets only the melody; empty when it plays everything. */
+  readonly melodyOnly: string;
   readonly tooLongForNotes: boolean;
   finding: Finding;
   chooseCut(index: number): void;
@@ -34,6 +44,7 @@ export interface RecordingPanelHost {
 }
 
 const LIMITS = [null, -54, -48, -42, -36, -30, -24, -18] as const;
+const PAUSES = [null, 20, 40, 60, 85, 120, 200, 300, 500, 1000, 2000] as const;
 const KINDS = {
   notes: "Notes were heard in it.",
   siren: "It swings like a siren, so it becomes one.",
@@ -109,7 +120,8 @@ export function recordingSections(host: RecordingPanelHost, recording: Recording
               )
             )
           ),
-          notesSection(host),
+          notesSection(host, recording),
+          ...harmonicsSection(host, recording),
         ]
       : []),
     cleanSection(host, recording),
@@ -122,11 +134,15 @@ export function recordingSections(host: RecordingPanelHost, recording: Recording
         (value) => (host.finding = { ...host.finding, silence: value === "null" ? null : +value }),
         "What is quieter than this ends a sound"
       ),
-      numberField(
-        "Pause (ms)",
-        finding.pause,
-        { min: 10, max: 5000, step: 5, title: "Shorter pauses don't end a sound" },
-        (pause) => (host.finding = { ...host.finding, pause })
+      choiceField(
+        "A pause",
+        String(finding.pause),
+        PAUSES.map((v) => [
+          String(v),
+          v === null ? "Joins what sounds alike" : `Ends it after ${v} ms`,
+        ]),
+        (value) => (host.finding = { ...host.finding, pause: value === "null" ? null : +value }),
+        "The notes of one tune stay together, or every pause this long ends a sound"
       ),
       el(
         "div",
@@ -183,6 +199,21 @@ function cleanSection(host: RecordingPanelHost, recording: Recording): HTMLEleme
       })
     );
   }
+  const edge = (label: string, side: "low" | "high", title: string) =>
+    numberField(
+      label,
+      recording.band?.[side] ?? 0,
+      { min: 0, max: 20_000, step: 10, title: `${title}; 0 leaves them all in` },
+      (hz) => {
+        const { [side]: _, ...rest } = project.recording!.band ?? {};
+        const band = hz ? { ...rest, [side]: hz } : rest;
+        edit("Change which pitches stay", { band: Object.keys(band).length ? band : undefined });
+      }
+    );
+  parts.push(
+    edge("Cut below (Hz)", "low", "Takes out lower pitches, like rumble"),
+    edge("Cut above (Hz)", "high", "Takes out higher pitches, like hiss")
+  );
   const learn = button(
     "Learn noise from the chosen part",
     "Choose a part with nothing but noise in it: what sounds like it is removed everywhere",
@@ -216,8 +247,53 @@ function cleanSection(host: RecordingPanelHost, recording: Recording): HTMLEleme
   );
 }
 
-function notesSection(host: RecordingPanelHost): HTMLElement {
-  const { heardNotes } = host;
+/** What its tones are made of, and the wave a melody is played on. */
+function harmonicsSection(host: RecordingPanelHost, recording: Recording): HTMLElement[] {
+  const timbre = host.heardNotes?.timbre;
+  if (!timbre) return [];
+  const { best, like, own } = timbre;
+  const chosen = recording.wave ?? best;
+  const { real, imag } =
+    chosen === "recorded"
+      ? (own.harmonics ?? harmonicsOf(own.steps))
+      : harmonicsOf(BUILTIN_WAVES[chosen as keyof typeof BUILTIN_WAVES]);
+  const wave = Array.from({ length: 16 }, (_, i) => Math.hypot(real[i + 1] ?? 0, imag[i + 1] ?? 0));
+  const percent = (v: number) => `${Math.round(v * 100)}%`;
+  return [
+    section(
+      "Harmonics",
+      harmonicsChart(
+        timbre.harmonics,
+        wave,
+        chosen === "recorded" ? "Its own wave" : `The wave "${chosen}"`
+      ),
+      choiceField(
+        "Melody on",
+        recording.wave ?? "",
+        [
+          ["", "As needed"],
+          ["recorded", "Its own wave"],
+          ...Object.entries(like).map(
+            ([name, alike]) => [name, `${name}, ${percent(alike)} alike`] as const
+          ),
+        ],
+        (wave) => {
+          const { wave: _, ...rest } = host.project.recording!;
+          // Close notes are made of pure tones: a wave is for a melody.
+          host.project.editRecording(
+            "Change the wave",
+            wave ? { ...rest, wave, detail: "melody" } : rest
+          );
+        },
+        "The wave its melody is played on; its own has the recording's harmonics"
+      )
+    ),
+  ];
+}
+
+function notesSection(host: RecordingPanelHost, recording: Recording): HTMLElement {
+  const { heardNotes, melodyOnly } = host;
+  const size = heardNotes && JSON.stringify(heardNotes.asset).length / 1024;
   const play = button("Play as notes", "Hear the notes made from it", () => host.playNotes());
   const go = button("Edit its notes", "Go on with its notes, as a sound of their own", () =>
     host.editNotes()
@@ -225,14 +301,31 @@ function notesSection(host: RecordingPanelHost): HTMLElement {
   play.disabled = go.disabled = !heardNotes;
   return section(
     "As notes",
+    choiceField(
+      "Follow it",
+      recording.detail ?? "",
+      [
+        ["", "As needed"],
+        ["melody", "Its melody only"],
+        ["close", "Closely"],
+        ["closest", "As closely as they can"],
+      ],
+      (value) =>
+        host.project.editRecording("Change how closely notes follow", {
+          ...host.project.recording!,
+          detail: (value || undefined) as NotesDetail | undefined,
+        }),
+      "Closer notes sound more like the recording; they are many more, and make a larger file"
+    ),
     el("p", {
       className: "hint",
       textContent: host.tooLongForNotes
         ? "It is longer than a minute: cut out a shorter part to make notes of it."
         : heardNotes
-          ? KINDS[heardNotes.kind]
+          ? `${heardNotes.detail === "melody" ? KINDS[heardNotes.kind] : "All its tones and noises were written down."} They sound ${Math.round(heardNotes.like * 100)}% like it (${size!.toFixed(1)} KB).`
           : "Listening for its notes…",
     }),
+    ...(melodyOnly ? [el("p", { className: "hint", textContent: melodyOnly })] : []),
     el("div", { className: "button-row" }, play, go)
   );
 }

@@ -10,6 +10,7 @@ export interface SoundCommands {
   open(): void;
   export(): void;
   play(): void;
+  pause(): void;
   toggleLoop(): void;
   record(): void;
   toStart(): void;
@@ -57,6 +58,7 @@ export function bindKeys(keymap: Keymap, app: SoundCommands): void {
 
   group = "Listening";
   keymap.bind("space", () => app.play(), { label: "Play or stop", group });
+  keymap.bind("p", () => app.pause(), { label: "Pause, to go on from there", group });
   keymap.bind("l", () => app.toggleLoop(), { label: "Repeat while playing", group });
   keymap.bind("r", () => app.record(), { label: "Record a sound", group });
   keymap.bind("home", () => app.toStart(), { label: "Back to the start", group });

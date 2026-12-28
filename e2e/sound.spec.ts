@@ -457,6 +457,170 @@ test("a noisy recording is cleaned, evened out, faded and trimmed", async ({ pag
   await expect(page.locator("#playButton")).toHaveText("Play");
 });
 
+test("what the computer plays is recorded by sharing it", async ({ page }) => {
+  await openApp(page, "./?new=effect");
+  // In place of the browser's own window, which a test can't answer.
+  await page.evaluate(() => {
+    const shared = window as unknown as { share: "sound" | "picture" | "no"; stream: MediaStream };
+    shared.share = "no";
+    navigator.mediaDevices.getDisplayMedia = () => {
+      if (shared.share === "no") return Promise.reject(new DOMException("no", "NotAllowedError"));
+      const stream = document.createElement("canvas").captureStream();
+      if (shared.share === "sound") {
+        const context = new AudioContext();
+        const tone = new OscillatorNode(context, { frequency: 440 });
+        const out = context.createMediaStreamDestination();
+        tone.connect(out);
+        tone.start();
+        stream.addTrack(out.stream.getAudioTracks()[0]);
+      }
+      shared.stream = stream;
+      return Promise.resolve(stream);
+    };
+  });
+  const share = (what: string) =>
+    page.evaluate((w) => void ((window as unknown as { share: string }).share = w), what);
+  const states = () =>
+    page.evaluate(() =>
+      (window as unknown as { stream: MediaStream }).stream.getTracks().map((t) => t.readyState)
+    );
+  const dialog = page.locator("#recordDialog");
+  const button = dialog.locator("#recordButton");
+  const message = dialog.locator("#recordMessage");
+  await page.keyboard.press("r");
+  await dialog.locator("#recordSource").selectOption({ label: "What this computer plays" });
+  await expect(message).toContainText("The browser asks what to share");
+
+  await button.click();
+  await expect(message).toHaveText("Nothing was shared.");
+  await share("picture");
+  await button.click();
+  await expect(message).toContainText("It was shared without its sound.");
+  expect(await states()).toEqual(["ended"]);
+
+  await share("sound");
+  await button.click();
+  await expect(dialog.locator("#recordTime")).toHaveText(/^1\.\d s$/);
+  await button.click();
+  await expect(page.locator("#statMessage")).toContainText(/^Recorded \d\.\d s/);
+  // Neither the sound nor the picture is shared any longer.
+  expect(await states()).toEqual(["ended", "ended"]);
+
+  // Ended with the browser's "Stop sharing", what was heard so far is kept.
+  await page.keyboard.press("r");
+  await expect(message).toContainText("The browser asks what to share");
+  await button.click();
+  await expect(dialog.locator("#recordTime")).toHaveText(/^1\.\d s$/);
+  await page.evaluate(() => {
+    const [track] = (window as unknown as { stream: MediaStream }).stream.getAudioTracks();
+    track.stop();
+    track.dispatchEvent(new Event("ended")); // only the browser's own end tells of itself
+  });
+  await expect(dialog).toBeHidden();
+  await expect(page.locator("#statMessage")).toContainText(/^Recorded 1\.\d s/);
+});
+
+test("a recording's harmonics are shown, and its melody gets another wave", async ({ page }) => {
+  await openApp(page, "./?new=effect");
+  await page.setInputFiles("#soundInput", toneFile("tone", 440, 0.6));
+  const panel = page.locator("#panel");
+  await expect(panel.locator(".harmonics g")).toHaveCount(16, { timeout: 30_000 });
+  await expect(panel.locator(".harmonics")).toHaveAttribute("aria-label", /1: 100%, 100%/);
+  await panel.getByLabel("Melody on").selectOption("pulse");
+  await expect(panel.locator(".harmonics-box")).toContainText('The wave "pulse"');
+  const recording = () =>
+    page.evaluate(
+      () =>
+        (window.foundry as unknown as { project: { recording: { wave?: string } } }).project
+          .recording.wave
+    );
+  expect(await recording()).toBe("pulse");
+  await page.keyboard.press("Control+z");
+  await expect.poll(recording).toBeUndefined();
+});
+
+test("the recorder gets a small window above the others", async ({ page }) => {
+  await openApp(page, "./?new=effect");
+  await page.keyboard.press("r");
+  await page.locator("#recordSmall").click();
+  /** What the small window shows; `null` without one. */
+  const small = () =>
+    page.evaluate(
+      () =>
+        (
+          window as unknown as { documentPictureInPicture: { window: Window | null } }
+        ).documentPictureInPicture.window?.document.querySelector<HTMLElement>("#recordPart")
+          ?.innerText ?? null
+    );
+  const press = () =>
+    page.evaluate(() =>
+      (
+        window as unknown as { documentPictureInPicture: { window: Window } }
+      ).documentPictureInPicture.window.document
+        .querySelector<HTMLElement>("#recordButton")!
+        .click()
+    );
+  await expect.poll(small).toContain("Large again");
+  await expect(page.locator("#recordPart")).toHaveCount(0);
+  await press();
+  await expect.poll(small).toMatch(/1\.\d s/);
+  await press();
+  // The recording is back in the tool, and so is the recorder.
+  await expect(page.locator("#statMessage")).toContainText(/^Recorded 1\.\d s/);
+  await expect.poll(small).toBeNull();
+  await expect(page.locator("#recordPart")).toHaveCount(1);
+});
+
+test("thousands of notes are rendered in seconds, and exported once", async ({ page }) => {
+  await openApp(page, "./?new=effect");
+  // As many as close notes of 20 seconds have: all at once they took minutes.
+  const ms = await page.evaluate(async () => {
+    const { maker } = window.foundry as unknown as {
+      maker: { render(sound: object): Promise<{ channels: Float32Array[] }> };
+    };
+    const events = Array.from({ length: 8000 }, (_, i) => ({
+      delaySec: i / 400,
+      level: 0.02,
+      sweep: [
+        [0, 200 + (i % 50) * 40],
+        [0.05, 220 + (i % 50) * 40],
+      ],
+    }));
+    const tracks = [{ id: "a", wave: "soft", level: 0.02, events }];
+    const start = performance.now();
+    const { channels } = await maker.render({
+      version: 1,
+      id: "many",
+      name: "Many",
+      kind: "sequence",
+      durationSec: 20.1,
+      tracks,
+    });
+    const last = channels[0].subarray(19.9 * 48_000, 20 * 48_000);
+    if (!last.some((v) => Math.abs(v) > 0.001)) throw new Error("The last notes are missing.");
+    return performance.now() - start;
+  });
+  expect(ms).toBeLessThan(15_000);
+
+  // Asked for twice, a recording's notes are exported once.
+  await page.setInputFiles("#soundInput", toneFile("tone", 440, 2));
+  await expect(page.locator("#panel")).toContainText(/sound \d+% like it/, { timeout: 30_000 });
+  const downloads: string[] = [];
+  page.on("download", (d) => downloads.push(d.suggestedFilename()));
+  await page.evaluate(() => {
+    const { foundry } = window as unknown as {
+      foundry: { export(format: string): Promise<void> };
+    };
+    void foundry.export("json");
+    void foundry.export("json");
+  });
+  await expect(page.locator("#statMessage")).toHaveText("It is still being exported…");
+  await expect(page.locator("#statMessage")).toHaveText("Exported tone.sound.json", {
+    timeout: 30_000,
+  });
+  expect(downloads).toEqual(["tone.sound.json"]);
+});
+
 test("the sound engine plays, pauses, stops and loops notes and files", async ({ page }) => {
   await openApp(page, "./?new=effect");
   const wav = toneFile("tone", 440, 0.5).buffer.toString("base64");
@@ -528,14 +692,36 @@ test("the sound engine plays, pauses, stops and loops notes and files", async ({
   expect(seen.slow).toBeLessThan(0.6);
 });
 
+test("a sound follows a game's frames, and is shown as text", async ({ page }) => {
+  await start(page, "effect");
+  const panel = page.locator("#panel");
+  await panel.getByLabel("Follows").selectOption("60");
+  await expect(panel).toContainText(/\d+ frames/);
+  await panel.getByRole("button", { name: "Fit to frames" }).click();
+  const { tracks, durationSec } = await sound(page);
+  const [event] = tracks[0].events as { delayFrames?: number }[];
+  expect(Number.isInteger(event.delayFrames)).toBe(true);
+  expect(Math.abs(durationSec! * 60 - Math.round(durationSec! * 60))).toBeLessThan(0.01);
+  await panel.getByRole("button", { name: "As text…" }).click();
+  await expect(page.locator("#textMessage")).toContainText("Nothing is wrong with it.");
+  await expect(page.locator("#soundText")).toContainText('"fpsBasis": 60');
+  await page.keyboard.press("Escape");
+
+  // Paused, it goes on from there.
+  await page.locator("#loopButton").click();
+  await page.locator("#playButton").click();
+  await expect.poll(() => app(page, (a) => a.player.position ?? 0)).toBeGreaterThan(0.05);
+  await page.locator("#pauseButton").click();
+  expect(await app(page, (a) => a.player.playing)).toBe(false);
+  await expect(page.locator("#time")).not.toHaveText(/^0\.00/);
+});
+
 test("a sound is recorded from the microphone", async ({ page }) => {
   await openApp(page, "./?new=effect");
   const dialog = page.locator("#recordDialog");
   const button = dialog.locator("#recordButton");
   await page.keyboard.press("r");
   await expect(dialog).toBeVisible();
-  // Only the desktop app hears what the computer plays.
-  await expect(dialog.locator("#recordSource")).not.toContainText("computer");
 
   // Closed while it records, it listens no more and changes nothing.
   await button.click();
@@ -569,6 +755,15 @@ test("a sound is recorded from the microphone", async ({ page }) => {
   await page.keyboard.press("r");
   await button.click();
   await expect(dialog.locator("#recordTime")).toHaveText(/^1\.[2-9] s$/);
+
+  // Paused, nothing is added.
+  const pause = dialog.locator("#pauseRecording");
+  await pause.click();
+  await expect(pause).toHaveText("Go on");
+  await page.waitForTimeout(300);
+  const before = await dialog.locator("#recordTime").textContent();
+  await page.waitForTimeout(700);
+  await expect(dialog.locator("#recordTime")).toHaveText(before!);
   await button.click();
   await expect(page.locator("#statMessage")).toContainText(/^Recorded 1\.\d s/);
   expect(asked).toEqual(Array(2).fill("Record a new sound? Unsaved changes will be lost."));
@@ -637,7 +832,10 @@ test("a recording plays, becomes notes, and comes back after a crash", async ({ 
 
   const panel = page.locator("#panel");
   await page.keyboard.press(".");
-  await expect(panel).toContainText("Notes were heard in it.");
+  // Its melody alone isn't close enough: all that is heard is written down, until only the melody is asked for.
+  await expect(panel).toContainText("All its tones and noises", { timeout: 15_000 });
+  await panel.getByLabel("Follow it").selectOption("melody");
+  await expect(panel).toContainText("Notes were heard in it.", { timeout: 15_000 });
   await panel.getByRole("button", { name: "Play as notes" }).click();
   await expect(page.locator("#playButton")).toHaveText("Stop");
   // Another recording cut at the same places has notes of its own.
@@ -648,7 +846,8 @@ test("a recording plays, becomes notes, and comes back after a crash", async ({ 
   });
   await expect(page.locator("#projectName")).toHaveValue("other");
   await page.keyboard.press(".");
-  await expect(panel).toContainText("Notes were heard in it.");
+  await panel.getByLabel("Follow it").selectOption("melody");
+  await expect(panel).toContainText("Notes were heard in it.", { timeout: 15_000 });
   await panel.getByRole("button", { name: "Edit its notes" }).click();
   await expect(page.locator("#timelineBox")).toBeVisible();
   await expect(page.locator("#projectName")).toHaveValue("other 2");

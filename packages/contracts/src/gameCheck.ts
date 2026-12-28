@@ -14,7 +14,7 @@ import {
   type GameManifest,
   type ManifestKind,
 } from "./manifest";
-import { validateSoundAsset, type SoundAsset } from "./sound";
+import { soundMistakes, validateSoundAsset, type SoundAsset } from "./sound";
 import { validateSpriteSheet, type SpriteSheetAsset } from "./spritesheet";
 
 /**
@@ -188,7 +188,9 @@ export function checkGame(files: GameFiles, drawings: GameDrawings = new Map()):
   for (const { path, asset } of assets<SoundAsset>("sound")) {
     const { errors } = validateSoundAsset(asset);
     problems(path, errors);
-    if (!errors.length) problems(path, soundProblems(manifest, asset));
+    if (errors.length) continue;
+    problems(path, soundProblems(manifest, asset));
+    report.warnings.push(...soundMistakes(asset).map((m) => `${path}: ${m}`));
   }
 
   report.found.sound = [
