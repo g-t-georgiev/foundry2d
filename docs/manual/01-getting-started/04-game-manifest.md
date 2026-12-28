@@ -80,8 +80,9 @@ A game shows as much of this as its link gives.
 
 A game that uses Vite is linked once:
 
-1. Copy `packages/workspace/vite/studioLink.ts` from the studio into the game and add `gs2dStudioLink()` to the `plugins` in its Vite config.
-2. Copy `packages/contracts/src/studioLink.ts` too, and call `connectStudio` when the game's page loads:
+1. Install `@gs2d/contracts`: the file `gs2d-contracts-….tgz` of a [release](https://github.com/g-t-georgiev/game-studio-2d/releases) after 0.4.2, by its address.
+2. Add `gs2dStudioLink()` from `@gs2d/contracts/vite` to the `plugins` in the game's Vite config.
+3. Import `connectStudio` from `@gs2d/contracts`, and call it when the game's page loads:
 
 ```ts
 const studio = connectStudio(import.meta.hot, {
@@ -95,12 +96,12 @@ const studio = connectStudio(import.meta.hot, {
 studio.changed();
 ```
 
-3. Put the dev server's address in `gs2d.json`: `"devServer": "http://localhost:3000"`.
+4. Put the dev server's address in `gs2d.json`: `"devServer": "http://localhost:3000"`.
 
 Every part is optional. For the inspector, a game gives any of these too:
 
 ```ts
-const clock = new GameClock(); // from the same file
+const clock = new GameClock(); // from @gs2d/contracts too
 connectStudio(import.meta.hot, {
   // …
   clock, // the game loop plays clock.advance(ms) instead of ms
