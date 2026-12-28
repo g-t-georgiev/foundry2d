@@ -95,6 +95,10 @@ jobs:
           VERSION: ${{ needs.windows.outputs.version }}
         run: |
           shopt -s nullglob
+          # When only one of them passed, its files come without a folder.
+          if [ -f others/latest.json ]; then
+            mkdir one && mv others one/only && mv one others
+          fi
           systems=(others/*/)
           if [ ${#systems[@]} -eq 0 ]; then
             echo "::warning::Neither macOS nor Linux passed; the draft is for Windows only."
