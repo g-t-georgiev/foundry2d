@@ -3,7 +3,7 @@
 **Export…** (Ctrl+E) opens the export dialog. Its three tabs share two settings at the top:
 
 - **Scale:** 1× to 32×, enlarging every pixel to a block (no blurring).
-- **Pixels:** **All visible layers** (as in preview mode) or **Active layer only**.
+- **Pixels:** **All visible layers** (as with **As exported** ticked) or **Active layer only**.
 
 To hand the sprite to Packer or to your game without files, use **Send to** next to **Export…** (see [Send to](../01-getting-started/02-projects-and-files.md#send-to)).
 

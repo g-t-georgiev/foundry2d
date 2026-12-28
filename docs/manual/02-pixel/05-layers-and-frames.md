@@ -31,7 +31,7 @@ Every tag edit is one undo step. Spritesheet exports have a clip per tag, and **
 
 ## Onion skin
 
-Tick **Onion skin** (Alt+O) to see the previous and next frames faintly under the current one, so motion lines up from frame to frame. It is hidden in preview mode.
+Tick **Onion skin** (Alt+O) to see the previous and next frames faintly under the current one, so motion lines up from frame to frame. It is hidden while **As exported** is ticked.
 
 ## The animated preview
 

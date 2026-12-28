@@ -82,28 +82,6 @@
         </select>
       </div>
 
-      <div class="group" aria-label="View">
-        <button
-          class="btn btn-icon"
-          data-command="zoom-out"
-          title="Zoom out (-)"
-          aria-label="Zoom out"
-        >
-          −
-        </button>
-        <button class="btn" data-command="fit" title="Fit to view (F)">Fit</button>
-        <button
-          class="btn btn-icon"
-          data-command="zoom-in"
-          title="Zoom in (+)"
-          aria-label="Zoom in"
-        >
-          +
-        </button>
-        <label class="toggle"><input type="checkbox" id="gridToggle" checked /> Grid</label>
-        <label class="toggle"><input type="checkbox" id="previewToggle" /> Preview</label>
-      </div>
-
       <help-button></help-button>
     </header>
 
@@ -299,6 +277,35 @@
       <div class="center-column">
         <section class="viewport" id="viewport" aria-label="Canvas">
           <canvas id="paintCanvas"></canvas>
+          <div class="canvas-hud canvas-tools" id="viewControls" role="group" aria-label="View">
+            <div class="button-row">
+              <button
+                class="btn btn-small"
+                data-command="zoom-out"
+                title="Zoom out (-)"
+                aria-label="Zoom out"
+              >
+                −
+              </button>
+              <button class="btn btn-small" data-command="fit" title="Fit to view (F)">Fit</button>
+              <button
+                class="btn btn-small"
+                data-command="zoom-in"
+                title="Zoom in (+)"
+                aria-label="Zoom in"
+              >
+                +
+              </button>
+            </div>
+            <label class="toggle" title="Lines between the pixels (#)"
+              ><input type="checkbox" id="gridToggle" checked /> Grid</label
+            >
+            <label
+              class="toggle"
+              title="Every visible layer at its opacity, without onion skin or mirror guides (Alt+P)"
+              ><input type="checkbox" id="previewToggle" /> As exported</label
+            >
+          </div>
         </section>
 
         <section class="timeline" id="timeline" aria-label="Frames">

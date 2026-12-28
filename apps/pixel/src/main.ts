@@ -14,6 +14,7 @@ const app = new Application(
   {
     viewport: $<HTMLElement>("#viewport"),
     canvas: $<HTMLCanvasElement>("#paintCanvas"),
+    viewControls: $<HTMLElement>("#viewControls"),
     layersPanel: $("layers-panel"),
     projectBrowser: $("project-browser"),
     timeline: $<HTMLElement>("#timeline"),

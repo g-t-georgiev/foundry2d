@@ -54,6 +54,36 @@ test("Clear layer, beside the layers, empties the layer in one undo step", async
   await expect.poll(() => pixel(page, 5, 5)).not.toBe(0);
 });
 
+test("the view controls lie on the canvas, and Fit keeps the sprite clear of them", async ({
+  page,
+}) => {
+  const controls = page.locator("#viewport").getByRole("group", { name: "View" });
+  const zoom = () => page.evaluate(() => window.foundry!.workspace.zoom);
+  const before = await zoom();
+  await controls.getByRole("button", { name: "Zoom in" }).click();
+  expect(await zoom()).toBeGreaterThan(before);
+
+  // Shown as exported, by its box and by its key.
+  const exported = controls.getByLabel("As exported");
+  await exported.check();
+  await page.keyboard.press("Alt+p");
+  await expect(exported).not.toBeChecked();
+
+  // Wide, square and tall: the sprite's top right corner is never under them.
+  for (const [width, height] of [
+    [1400, 860],
+    [1000, 700],
+    [760, 900],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await controls.getByRole("button", { name: "Fit" }).click();
+    await page.waitForTimeout(450);
+    const corner = await toScreen(page, CANVAS, { x: 32, y: 0 });
+    const box = (await controls.boundingBox())!;
+    expect(corner.x <= box.x || corner.y >= box.y + box.height).toBe(true);
+  }
+});
+
 test("shows the actual zoom from the first frame", async ({ page }) => {
   const zoom = await page.evaluate(() => window.foundry!.workspace.zoom);
   expect(zoom).not.toBe(1);

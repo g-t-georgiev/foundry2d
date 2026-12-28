@@ -112,7 +112,7 @@ export function bindKeys(keymap: Keymap, app: Application): void {
   keymap.bind("shift+y", toggleMirror("y"), { label: "Mirror drawing top/bottom", group });
   keymap.bind("#", toggle(ApplicationStateActions.ToggleGrid), { label: "Grid on/off", group });
   keymap.bind("alt+p", toggle(ApplicationStateActions.TogglePreview), {
-    label: "Preview mode on/off",
+    label: "As exported on/off",
     group,
   });
   keymap.bind("alt+o", toggle(ApplicationStateActions.ToggleOnionSkin), {

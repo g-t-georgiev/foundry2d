@@ -54,7 +54,7 @@ Ctrl means Cmd on macOS. Letter keys work while the canvas or a panel has the fo
 | Shift+X | Mirror drawing left/right |
 | Shift+Y | Mirror drawing top/bottom |
 | # | Grid on/off |
-| Alt+P | Preview mode on/off |
+| Alt+P | As exported on/off |
 | Alt+O | Onion skin on/off |
 | F | Fit to view |
 | +, = | Zoom in |

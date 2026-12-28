@@ -13,7 +13,7 @@ The canvas works the same in every app.
 | **F**, or the **Fit** button | fit the content in view       |
 | **+** / **−**                | zoom in or out                |
 
-The zoom level is shown on the canvas or in the status bar.
+The zoom level is shown on the canvas or in the status bar. **Fit** keeps what you work on clear of the controls in the canvas's corner.
 
 ## Grid and rulers
 

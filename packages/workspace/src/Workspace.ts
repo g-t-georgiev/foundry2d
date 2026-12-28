@@ -28,6 +28,8 @@ export interface WorkspaceOptions {
   /** Extra screen overlays drawn above the scene and below the rulers. */
   overlays?: RenderPass[];
   input?: InputOptions;
+  /** Controls over the canvas's top right corner: fitting keeps the content clear of them. */
+  controls?: HTMLElement;
   /** How far beyond "fit" the user may zoom out on bounded scenes (default 0.25 = 4x smaller). */
   minZoomFitRatio?: number;
 }
@@ -60,6 +62,7 @@ export class Workspace {
   private _scene: WorkspaceScene | null = null;
   private readonly rulers: RulersPass | null;
   private readonly overlays: RenderPass[];
+  private readonly controls: HTMLElement | null;
   private readonly minZoomFitRatio: number;
   private viewWidth = 0;
   private viewHeight = 0;
@@ -103,6 +106,7 @@ export class Workspace {
     });
     this.renderer = new Renderer(this.canvas, options.theme);
     this.overlays = options.overlays ?? [];
+    this.controls = options.controls ?? null;
     this.minZoomFitRatio = options.minZoomFitRatio ?? 0.25;
     this.input = new InputController(this, this.canvas, options.input);
 
@@ -240,8 +244,17 @@ export class Workspace {
       minZoom: this.camera.minZoom,
       maxZoom: this.camera.maxZoom,
     });
-    probe.fitToBounds(this.viewWidth, this.viewHeight, bounds);
+    probe.fitToBounds(this.viewWidth, this.viewHeight, bounds, this.controlsRect());
     return probe.getState();
+  }
+
+  /** Where the controls lie on the canvas; `undefined` without any, or while they are hidden. */
+  private controlsRect(): Rect | undefined {
+    const box = this.controls?.getBoundingClientRect();
+    if (!box?.width) return undefined;
+    const canvas = this.canvas.getBoundingClientRect();
+    const { width, height } = box;
+    return { x: box.left - canvas.left, y: box.top - canvas.top, width, height };
   }
 
   // ------------------------------------------------------------------ pointer

@@ -129,6 +129,7 @@ export default class Application {
     });
     this.workspace = new Workspace($("#viewport"), {
       canvas: $<HTMLCanvasElement>("#sheetCanvas"),
+      controls: $("#viewControls"),
       theme: { workspaceBackground: "#0e0e11", checkerLight: "#1c1c22", checkerDark: "#18181c" },
     });
     void this.workspace.setScene(this.scene);
