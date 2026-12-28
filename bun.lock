@@ -15,7 +15,7 @@
     },
     "apps/desktop": {
       "name": "@apps/desktop",
-      "version": "0.3.0",
+      "version": "0.4.1",
       "devDependencies": {
         "@tauri-apps/cli": "^2.13.1",
       },
@@ -299,7 +299,7 @@
     },
     "packages/sound-engine": {
       "name": "@gs2d/sound-engine",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "devDependencies": {
         "@gs2d/contracts": "workspace:*",
         "typescript": "^5.4.0",

@@ -58,10 +58,10 @@ The engine has `volume`, `muted`, `playing(channel)`, and `stop`, `pause` and `r
 
 ## Using it in another game
 
-Every [release of Game Studio 2D](https://github.com/g-t-georgiev/game-studio-2d/releases) from 0.4.0 on has it as a `.tgz` file named after the engine's own version, which 0.4.0 has as 1.0.0. Give your package manager the file's address, or download it and give the file:
+Every [release of Game Studio 2D](https://github.com/g-t-georgiev/game-studio-2d/releases) from 0.4.0 on has it as a `.tgz` file named after the engine's own version, which 0.4.1 has as 1.1.0. Give your package manager the file's address, or download it and give the file:
 
 ```bash
-bun add https://github.com/g-t-georgiev/game-studio-2d/releases/download/v0.4.0/gs2d-sound-engine-1.0.0.tgz
+bun add https://github.com/g-t-georgiev/game-studio-2d/releases/download/v0.4.1/gs2d-sound-engine-1.1.0.tgz
 ```
 
 npm, pnpm and Yarn take it the same way. Your lock file then keeps that very version; a newer one is a newer address.
