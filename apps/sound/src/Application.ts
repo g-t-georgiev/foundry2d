@@ -178,6 +178,8 @@ export default class Application {
   private readonly analyst = new Analyst();
   /** Takes recordings apart: it remembers much, and mustn't wait for notes to be found. */
   private readonly separator = new Analyst();
+  /** Cleans recordings and finds their sounds: what the user asked for doesn't wait for notes. */
+  private readonly quick = new Analyst();
   /** The tests put a small one in its place. */
   musicModel: ModelFile = MUSIC_MODEL;
   private readonly recordings = this.newRecordings();
@@ -876,14 +878,14 @@ export default class Application {
   }
 
   private newRecordings(): Recordings {
-    return new Recordings((samples, rate, noise) => this.analyst.clean(samples, rate, noise));
+    return new Recordings((samples, rate, noise) => this.quick.clean(samples, rate, noise));
   }
 
   private async spansOf(recording: Recording) {
     const heard = await this.samplesOf(recording);
     if (!heard) return null;
     const { silence, pause } = this.finding;
-    return this.analyst.find(
+    return this.quick.find(
       heard.samples,
       SAMPLE_RATE,
       {
@@ -1453,7 +1455,7 @@ export default class Application {
     this.recordings.know(audio, heard);
     let recording = whole(audio, secondsOf(heard), name);
     if (find) {
-      const spans = await this.analyst.find(mixed(heard), heard.sampleRate, {}, true);
+      const spans = await this.quick.find(mixed(heard), heard.sampleRate, {}, true);
       if (spans.length > 1) recording = cutAt(recording, spans, name);
     }
     const { length } = recording.cuts;
