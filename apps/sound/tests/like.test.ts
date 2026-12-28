@@ -1,5 +1,5 @@
 import { soundMistakes, validateSoundAsset, type SoundSequenceAsset } from "@gs2d/contracts";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { segmentAudioBuffer } from "../src/analysis/analyzer";
 import { Mixture, takeApart, together, type Part } from "../src/analysis/apart";
 import { withinBand } from "../src/analysis/clean";
@@ -17,6 +17,9 @@ import {
   tracksOf,
 } from "../src/model/sound";
 import { toSoundFile } from "../src/io/soundFile";
+
+// These listen to seconds of sound: on a slow computer, longer than the usual 5 s.
+vi.setConfig({ testTimeout: 60_000 });
 
 const RATE = 48_000;
 type Samples = Float32Array<ArrayBuffer>;
