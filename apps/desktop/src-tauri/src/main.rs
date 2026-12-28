@@ -10,6 +10,8 @@ mod agents;
 mod files;
 mod launch;
 mod programs;
+#[cfg(windows)]
+mod programs_heard;
 mod recorder;
 mod server;
 mod session;
@@ -102,6 +104,7 @@ fn main() {
             programs::pick_program,
             programs::open_design,
             recorder::can_record_computer,
+            recorder::programs_playing,
             recorder::record_computer,
             recorder::computer_level,
             recorder::pause_computer,

@@ -2,6 +2,7 @@ import {
   canRecordComputer,
   LONGEST_TAKE,
   microphones,
+  playingPrograms,
   recordComputer,
   recordMicrophone,
   recordsBySharing,
@@ -12,6 +13,8 @@ import { peakOf } from "../audio/wav";
 import { canShrink, shrink } from "./smallWindow";
 
 const COMPUTER = "computer";
+/** Before the id of one program. */
+const PROGRAM = "program:";
 /** The quietest level the meter shows, in decibels. */
 const FLOOR = -60;
 
@@ -43,6 +46,10 @@ export class RecordDialog {
     });
     this.$("#pauseRecording").addEventListener("click", () => void this.pause());
     this.$("#recordSource").addEventListener("change", () => this.explain());
+    // A program that was started meanwhile is in the list when the user comes back.
+    addEventListener("focus", () => {
+      if (dialog.open && !this.take && !this.starting) void this.listSources();
+    });
     // Closed in any way, nothing goes on listening.
     dialog.addEventListener("close", () => {
       this.end();
@@ -95,13 +102,21 @@ export class RecordDialog {
 
   private async listSources(): Promise<void> {
     const source = this.$<HTMLSelectElement>("#recordSource");
-    const [found, computer] = await Promise.all([microphones(), canRecordComputer()]);
+    const [found, computer, programs] = await Promise.all([
+      microphones(),
+      canRecordComputer(),
+      playingPrograms(),
+    ]);
+    const alone = document.createElement("optgroup");
+    alone.label = "One program alone";
+    alone.append(...programs.map(({ id, name }) => new Option(name, `${PROGRAM}${id}`)));
     // Read only now: the user may have chosen while they were being listed.
     const before = source.value;
     source.replaceChildren(
       new Option("Microphone", ""),
       ...(found.length > 1 ? found.map(({ id, name }) => new Option(name, id)) : []),
-      ...(computer ? [new Option("What this computer plays", COMPUTER)] : [])
+      ...(computer ? [new Option("What this computer plays", COMPUTER)] : []),
+      ...(programs.length ? [alone] : [])
     );
     source.value = before;
     if (source.selectedIndex < 0) source.value = "";
@@ -127,13 +142,15 @@ export class RecordDialog {
     try {
       const take = await (source === COMPUTER
         ? recordComputer()
-        : recordMicrophone(source || undefined));
+        : source.startsWith(PROGRAM)
+          ? recordComputer(Number(source.slice(PROGRAM.length)))
+          : recordMicrophone(source || undefined));
       if (run !== this.run) return take.cancel();
       this.take = take;
       this.show(true);
       void this.follow(take);
       // Once one was allowed, they have names.
-      if (source !== COMPUTER) void this.listSources();
+      if (source !== COMPUTER && !source.startsWith(PROGRAM)) void this.listSources();
     } catch (error) {
       if (run === this.run) this.say((error as Error).message);
     } finally {

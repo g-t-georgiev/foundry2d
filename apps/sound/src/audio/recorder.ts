@@ -197,9 +197,20 @@ export function fromCore(bytes: ArrayBuffer): Rendered {
   return joined([Array.from({ length: count }, (_, i) => ear(i))], sampleRate);
 }
 
-export async function recordComputer(): Promise<Take> {
+/** A program that plays something, whose sound can be recorded alone. */
+export interface PlayingProgram {
+  id: number;
+  name: string;
+}
+
+/** The programs that play: in the desktop app on Windows, none elsewhere. */
+export const playingPrograms = (): Promise<PlayingProgram[]> =>
+  isNative() ? call<PlayingProgram[]>("programs_playing").catch(() => []) : Promise.resolve([]);
+
+/** Records everything the computer plays, or one program alone. */
+export async function recordComputer(program?: number): Promise<Take> {
   if (!isNative()) return recordShared();
-  await call("record_computer");
+  await call("record_computer", { program });
   const stop = () => call<ArrayBuffer>("stop_computer");
   return {
     level: () => call("computer_level"),

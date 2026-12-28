@@ -6,7 +6,7 @@ A recording is made in Sound or opened from a file. Either way it is cut up, cle
 
 **Record…** (bottom left, or **R**) opens a small window:
 
-1. Choose what to record from: a **microphone**, or **what this computer plays**: a video, another program, another game. Everything that plays is recorded, so close what you don't want to hear.
+1. Choose what to record from: a **microphone**, or **what this computer plays**: a video, another program, another game. Everything that plays is recorded, so close what you don't want to hear, or record **one program alone**: the desktop app on Windows lists the programs that play something, or did since they started. A browser counts as one program, with all its tabs. A game that runs in the studio's window is listed as **Game Studio 2D**. A program that isn't there yet appears once it has played a sound and you come back to the studio.
 2. **Record** starts it. The bar shows how loud it is; when it reaches the end, the sound is cut off, so go further from the microphone or turn it down.
 3. **Pause** leaves out what comes until **Go on**, for example while a game loads. **Stop** ends it and opens what was heard, with its sounds found. After four minutes it stops by itself.
 

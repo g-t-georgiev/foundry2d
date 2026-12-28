@@ -1401,6 +1401,7 @@ dependencies = [
  "webview2-com",
  "win32job",
  "windows",
+ "windows-core",
 ]
 
 [[package]]
