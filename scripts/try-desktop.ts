@@ -1,7 +1,7 @@
 /**
  * `vpx scripts/try-desktop.ts <program> [--installed] [--pictures <folder>]`:
  * starts the built desktop app and works in it as an AI agent would: opens
- * Pixel and Piskel, draws, saves a drawing it was started with, and plays a
+ * Pixel and Piskel, draws, makes a sound, saves a drawing it was started with, and plays a
  * level of an example game in the game's window. It is how the systems without
  * desktop tests of their own (macOS and Linux) are tried around a release.
  *
@@ -141,6 +141,13 @@ try {
     await looks(tool);
     await does("studio_do", { tool, do: "undo" });
   }
+  await does("studio_open", { tool: "sound" });
+  await until("sound opens, takes notes and renders them", async () => {
+    const changes = [{ do: "change_notes", track: 1, to: { pitch: 880, length: 0.5 } }];
+    return /A5 \(880 Hz\)[^]*its loudness is -\d/.test(await does("studio_compose", { changes }));
+  });
+  await looks("sound");
+  await does("studio_do", { tool: "sound", do: "undo" });
   // As when a file is double-clicked while the studio is open.
   second = start(art);
   await until("a file opens in the open studio", async () =>
