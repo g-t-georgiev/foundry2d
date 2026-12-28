@@ -412,12 +412,9 @@ export class ProjectFiles<Project> {
     if (!this.options.exportOnSave) return;
     try {
       const note = await this.options.exportOnSave(this.session.fileHandle);
-      if (note) this.options.notify(`${saved} · ${note}`, 6000);
+      if (note) this.options.notify(`${saved}. ${note}`, 6000);
     } catch (error) {
-      this.options.notify(
-        `${saved} · Export to the game failed: ${(error as Error).message}`,
-        8000
-      );
+      this.options.notify(`${saved}. Export to the game failed: ${(error as Error).message}`, 8000);
     }
   }
 

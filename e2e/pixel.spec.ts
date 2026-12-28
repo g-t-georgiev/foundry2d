@@ -44,6 +44,16 @@ test("draws with the pen, then undoes and redoes", async ({ page }) => {
   await expect.poll(() => pixel(page, 5, 5)).not.toBe(0);
 });
 
+test("Clear layer, beside the layers, empties the layer in one undo step", async ({ page }) => {
+  const p = await at(page, 5, 5);
+  await page.mouse.click(p.x, p.y);
+  await expect.poll(() => pixel(page, 5, 5)).not.toBe(0);
+  await page.locator("layers-panel").getByRole("button", { name: "Clear layer" }).click();
+  await expect.poll(() => pixel(page, 5, 5)).toBe(0);
+  await page.keyboard.press("Control+z");
+  await expect.poll(() => pixel(page, 5, 5)).not.toBe(0);
+});
+
 test("shows the actual zoom from the first frame", async ({ page }) => {
   const zoom = await page.evaluate(() => window.foundry!.workspace.zoom);
   expect(zoom).not.toBe(1);
@@ -455,7 +465,7 @@ test("opens and saves Aseprite drawings; one with more than it can keep stays as
   await expect(file).toHaveText("plain.aseprite");
   await expect(dialog).toBeHidden();
   await expect(page.locator("#framesList .frame")).toHaveCount(4);
-  await expect(page.locator("#framesList .frame").first()).toHaveAttribute("title", /walk$/);
+  await expect(page.locator("#framesList .frame").first()).toHaveAttribute("title", /, walk\./);
   await page.keyboard.press("Control+s");
   await expect(page.locator("#messageDisplay")).toContainText("Saved to plain.aseprite");
   const before = await readAsepriteLayers(new Uint8Array(await drawingFixture("plain")));
@@ -500,7 +510,7 @@ test("tags name ranges of frames as clips: added, changed, played and undone", a
   await page.keyboard.press("Enter");
   await expect(dialog).toBeHidden();
   await expect(tags).toHaveText(["walk"]);
-  await expect(page.locator("#previewTag")).toHaveText("· walk");
+  await expect(page.locator("#previewTag")).toHaveText("walk");
 
   // The bar lies over its frames.
   const bar = (await tags.first().boundingBox())!;

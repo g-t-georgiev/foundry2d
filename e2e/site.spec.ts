@@ -50,10 +50,10 @@ const toolReady = (page: Page) => page.waitForFunction(() => "foundry" in window
 
 test("the hub links every tool, each under its path of the site", async ({ page }) => {
   for (const [name, path, title] of [
-    ["Pixel", "/pixel/", "Game Studio 2D · Pixel"],
-    ["Packer", "/packer/", "Game Studio 2D · Packer"],
-    ["Sound", "/sound/", "Game Studio 2D · Sound"],
-    ["Manual", "/docs/", "Game Studio 2D · Manual"],
+    ["Pixel", "/pixel/", "— Pixel$"],
+    ["Packer", "/packer/", "— Packer$"],
+    ["Sound", "/sound/", "— Sound$"],
+    ["Manual", "/docs/", "^Manual — Game Studio 2D$"],
   ]) {
     await page.goto("./");
     await page.locator("#toolLinks").getByRole("link", { name }).click();
@@ -147,6 +147,55 @@ test("new work starts from the hub, and saved work comes back to it", async ({ p
   await page.locator(".card-wrap", { hasText: "hero" }).hover();
   await page.getByRole("button", { name: 'Delete "hero" from the studio' }).click();
   await expect(cards).toHaveText([/pacman/]);
+});
+
+test("the hub's pages and filters are in its address, and long lists show more", async ({
+  page,
+}) => {
+  await page.goto("./");
+  await hubReady(page);
+  await page.evaluate(async () => {
+    interface Saved {
+      studio: { storage: { projects: { put(project: object): Promise<void> } } };
+    }
+    const { projects } = (window as unknown as Saved).studio.storage;
+    for (let i = 1; i <= 30; i++) {
+      const name = `sprite ${i}`;
+      await projects.put({ id: name, app: "pixel", name, data: {}, createdAt: i, updatedAt: i });
+    }
+    const pack = { id: "pack", app: "packer", name: "pack", data: {} };
+    await projects.put({ ...pack, createdAt: 1, updatedAt: 1 });
+  });
+  await page.reload();
+  await hubReady(page);
+
+  const cards = page.locator("#libraryList .card");
+  const all = page.locator("#libraryFilters").getByRole("button", { name: "All" });
+  await page.getByRole("button", { name: "Saved in the studio" }).click();
+  await expect(cards).toHaveCount(24);
+  await page.locator("#libraryList").getByRole("button", { name: "Show more" }).click();
+  await expect(cards).toHaveCount(31);
+  // The keyboard goes on where the new ones begin.
+  await expect(cards.nth(24)).toBeFocused();
+
+  await page.locator("#libraryFilters").getByRole("button", { name: "Pixel" }).click();
+  await page.getByRole("searchbox", { name: "Search saved projects" }).fill("sprite 30");
+  await expect(cards).toHaveText([/sprite 30/]);
+  await expect(page).toHaveURL(/\?page=library&tool=pixel&find=sprite\+30$/);
+  await page.reload();
+  await hubReady(page);
+  await expect(cards).toHaveCount(1);
+
+  // Another page drops the filter; Back brings the page and the filter back.
+  await page.getByRole("button", { name: "Settings" }).click();
+  await expect(page).toHaveURL(/\?page=settings$/);
+  await expect(page.locator("#settings")).toBeVisible();
+  await page.goBack();
+  await expect(cards).toHaveCount(1);
+  await expect(all).toHaveAttribute("aria-pressed", "false");
+  await page.locator("#library").getByRole("button", { name: "Back" }).click();
+  await expect(page.locator("#start")).toBeVisible();
+  await expect(page).toHaveURL(/\/$/);
 });
 
 test("recent files open in their tool from the hub", async ({ page }) => {
@@ -266,7 +315,7 @@ test("the hub keeps the game's gs2d.json, and the tools check their exports agai
   const facts = page.getByRole("dialog", { name: "Nombit" });
   await expect(facts.locator(".game-places tbody tr")).toHaveText([
     /Sprite sheets.*version 1.*public\/sprites\/\{id\}\.sheet\.json.*Packer/,
-    /Levels.*public\/levels\/maze-\{id\}\.level\.json.*Levels/,
+    /Levels.*public\/levels\/maze-\{id\}\.level\.json$/,
   ]);
   await expect(facts).toContainText("collision (wall, warp)");
   await facts.getByRole("button", { name: "Close" }).click();

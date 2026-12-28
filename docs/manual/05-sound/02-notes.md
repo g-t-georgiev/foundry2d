@@ -24,7 +24,7 @@ With several notes chosen, level, fade and loudness change for all of them where
 
 Tracks play at the same time. Click one in the **Mixer** to work on it; its slider changes the level of the whole track. A track plays **Tones** or **Noise**: noise makes hits, wind and explosions. **Around** is the pitch the noise is centred on, and a higher **Narrow** makes it sound more like a tone.
 
-Under **Track**, the buttons **−8ve**, **−1**, **+1** and **+8ve** move all its notes by an octave or a semitone. **On its own…** goes on with that track alone, as a new sound.
+Under **Track**, **Move by semitones** makes all its notes higher or lower; 12 semitones are an octave. **Extract…** goes on with that track alone, as a new sound.
 
 ## Waves
 
@@ -41,4 +41,4 @@ A sound that has to end together with an animation can count in the game's frame
 
 ## As text
 
-**As text…**, under **Sound**, shows the sound as its `.sound.json` file has it, and says when something in it is wrong or most likely not meant, such as a wave that isn't there.
+**Show as text…**, under **Sound**, shows the sound as its `.sound.json` file has it, and says when something in it is wrong or most likely not meant, such as a wave that isn't there.

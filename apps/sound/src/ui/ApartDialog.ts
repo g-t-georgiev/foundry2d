@@ -102,7 +102,7 @@ export class ApartDialog {
     this.busy = false;
     this.$("#apartTitle").textContent = `Take ${host.name} apart`;
     this.$("#apartUse").hidden = uses === "mix";
-    this.$("#apartMix").textContent = uses === "mix" ? "Put in its lanes" : "Mix them…";
+    this.$("#apartMix").textContent = uses === "mix" ? "Put in its lanes" : "Mix…";
     this.$<HTMLSelectElement>("#apartFineness").value = "1";
     this.setTool("pick");
     this.dialog.showModal();
@@ -126,7 +126,7 @@ export class ApartDialog {
       this.view.show();
       this.view.setHead(0);
       this.show(
-        "Play each sound. Click what doesn't belong in it, or drag over it, and give it to another sound or a new one."
+        "Play each sound. Click what doesn't belong in it, or drag over it, and move it to another sound or a new one."
       );
     } catch (error) {
       if (run === this.run) this.show((error as Error).message);
@@ -332,7 +332,7 @@ export class ApartDialog {
     set("#apartUse", !kept || this.busy);
     set("#apartMix", !kept || this.busy);
     this.$("#apartUse").textContent = `Add ${kept} sound${kept === 1 ? "" : "s"}`;
-    this.$("#apartCount").textContent = sounds.length ? ` · ${sounds.length}` : "";
+    this.$("#apartCount").textContent = sounds.length ? String(sounds.length) : "";
 
     const list = this.$("#apartParts");
     const active = list.contains(document.activeElement)
@@ -368,16 +368,16 @@ export class ApartDialog {
       if (next && next !== name) this.act((p) => p.change(id, { name: next }));
       else field.value = name;
     });
-    const all = button("Choose", "Choose all its pieces, to see them or to give them away", () =>
+    const all = button("Choose", "Choose all its pieces, to see them or to move them", () =>
       this.act((p) => p.choose(p.piecesOf(id)))
     );
     all.setAttribute("aria-label", `Choose ${name}`);
     const give = button(
-      "Give",
-      `What is chosen belongs to this sound${index < 9 ? ` (${index + 1})` : ""}`,
+      "Move here",
+      `Move what is chosen into this sound${index < 9 ? ` (${index + 1})` : ""}`,
       () => this.act((p) => p.give(id))
     );
-    give.setAttribute("aria-label", `Give what is chosen to ${name}`);
+    give.setAttribute("aria-label", `Move what is chosen to ${name}`);
     const own = picking.piecesOf(id);
     give.disabled = !some || (!picking.area && [...picking.chosen].every((i) => own.includes(i)));
     return el("li", {}, keep, play, colour, field, all, give);

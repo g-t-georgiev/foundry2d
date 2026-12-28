@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Game Studio 2D · Sound</title>
+    <title>Sound — Game Studio 2D</title>
     <link rel="stylesheet" href="/src/styles.css" />
   </head>
   <body>
@@ -21,12 +21,7 @@
         <input id="projectName" class="project-name" aria-label="Sound name" spellcheck="false" />
       </div>
       <div class="toolbar-actions">
-        <button class="btn" data-command="open" title="New or open a sound (Ctrl+O)">
-          <svg class="icon" viewBox="0 0 24 24">
-            <path d="M5 20h14v-2H5m14-9h-4V3H9v6H5l7 7 7-7z" />
-          </svg>
-          Open
-        </button>
+        <button class="btn" data-command="open" title="New or open a sound (Ctrl+O)">Open</button>
         <button
           class="btn"
           data-command="save"
@@ -44,13 +39,10 @@
           remember="sound-export"
           title="Export the sound (Ctrl+E). The arrow picks how."
         >
-          <svg slot="icon" viewBox="0 0 24 24">
-            <path d="M5 20h14v-2H5M12 2 5 9h4v6h6V9h4l-7-7z" />
-          </svg>
           <option value="json" selected data-hint=".sound.json, for the game's sound engine">
             Export notes
           </option>
-          <option value="wav" data-hint=".wav, plays in any engine">Export audio</option>
+          <option value="wav" data-hint=".wav, plays in any engine">Export WAV</option>
           <option value="ogg" data-hint=".ogg, a tenth of the size">Export OGG</option>
           <option value="mp3" data-hint=".mp3, small too; plays everywhere">Export MP3</option>
           <option value="game" data-hint="where gs2d.json says">Send to game</option>
@@ -104,9 +96,7 @@
       <main class="editor">
         <div class="editor-bar">
           <div class="button-row" id="transport">
-            <button class="btn btn-primary" id="playButton" title="Play or stop (Space)">
-              Play
-            </button>
+            <button class="btn" id="playButton" title="Play or stop (Space)">Play</button>
             <button
               class="btn"
               id="pauseButton"
@@ -288,7 +278,7 @@
         <div class="button-row">
           <button
             type="button"
-            class="btn btn-primary"
+            class="btn"
             id="apartPlay"
             title="Play what is chosen, or everything (Space)"
           >
@@ -316,7 +306,7 @@
             id="apartAlike"
             title="Choose every note that sounds like the chosen one (L)"
           >
-            All alike
+            Choose alike
           </button>
           <button
             type="button"
@@ -360,13 +350,13 @@
           aria-label="The recording over time and pitch, with every note in the colour of its sound"
         ></canvas>
         <div class="apart-side">
-          <h3 class="section-title">Sounds<span id="apartCount"></span></h3>
+          <h3 class="section-title">Sounds<span class="title-note" id="apartCount"></span></h3>
           <label class="field inline" title="Guesses anew what belongs together">
-            <span class="label">Guess</span>
+            <span class="label">Find</span>
             <select class="input" id="apartFineness">
-              <option value="0.6">Fewer: joins more</option>
+              <option value="0.6">Fewer sounds</option>
               <option value="1">As it sounds</option>
-              <option value="3">More: tells more apart</option>
+              <option value="3">More sounds</option>
             </select>
           </label>
           <ul class="game-sounds parts" id="apartParts"></ul>
@@ -390,7 +380,7 @@
           id="apartMix"
           title="Each in a lane of its own, to blend them anew"
         >
-          Mix them…
+          Mix…
         </button>
       </div>
     </dialog>

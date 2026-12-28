@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Game Studio 2D · Packer</title>
+    <title>Packer — Game Studio 2D</title>
     <link rel="stylesheet" href="/src/styles.css" />
   </head>
   <body>
@@ -21,12 +21,7 @@
         <input id="projectName" class="project-name" aria-label="Pack name" spellcheck="false" />
       </div>
       <div class="toolbar-actions">
-        <button class="btn" data-command="open" title="New or open a pack (Ctrl+O)">
-          <svg class="icon" viewBox="0 0 24 24">
-            <path d="M5 20h14v-2H5m14-9h-4V3H9v6H5l7 7 7-7z" />
-          </svg>
-          Open
-        </button>
+        <button class="btn" data-command="open" title="New or open a pack (Ctrl+O)">Open</button>
         <button
           class="btn"
           data-command="save"
@@ -44,9 +39,6 @@
           remember="pack-export"
           title="Export the sheets (Ctrl+E). The arrow picks how."
         >
-          <svg slot="icon" viewBox="0 0 24 24">
-            <path d="M5 20h14v-2H5M12 2 5 9h4v6h6V9h4l-7-7z" />
-          </svg>
           <option value="zip" selected data-hint="sheets and data">Export (ZIP)</option>
           <option value="files" data-hint="one download each">Export (separate files)</option>
           <option value="game" data-hint="where gs2d.json says">Send to game</option>
@@ -79,7 +71,7 @@
       <aside class="sidebar left-sidebar" aria-label="Sprites">
         <section class="panel-section flex-expand sprites-section">
           <div class="section-header">
-            <h3 class="section-title">Sprites · <span id="spriteCount">0</span></h3>
+            <h3 class="section-title">Sprites<span class="title-note" id="spriteCount">0</span></h3>
             <button
               class="btn btn-small"
               id="removeSprites"
@@ -93,7 +85,7 @@
             <button
               class="btn btn-small"
               id="addImages"
-              title="Add images, Game Studio 2D sprites, or a sheet with its data to unpack"
+              title="Add images, Game Studio 2D sprites, or a sheet with its data to unpack. A file you add again updates its sprite."
             >
               + Images
             </button>
@@ -109,7 +101,7 @@
               id="addLive"
               title="Watch a folder: its images are added, updated and removed as they change"
             >
-              Live folder
+              + Live folder
             </button>
           </div>
           <ul id="liveFolders" class="live-folders" aria-label="Live folders" hidden></ul>
@@ -128,7 +120,6 @@
             aria-multiselectable="true"
             tabindex="0"
           ></ul>
-          <p class="hint">F2 renames, Delete removes. Adding a file again updates its sprite.</p>
           <input type="file" id="imageInput" multiple hidden />
           <input type="file" id="folderInput" webkitdirectory hidden />
         </section>

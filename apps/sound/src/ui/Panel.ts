@@ -229,7 +229,7 @@ export class Panel {
           events: t.events.map((e) => transpose(e, 2 ** (semitones / 12))),
         }))
       );
-    const extract = button("On its own…", "Go on with this track alone, as a new sound", () =>
+    const extract = button("Extract…", "Go on with this track alone, as a new sound", () =>
       this.host.extractTrack()
     );
     extract.disabled = !track.events.length || tracksOf(this.host.project.sound).length < 2;
@@ -274,11 +274,16 @@ export class Panel {
         : [
             el(
               "div",
-              { className: "button-row" },
-              move("−8ve", "All its notes an octave lower", -12),
-              move("−1", "All its notes a semitone lower", -1),
-              move("+1", "All its notes a semitone higher", 1),
-              move("+8ve", "All its notes an octave higher", 12)
+              { className: "field" },
+              el("span", { className: "label", textContent: "Move by semitones" }),
+              el(
+                "div",
+                { className: "button-row" },
+                move("−12", "All its notes an octave lower", -12),
+                move("−1", "All its notes a semitone lower", -1),
+                move("+1", "All its notes a semitone higher", 1),
+                move("+12", "All its notes an octave higher", 12)
+              )
             ),
           ]),
       el("div", { className: "button-row" }, extract)
@@ -521,8 +526,10 @@ export class Panel {
       el(
         "div",
         { className: "button-row" },
-        button("As text…", "The sound as its .sound.json has it, and whether it is right", () =>
-          this.host.showText()
+        button(
+          "Show as text…",
+          "The sound as its .sound.json has it, and whether it is right",
+          () => this.host.showText()
         ),
         button(
           "Mix…",

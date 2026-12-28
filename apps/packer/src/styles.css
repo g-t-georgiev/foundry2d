@@ -276,7 +276,6 @@ body.dropping .canvas-viewport::after {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  color: var(--theme-color-accent);
   font-size: 12px;
 }
 

@@ -55,7 +55,7 @@ export default class AnimationPreview {
     const { sprite } = this;
     const tag = tagAt(sprite.tags, sprite.currentIndex);
     const order = tag ? tagFrames(tag) : sprite.frames.map((_, i) => i);
-    if (this.label) this.label.textContent = tag ? `· ${tag.name}` : "";
+    if (this.label) this.label.textContent = tag?.name ?? "";
     this.invalidate();
     if (order.join() === this.order.join()) return;
     this.order = order;

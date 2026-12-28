@@ -100,13 +100,21 @@ function row(label: string, control: HTMLElement, title: string): HTMLElement {
   );
 }
 
-export const section = (title: string, ...content: (Node | string)[]) =>
+export const section = (title: string | Node, ...content: (Node | string)[]) =>
   el(
     "section",
     { className: "panel-section" },
-    el("h3", { className: "section-title", textContent: title }),
+    el("h3", { className: "section-title" }, title),
     ...content
   );
+
+/** A title that says how many there are. */
+export const counted = (title: string, count: number): Node => {
+  const text = document.createDocumentFragment();
+  text.append(title);
+  if (count) text.append(el("span", { className: "title-note", textContent: String(count) }));
+  return text;
+};
 
 export function button(
   text: string,

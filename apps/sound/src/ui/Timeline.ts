@@ -395,7 +395,7 @@ export class Timeline {
     this.host.describe(
       x < GUTTER || y >= this.floor || y < RULER
         ? ""
-        : `${this.timeAt(x).toFixed(3)} s · ${Math.round(hz)} Hz · ${nameOf(semitoneOf(hz))}`
+        : `${this.timeAt(x).toFixed(3)} s, ${Math.round(hz)} Hz, ${nameOf(semitoneOf(hz))}`
     );
   }
 

@@ -10,7 +10,7 @@ import {
 import type { SoundProject } from "../model/SoundProject";
 import { BUILTIN_WAVES, harmonicsOf } from "@gs2d/sound-engine";
 import { harmonicsChart } from "./harmonicsChart";
-import { button, choiceField, numberField, section, textField } from "./fields";
+import { button, choiceField, counted, numberField, section, textField } from "./fields";
 
 /** How sounds are found in a recording. */
 export interface Finding {
@@ -84,7 +84,7 @@ export function recordingSections(host: RecordingPanelHost, recording: Recording
   );
   mixIt.disabled = !ticked;
   const list = section(
-    `Sounds in it · ${cuts.length}`,
+    counted("Sounds in it", cuts.length),
     el("ul", { className: "game-sounds cuts" }, ...rows),
     el("p", {
       className: "hint",

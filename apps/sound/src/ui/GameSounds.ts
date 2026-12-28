@@ -152,7 +152,7 @@ export class GameSounds {
   private readonly choice = el("select", { className: "input", id: "soundSet" });
   private readonly list = el("ul", { className: "game-sounds", id: "gameSounds" });
   private readonly note = el("p", { className: "hint" });
-  private readonly count = el("span");
+  private readonly count = el("span", { className: "title-note" });
 
   constructor(
     root: HTMLElement,
@@ -279,8 +279,8 @@ export class GameSounds {
     this.count.textContent = !all.length
       ? ""
       : set
-        ? ` · ${versions.size} of ${all.length}`
-        : ` · ${all.length}`;
+        ? `${versions.size} of ${all.length}`
+        : String(all.length);
     this.search.hidden = !all.length;
     this.list.replaceChildren(
       ...all

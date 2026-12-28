@@ -49,7 +49,7 @@ template.innerHTML = `
       border-radius: 10px;
       box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
     }
-    .count { color: var(--_muted); font-size: 11px; letter-spacing: 0.04em; text-transform: uppercase; }
+    .count { color: var(--_muted); font-size: 12px; }
     h2 { margin: 2px 0 6px; font-size: 15px; }
     p { margin: 0 0 10px; }
     a { color: var(--_accent); }

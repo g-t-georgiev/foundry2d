@@ -9,7 +9,7 @@ This walks through a four-frame coin that spins, exported for Phaser.
 
 ## 2. Draw the first frame
 
-1. Pick a yellow in the swatch under **Color**, then a darker shade, and click **+** after each to keep both in the palette.
+1. Pick a yellow in the swatch under **Colour**, then a darker shade, and click **+** after each to keep both in the palette.
 2. Draw a circle with the **Ellipse** tool (C), holding **Shift** for a filled one.
 3. With the **Pen** (B), add a darker rim and a light spot. Zoom with the wheel; **F** fits the sprite again.
 

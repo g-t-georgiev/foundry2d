@@ -160,7 +160,7 @@ export default class Application {
       app: "packer",
       game: addressGameId(location.search),
       storage,
-      titleSuffix: "Game Studio 2D · Packer",
+      titleSuffix: "Packer",
       fileType: {
         description: "Game Studio 2D sprite pack",
         mimeType: PACK_MIME,
@@ -457,7 +457,7 @@ export default class Application {
         });
         stop.setAttribute("aria-label", stop.title);
         stop.addEventListener("click", () => this.stopWatching(entry));
-        return el("li", {}, el("span", { textContent: `● ${entry.folder.name}` }), stop);
+        return el("li", {}, el("span", { textContent: `Watching ${entry.folder.name}` }), stop);
       })
     );
   }
@@ -667,7 +667,7 @@ export default class Application {
             )
           : null;
       const exported = `Exported ${files.map((f) => f.name).join(", ")}`;
-      this.notify(note ? `${exported} · ${note}` : exported, note ? 8000 : 4000);
+      this.notify(note ? `${exported}. ${note}` : exported, note ? 8000 : 4000);
     } catch (error) {
       this.notify(`Export failed: ${(error as Error).message}`, 6000);
     }

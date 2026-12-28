@@ -118,9 +118,6 @@ export default class UIManager {
       case "redo":
         app.redo();
         break;
-      case "clear":
-        app.clearLayer();
-        break;
       case "zoom-in":
         app.zoomBy(1.25);
         break;

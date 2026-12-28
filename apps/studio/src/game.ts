@@ -9,6 +9,7 @@ import {
   type GameManifest,
   type ManifestKind,
   type Requirements,
+  type ToolName,
 } from "@gs2d/contracts";
 import type { GameRecord, Storage } from "@gs2d/core";
 import { el } from "@gs2d/ui";
@@ -69,7 +70,12 @@ const KINDS: { kind: ManifestKind; label: string }[] = [
   { kind: "level", label: "Levels" },
   { kind: "sound", label: "Sounds" },
 ];
-const TOOL_NAMES = { pixel: "Pixel", packer: "Packer", levels: "Levels", sound: "Sound" };
+/** The tools there are; a `gs2d.json` may still name Levels, which LDtk took over from. */
+const TOOL_NAMES: Partial<Record<ToolName, string>> = {
+  pixel: "Pixel",
+  packer: "Packer",
+  sound: "Sound",
+};
 
 type PickerWindow = typeof globalThis & {
   showOpenFilePicker?: (options: unknown) => Promise<FileHandleLike[]>;
@@ -86,19 +92,21 @@ function contractText(manifest: GameManifest, kind: ManifestKind): string {
   return `version ${use.version}${features}`;
 }
 
-function requirementLines(requires: Requirements | undefined): string[] {
-  const lines: string[] = [];
+/** What the game asks for, each by its name. */
+function requirements(requires: Requirements | undefined): [name: string, value: string][] {
+  const asked: [string, string][] = [];
   const clips = requires?.animation?.clips ?? [];
-  if (clips.length) lines.push(`Animations: ${plural(clips.length, "clip")} the game asks for.`);
+  if (clips.length) asked.push(["Animations", `${plural(clips.length, "clip")} the game asks for`]);
   const grids = Object.entries(requires?.level?.grids ?? {});
   if (grids.length) {
-    lines.push(
-      `Levels: ${grids.map(([name, values]) => `${name} (${values.join(", ")})`).join("; ")}.`
-    );
+    asked.push([
+      "Level grids",
+      grids.map(([name, values]) => `${name} (${values.join(", ")})`).join("; "),
+    ]);
   }
   const entities = requires?.level?.entities ?? [];
-  if (entities.length) lines.push(`Entity types: ${entities.join(", ")}.`);
-  return lines;
+  if (entities.length) asked.push(["Entities", entities.join(", ")]);
+  return asked;
 }
 
 function placesTable(manifest: GameManifest): HTMLElement {
@@ -124,7 +132,7 @@ function placesTable(manifest: GameManifest): HTMLElement {
           textContent:
             kind === "level" && readsLdtk(manifest)
               ? "LDtk"
-              : place.tools.map((t) => TOOL_NAMES[t]).join(", "),
+              : place.tools.flatMap((t) => TOOL_NAMES[t] ?? []).join(", "),
         })
       ),
     ];
@@ -138,7 +146,7 @@ function placesTable(manifest: GameManifest): HTMLElement {
       el(
         "tr",
         {},
-        ...["Reads", "Contract", "Written to", "By"].map((t) =>
+        ...["Reads", "Format", "Written to", "Made in"].map((t) =>
           el("th", { scope: "col", textContent: t })
         )
       )
@@ -714,11 +722,9 @@ export class GameView {
     this.stopButton.hidden = !running;
     this.showButton.hidden = !canShow || shown || canStart;
     this.hideButton.hidden = !shown || running;
-    for (const button of [this.startButton, this.showButton]) {
-      button.classList.add("btn-primary");
-    }
     this.views.gallery.hidden = shown;
     this.name.classList.toggle("is-running", isThere);
+    this.name.title = isThere ? "The game is running" : "";
   }
 
   private async play(file: string, level: string): Promise<void> {
@@ -973,8 +979,15 @@ export class GameView {
     if (!game) return;
     const { record, manifest, errors } = game;
     const dir = folderOf(game);
-    const hint = (textContent: string) => el("p", { className: "hint", textContent });
     const close = el("button", { className: "btn", textContent: "Close" });
+    const place = (name: string, path: string | undefined) =>
+      path ? [[name, el("code", { textContent: path })] as const] : [];
+    const facts = [
+      ...(manifest ? requirements(manifest.requires) : []),
+      ...place("Work files", manifest?.workFiles),
+      ...place("Dev server", manifest?.devServer),
+      ...place("Folder", dir ? (isNativeFolder(dir) ? dir.path : dir.name) : undefined),
+    ];
     const dialog = el(
       "dialog",
       { className: "dialog", id: "gameFacts" },
@@ -987,15 +1000,15 @@ export class GameView {
       el(
         "div",
         { className: "dialog-body" },
-        ...(manifest
-          ? [
-              placesTable(manifest),
-              ...requirementLines(manifest.requires).map(hint),
-              ...(manifest.workFiles ? [hint(`Work files: ${manifest.workFiles}`)] : []),
-              ...(manifest.devServer ? [hint(`Dev server: ${manifest.devServer}`)] : []),
-            ]
-          : [this.problemList(errors)]),
-        ...(dir ? [hint(`Folder: ${isNativeFolder(dir) ? dir.path : dir.name}`)] : [])
+        manifest ? placesTable(manifest) : this.problemList(errors),
+        el(
+          "dl",
+          { className: "game-facts" },
+          ...facts.flatMap(([name, value]) => [
+            el("dt", { textContent: name }),
+            el("dd", {}, value),
+          ])
+        )
       )
     );
     dialog.setAttribute("aria-labelledby", "gameFactsTitle");

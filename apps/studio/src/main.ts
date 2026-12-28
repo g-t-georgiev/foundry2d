@@ -5,7 +5,7 @@ import {
   type RecentFileRecord,
   type Storage,
 } from "@gs2d/core";
-import { el, setupAppHelp, type GuidedTour, type HelpButton } from "@gs2d/ui";
+import { el, setupAppHelp, ShowMore, type GuidedTour, type HelpButton } from "@gs2d/ui";
 import {
   answerAgents,
   ensurePermission,
@@ -52,9 +52,6 @@ const formatBytes = (bytes: number) => {
   }
   return `${value < 10 && unit > 0 ? value.toFixed(1) : Math.round(value)} ${units[unit]}`;
 };
-
-const badge = (tool: Tool) =>
-  el("span", { className: `badge badge-${tool.id}`, textContent: tool.name });
 
 /**
  * Unsaved work kept for crash recovery: what each tool opens with, detached
@@ -125,7 +122,36 @@ function say(text: string): void {
 // ------------------------------------------------------------------ the pages
 
 type PageName = "home" | "library" | "settings";
-let shownPage: PageName = "home";
+
+/** What the address says to show, so a reload, a link and Back come to it. */
+const asked = () => new URLSearchParams(location.search);
+
+function askedPage(): PageName {
+  const page = asked().get("page");
+  return page === "library" || page === "settings" ? page : "home";
+}
+
+/** Puts what shows into the address; `""` takes a part out of it. */
+function keepInAddress(parts: Record<string, string>, step = false): void {
+  const params = asked();
+  for (const [name, value] of Object.entries(parts)) {
+    if (value) params.set(name, value);
+    else params.delete(name);
+  }
+  const address = `${location.pathname}${params.size ? `?${params}` : ""}`;
+  if (step) history.pushState(null, "", address);
+  else history.replaceState(history.state, "", address);
+}
+
+let shownPage = askedPage();
+
+/** Goes to a page, as a step that Back undoes unless it isn't the user's. */
+function openPage(page: PageName, step = page !== shownPage): void {
+  const other = page === "home" ? "" : page;
+  keepInAddress({ page: other, tool: "", find: "" }, step);
+  library.show();
+  showPage(page);
+}
 
 /** Shows a page: the start page or the game's workbench, saved projects, or settings. */
 function showPage(page: PageName = shownPage): void {
@@ -143,17 +169,21 @@ function showPage(page: PageName = shownPage): void {
 }
 
 function setUpPages(): void {
-  const toggle = (page: PageName) => () => showPage(shownPage === page ? "home" : page);
+  const toggle = (page: PageName) => () => openPage(shownPage === page ? "home" : page);
   $("#libraryButton").addEventListener("click", toggle("library"));
   $("#settingsButton").addEventListener("click", toggle("settings"));
-  $("#updateButton").addEventListener("click", () => showPage("settings"));
+  $("#updateButton").addEventListener("click", () => openPage("settings"));
   // Until now a click on them would have been lost.
   for (const id of ["#libraryButton", "#settingsButton"]) {
     $<HTMLButtonElement>(id).disabled = false;
   }
   for (const back of document.querySelectorAll("[data-home]")) {
-    back.addEventListener("click", () => showPage("home"));
+    back.addEventListener("click", () => openPage("home"));
   }
+  addEventListener("popstate", () => {
+    library.show();
+    showPage(askedPage());
+  });
   // In a narrow window the workbench shows its files or the game.
   const workbench = $("#workbench");
   const parts = [...workbench.querySelectorAll<HTMLElement>("[data-show]")];
@@ -209,12 +239,13 @@ async function renderContinue(storage: Storage): Promise<void> {
         el(
           "a",
           { className: "card continue-card", href: work.href },
-          badge(work.of),
           el("strong", { className: "card-name", textContent: name }),
-          el("span", {
-            className: "card-meta",
-            textContent: `Unsaved changes · ${where}${work.for ? ` · for ${work.for}` : ""}`,
-          })
+          el(
+            "span",
+            { className: "card-meta" },
+            el("span", { textContent: work.tool }),
+            el("span", { textContent: work.for ? `${where}, for ${work.for}` : where })
+          )
         ),
         remove
       );
@@ -228,7 +259,7 @@ const newWork = (): MenuEntry[] =>
     { heading: tool.name },
     ...tool.templates.map((t) => ({
       label: t.label,
-      hint: t.description,
+      title: t.description,
       href: toolUrl(tool.id, { kind: "new", id: t.id }, activeGameId),
     })),
   ]);
@@ -237,20 +268,42 @@ const newWork = (): MenuEntry[] =>
 class Library {
   private projects: ProjectMeta[] = [];
   private filter: Tool["id"] | "all" = "all";
+  private readonly search = $<HTMLInputElement>("#librarySearch");
+  private readonly more = new ShowMore(24);
 
   constructor(private readonly storage: Storage) {
-    $("#librarySearch").addEventListener("input", () => this.render());
+    this.search.addEventListener("input", () => this.narrow());
     $("#libraryFilters").replaceChildren(
       ...[{ id: "all" as const, name: "All" }, ...TOOLS].map(({ id, name }) => {
         const button = el("button", { className: "btn btn-small", textContent: name });
         button.dataset.filter = id;
         button.addEventListener("click", () => {
           this.filter = id;
-          this.render();
+          this.narrow();
         });
         return button;
       })
     );
+    this.readAddress();
+  }
+
+  private readAddress(): void {
+    const tool = asked().get("tool");
+    this.filter = TOOLS.find((t) => t.id === tool)?.id ?? "all";
+    this.search.value = asked().get("find") ?? "";
+  }
+
+  /** Shows what the address asks for. */
+  show(): void {
+    this.readAddress();
+    this.more.reset();
+    this.render();
+  }
+
+  private narrow(): void {
+    keepInAddress({ tool: this.filter === "all" ? "" : this.filter, find: this.search.value });
+    this.more.reset();
+    this.render();
   }
 
   async load(): Promise<void> {
@@ -264,10 +317,7 @@ class Library {
     for (const button of document.querySelectorAll<HTMLElement>("#libraryFilters button")) {
       button.setAttribute("aria-pressed", String(button.dataset.filter === this.filter));
     }
-    const words = $<HTMLInputElement>("#librarySearch")
-      .value.toLowerCase()
-      .split(/\s+/)
-      .filter(Boolean);
+    const words = this.search.value.toLowerCase().split(/\s+/).filter(Boolean);
     const shown = this.projects.filter(
       (p) =>
         (this.filter === "all" || p.app === this.filter) &&
@@ -278,7 +328,7 @@ class Library {
     empty.textContent = this.projects.length
       ? "Nothing matches."
       : "Nothing saved in the studio yet. Ctrl+S in a tool keeps work here.";
-    $("#libraryList").replaceChildren(...shown.map((p) => this.card(p)));
+    this.more.fill($("#libraryList"), shown, (p) => this.card(p));
   }
 
   private card(project: ProjectMeta): HTMLElement {
@@ -303,7 +353,12 @@ class Library {
         },
         thumb,
         el("strong", { className: "card-name", textContent: project.name }),
-        el("span", { className: "card-meta" }, badge(tool), ` ${formatDate(project.updatedAt)}`)
+        el(
+          "span",
+          { className: "card-meta" },
+          el("span", { textContent: tool.name }),
+          el("time", { textContent: formatDate(project.updatedAt) })
+        )
       ),
       remove
     );
@@ -320,6 +375,8 @@ class Library {
   }
 }
 
+const moreRecent = new ShowMore(8);
+
 /** Recent files of every tool; opening one asks for access here, on the click. */
 async function renderRecent(storage: Storage): Promise<void> {
   const shown = new Set<string>();
@@ -330,49 +387,46 @@ async function renderRecent(storage: Storage): Promise<void> {
     return !shown.has(place) && shown.add(place);
   });
   $("#recentSection").hidden = recent.length === 0;
-  $("#recentList").replaceChildren(
-    ...recent.map((record) => {
-      const tool = toolOf(record.app)!;
-      const open = el(
-        "button",
-        { className: "recent-open" },
-        badge(tool),
-        el("span", { className: "recent-name", textContent: record.name }),
-        el("time", { textContent: formatDate(record.openedAt) })
-      );
-      const { handle } = record;
-      // A drawing opens in its default program, as a game's files do.
-      const openers =
-        handle instanceof NativeFile
-          ? programs.for(record.name, true).map((target) => ({
-              name: target.name,
-              tool: "tool" in target,
-              open: () => {
-                if ("tool" in target) return void openRecent(record, tool);
-                say(`Opening ${record.name} in ${target.name}.`);
-                openDesignFile(handle, target.path).catch((error: Error) => say(error.message));
-              },
-            }))
-          : [];
-      const [main] = openers;
-      if (main) open.title = `Open ${record.name} in ${main.name}`;
-      if (main && !main.tool) {
-        open.firstChild!.replaceWith(el("span", { className: "badge", textContent: main.name }));
-      }
-      open.addEventListener("click", main?.open ?? (() => void openRecent(record, tool)));
-      const remove = el("button", {
-        className: "btn btn-icon btn-small",
-        textContent: "✕",
-        title: `Remove ${record.name} from recent files`,
-      });
-      remove.setAttribute("aria-label", remove.title);
-      remove.addEventListener("click", () => {
-        void storage.recentFiles.delete(record.id).then(() => renderRecent(storage));
-      });
-      const choices = openers.length > 1 ? openButton(record.name, openers, "btn-small") : [];
-      return el("li", {}, open, ...choices, remove);
-    })
-  );
+  moreRecent.fill($("#recentList"), recent, (record) => {
+    const tool = toolOf(record.app)!;
+    const opensIn = el("span", { className: "recent-tool", textContent: tool.name });
+    const open = el(
+      "button",
+      { className: "recent-open" },
+      el("span", { className: "recent-name", textContent: record.name }),
+      opensIn,
+      el("time", { textContent: formatDate(record.openedAt) })
+    );
+    const { handle } = record;
+    // A drawing opens in its default program, as a game's files do.
+    const openers =
+      handle instanceof NativeFile
+        ? programs.for(record.name, true).map((target) => ({
+            name: target.name,
+            tool: "tool" in target,
+            open: () => {
+              if ("tool" in target) return void openRecent(record, tool);
+              say(`Opening ${record.name} in ${target.name}.`);
+              openDesignFile(handle, target.path).catch((error: Error) => say(error.message));
+            },
+          }))
+        : [];
+    const [main] = openers;
+    if (main) open.title = `Open ${record.name} in ${main.name}`;
+    if (main) opensIn.textContent = main.name;
+    open.addEventListener("click", main?.open ?? (() => void openRecent(record, tool)));
+    const remove = el("button", {
+      className: "btn btn-icon btn-small",
+      textContent: "✕",
+      title: `Remove ${record.name} from recent files`,
+    });
+    remove.setAttribute("aria-label", remove.title);
+    remove.addEventListener("click", () => {
+      void storage.recentFiles.delete(record.id).then(() => renderRecent(storage));
+    });
+    const choices = openers.length > 1 ? openButton(record.name, openers, "btn-small") : [];
+    return el("li", {}, open, ...choices, remove);
+  });
 }
 
 async function openRecent(record: RecentFileRecord, tool: Tool): Promise<void> {
@@ -441,9 +495,8 @@ const programs = new DefaultPrograms($("#programsSection"), say, () => {
 /** A game changed (here or in another window): every link follows it. */
 async function gameChanged(): Promise<void> {
   activeGameId = (await currentGame(storage))?.record.id ?? null;
-  shownPage = "home";
   renderToolLinks();
-  showPage();
+  openPage("home", false);
   await Promise.all([renderContinue(storage), library.load(), renderRecent(storage)]);
 }
 

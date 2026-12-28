@@ -7,5 +7,6 @@ export interface ToolTemplate {
   /** What `?new=` and `createFromTemplate` take. */
   id: string;
   label: string;
-  description: string;
+  /** What sets it apart from the others, where its name doesn't say. */
+  description?: string;
 }

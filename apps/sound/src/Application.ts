@@ -238,7 +238,7 @@ export default class Application {
       app: "sound",
       game: addressGameId(location.search),
       storage,
-      titleSuffix: "Game Studio 2D · Sound",
+      titleSuffix: "Sound",
       fileType: {
         description: "Game Studio 2D sound",
         mimeType: SOUND_MIME,
@@ -373,6 +373,8 @@ export default class Application {
     const { sound, recording, mix } = project;
     $("#recording").hidden = !recording;
     $("#cutTools").hidden = !recording && !mix;
+    // Lanes lie over each other: there is no next one to join.
+    $('[data-command="join"]').hidden = mix !== null;
     $("#mixBox").hidden = !mix;
     $("#timelineBox").hidden = $("#tools").hidden = recording !== null || mix !== null;
     if (this.mixes !== (mix !== null)) {

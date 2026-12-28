@@ -7,7 +7,7 @@ Packer takes many separate images and packs them onto as few sheets as possible,
 ## The window
 
 - **Toolbar:** the pack's name, **Open**, **Save**, **Save as**, **Export** (the arrow picks a ZIP or separate files), undo and redo.
-- **Sprites (left):** **+ Images**, **+ Folder** and **Live folder**, a search field and the list of sprites. **Remove** deletes the selected ones.
+- **Sprites (left):** **+ Images**, **+ Folder** and **+ Live folder**, a search field and the list of sprites. **Remove** deletes the selected ones.
 - **Sheets (middle):** the packed sheets side by side, redrawn as you change anything. **Outlines** shows each sprite's rectangle; **Fit** (F) fits them in view. Click a sprite to select it.
 - **Settings (right):** the selected sprites' **Pivot**, the **Animation** preview, the packing settings, and the **Result**: sheet sizes, how full they are and how many sprites were shared.
 - **Status bar:** the sprite under the pointer, where the pack is saved, and messages.

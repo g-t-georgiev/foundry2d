@@ -7,5 +7,4 @@ export const NEW_SIZES = [16, 32, 64, 128];
 export const TEMPLATES: readonly ToolTemplate[] = NEW_SIZES.map((s) => ({
   id: String(s),
   label: `${s} × ${s}`,
-  description: "Empty sprite with one layer",
 }));

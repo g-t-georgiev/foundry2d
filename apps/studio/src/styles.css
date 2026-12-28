@@ -128,16 +128,18 @@ a.btn {
   border-top-color: var(--theme-text-muted);
 }
 
+/* Only while the game runs. */
 .game-dot {
+  display: none;
   flex: none;
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #52525b;
+  background: #4ade80;
 }
 
 .is-running .game-dot {
-  background: #4ade80;
+  display: block;
 }
 
 /* ------------------------------------------------------------------ menus */
@@ -912,39 +914,6 @@ a.btn {
   border-color: var(--theme-border-active);
 }
 
-/* ------------------------------------------------------------------ badges */
-
-.badge {
-  display: inline-block;
-  padding: 0 6px;
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 18px;
-  border-radius: 9px;
-  color: #fff;
-  background: #52525b;
-}
-
-.badge-pixel {
-  background: #b45309;
-}
-
-.badge-piskel {
-  background: #a16207;
-}
-
-.badge-levels {
-  background: #15803d;
-}
-
-.badge-sound {
-  background: #be185d;
-}
-
-.badge-packer {
-  background: #1d4ed8;
-}
-
 /* ------------------------------------------------------------------ cards */
 
 .cards {
@@ -975,14 +944,6 @@ a.btn {
   border-color: var(--theme-border-active);
 }
 
-.continue-card {
-  border-color: #6b5b16;
-}
-
-.card > .badge {
-  align-self: flex-start;
-}
-
 .thumb {
   display: grid;
   place-items: center;
@@ -1005,6 +966,10 @@ a.btn {
 }
 
 .card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 10px;
   color: var(--theme-text-muted);
   font-size: 12px;
 }
@@ -1065,9 +1030,14 @@ a.btn {
   overflow-wrap: anywhere;
 }
 
+.recent-tool,
 .recent time {
   color: var(--theme-text-muted);
   font-size: 12px;
+}
+
+.recent-tool {
+  min-width: 48px;
 }
 
 /* ------------------------------------------------------------------ what a game reads */
@@ -1090,8 +1060,23 @@ a.btn {
   font-weight: 400;
 }
 
-.game-places code {
+:is(.game-places, .game-facts) code {
   overflow-wrap: anywhere;
+}
+
+.game-facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 6px 16px;
+  margin: 0;
+}
+
+.game-facts dt {
+  color: var(--theme-text-muted);
+}
+
+.game-facts dd {
+  margin: 0;
 }
 
 /* ------------------------------------------------------------------ what is said */

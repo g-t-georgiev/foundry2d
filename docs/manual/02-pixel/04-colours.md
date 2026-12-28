@@ -2,7 +2,7 @@
 
 ## The current colour
 
-The swatch under **Color** shows the colour the pen, shapes and bucket paint with. Click it to open the colour picker, where you choose a colour and its transparency. The colour picker tool (I, or hold Alt) takes a colour from the canvas.
+The swatch under **Colour** shows the colour the pen, shapes and bucket paint with. Click it to open the colour picker, where you choose a colour and its transparency. The colour picker tool (I, or hold Alt) takes a colour from the canvas.
 
 ## The palette
 

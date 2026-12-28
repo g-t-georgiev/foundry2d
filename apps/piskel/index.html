@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Game Studio 2D · Piskel</title>
+    <title>Piskel — Game Studio 2D</title>
     <link rel="stylesheet" href="/src/styles.css" />
   </head>
   <body>
@@ -28,7 +28,14 @@
         <button class="btn" id="saveAs" title="Save to another file (Ctrl+Shift+S)">
           Save as file…
         </button>
-        <a class="btn" href="../docs/#pixel/piskel">Manual</a>
+        <a
+          class="btn btn-icon"
+          href="../docs/#pixel/piskel"
+          target="_blank"
+          title="Manual"
+          aria-label="Manual"
+          >?</a
+        >
       </div>
     </header>
 
@@ -39,8 +46,13 @@
         <span class="status-label">Drawing</span>
         <span class="status-value" id="statFile"></span>
       </span>
-      <span class="statusbar-item">
-        <span class="status-label">Kept by the studio</span>
+      <span
+        class="statusbar-item"
+        id="kept"
+        title="Piskel doesn't show these; saving keeps them"
+        hidden
+      >
+        <span class="status-label">Also in the file</span>
         <span class="status-value" id="statKept"></span>
       </span>
       <span class="statusbar-message" id="statMessage" role="status" aria-live="polite"></span>

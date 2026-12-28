@@ -12,7 +12,7 @@ import {
   type Mix,
 } from "../model/mix";
 import type { SoundProject } from "../model/SoundProject";
-import { button, numberField, section, textField } from "./fields";
+import { button, counted, numberField, section, textField } from "./fields";
 import { soundColour } from "./picture";
 
 export interface MixPanelHost {
@@ -92,23 +92,14 @@ export function mixSections(host: MixPanelHost, mix: Mix): HTMLElement[] {
     return row;
   });
   const asRecording = button(
-    "As a recording…",
-    "Blend it into one sound, to cut, clean or take apart",
+    "Blend into a recording…",
+    "One sound, to cut, clean or take apart",
     () => host.asRecording()
   );
   asRecording.disabled = !lanes.length;
   const list = section(
-    `Lanes · ${lanes.length}`,
+    counted("Lanes", lanes.length),
     el("ul", { className: "tracks" }, ...rows),
-    ...(lanes.length
-      ? []
-      : [
-          el("p", {
-            className: "hint",
-            textContent:
-              "Add sounds: record one, drop files here, or press + beside one of the game's.",
-          }),
-        ]),
     el(
       "div",
       { className: "button-row" },
