@@ -33,7 +33,7 @@ A game has a studio window of its own, and so does each tool you open from it. T
 - Unsaved work, recent files and saved projects are kept for each game. A game's window lists its own; the start window lists everything.
 - A tool opened from the start window works **without a game**: it has its own unsaved work, recent files and saves, and no **Send to game**.
 - **Close game**, or closing the game's window, closes its tools and stops its dev server. Unsaved work is kept.
-- Opening the game again opens the tools that were open, with the files they had. A tool you closed yourself before stays closed.
+- Opening the game again opens the tools that were open, with the files they had. A tool you closed yourself before stays closed. The game's window is as you left it too: the chosen file and its clip, what you searched for, and the tab under the game. A game that was shown shows again if it is running; the studio doesn't start it by itself.
 
 The studio keeps this in a hidden **`.gs2d`** folder inside the game's folder: `session.json` (the open tools) and `recovery` (unsaved work). It is made when you first open a tool for the game, and git ignores it. You can delete it while the game is closed; that also deletes its unsaved work.
 

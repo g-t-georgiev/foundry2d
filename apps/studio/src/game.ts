@@ -51,6 +51,7 @@ import {
 } from "@gs2d/workspace";
 import { FilesPane, type ListedFile, type UnsavedWork } from "./files";
 import type { Opener } from "./opening";
+import { recall, remember, type Workbench } from "./memory";
 import { withMenu, type MenuEntry } from "./menu";
 import { TOOLS, toolUrl } from "./tools";
 import { kindOf, levelFacts, Pictures } from "./pictures";
@@ -242,13 +243,14 @@ export class GameView {
       async (level) => (await this.link?.playLevel(level)) ?? "The game isn't running.",
       () => this.showStage()
     );
-    this.reports = new Reports(views.reports);
+    this.reports = new Reports(views.reports, (tab) => this.left({ tab }));
     this.files = new FilesPane(
       views.files,
       views.gallery,
       views.details,
       this.newMenu(),
-      (file, level) => void this.play(file.path, level)
+      (file, level) => void this.play(file.path, level),
+      (change) => this.left(change)
     );
     this.name.append(el("span", { className: "game-dot" }), this.nameText);
     views.menu.append(withMenu(this.name, () => this.menuEntries()));
@@ -262,6 +264,30 @@ export class GameView {
     );
     // A server started in a terminal is there when the user comes back to the studio.
     addEventListener("focus", () => void this.lookForServer());
+  }
+
+  /** Keeps how this game's window is left. */
+  private left(change: Workbench): void {
+    if (this.game) remember(this.game.record.id, change);
+  }
+
+  /** The game whose window was put back as it was left. */
+  private restored: string | null = null;
+
+  /** Puts the window back as it was left, once for each game it shows. */
+  private restore(): void {
+    const id = this.game?.record.id;
+    if (!id || id === this.restored) return;
+    this.restored = id;
+    const kept = recall(id);
+    this.files.restore(kept);
+    this.reports.restore(kept.tab);
+    const address = this.game?.manifest?.devServer;
+    if (!kept.shown || !address || !folderOf(this.game)) return;
+    // Only a game that runs: starting one is up to the user.
+    void answers(address).then((there) => {
+      if (there && id === this.game?.record.id && !this.preview.isOpen) this.preview.open();
+    });
   }
 
   /** What the window shows: a game's workbench, or the start page. */
@@ -667,9 +693,16 @@ export class GameView {
   );
   private readonly stopButton = this.barButton("stopServer", "Stop", () => this.stopServer());
   private readonly showButton = this.barButton("showGame", "Show the game", () =>
-    this.preview.open()
+    this.showGame(true)
   );
-  private readonly hideButton = this.barButton("closePreview", "Hide", () => this.preview.close());
+  private readonly hideButton = this.barButton("closePreview", "Hide", () => this.showGame(false));
+
+  /** The user shows or hides the game. */
+  private showGame(shown: boolean): void {
+    if (shown) this.preview.open();
+    else this.preview.close();
+    this.left({ shown });
+  }
 
   private barButton(id: string, textContent: string, action: () => Promise<void> | void) {
     const button = el("button", { id, className: "btn", textContent, hidden: true });
@@ -1119,6 +1152,7 @@ export class GameView {
     );
     this.linkTo(address ?? null);
     if (!game) return;
+    this.restore();
     this.reports.setWatched(isNativeFolder(folderOf(game)));
     const { manifest, errors } = game;
     if (!manifest) {

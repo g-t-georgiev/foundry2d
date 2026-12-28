@@ -32,7 +32,11 @@ export class Reports {
   private readonly tabs = new Map<TabId, { button: HTMLElement; panel: HTMLElement }>();
   private changes: Change[] = [];
 
-  constructor(root: HTMLElement) {
+  constructor(
+    root: HTMLElement,
+    /** The user went to another tab. */
+    private readonly left: (tab: string) => void
+  ) {
     const content = {
       changes: [this.list, this.noChanges],
       problems: [this.problems],
@@ -43,7 +47,10 @@ export class Reports {
       if (id === "problems") button.append(" ", this.count);
       button.setAttribute("role", "tab");
       button.setAttribute("aria-controls", `panel-${id}`);
-      button.addEventListener("click", () => this.select(id));
+      button.addEventListener("click", () => {
+        this.select(id);
+        this.left(id);
+      });
       const panel = el("div", { id: `panel-${id}`, className: "report" }, ...content[id]);
       panel.setAttribute("role", "tabpanel");
       panel.setAttribute("aria-labelledby", button.id);
@@ -63,6 +70,11 @@ export class Reports {
     });
     root.replaceChildren(bar, ...all.map((t) => t.panel));
     this.select("changes");
+  }
+
+  /** Shows the tab that was open the last time. */
+  restore(tab: string | undefined): void {
+    this.select(TABS.find((t) => t.id === tab)?.id ?? "changes");
   }
 
   select(id: TabId): void {

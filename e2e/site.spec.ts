@@ -609,6 +609,18 @@ test("the hub checks a game and starts LDtk levels for it", async ({ page }) => 
   await expect(clips.last()).toHaveAttribute("aria-pressed", "true");
   await page.getByLabel("Find a file").fill("brok");
   await expect(files).toHaveText(["broken.aseprite"]);
+
+  // Opened again, the window is as it was left: the search, the file, its clip and the tab.
+  await page.reload();
+  await hubReady(page);
+  await expect(page.getByLabel("Find a file")).toHaveValue("brok");
+  await expect(files).toHaveText(["broken.aseprite"]);
+  await expect(page.locator("#details h2")).toHaveText("hero.aseprite");
+  await expect(clips.last()).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("tab", { name: "Problems 1" })).toHaveAttribute(
+    "aria-selected",
+    "true"
+  );
   await page.getByLabel("Find a file").fill("");
 
   // A starter from what gs2d.json asks for; the next one follows the game's own project.
