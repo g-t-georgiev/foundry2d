@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { request, type IncomingMessage } from "node:http";
 import type { AddressInfo } from "node:net";
-import { connectStudio, type LevelRef, type LinkedGame } from "@gs2d/contracts";
+import { connectStudio, GameClock, type LevelRef, type LinkedGame } from "@gs2d/contracts";
 import { createServer, type ViteDevServer } from "vite-plus";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { linkToGame, type GameLink } from "../src/project/gameLink";
@@ -126,6 +126,42 @@ describe("the link to a running game, through a real dev server", () => {
     expect(heard).toEqual([["assets/sprites/hero.png"]]);
     expect(await later.playLevel({ file: "a.ldtk", level: "a" })).toContain("can't be asked");
     later.stop();
+  });
+
+  it("looks into the game that was opened last, and changes it", async () => {
+    const clock = new GameClock(20);
+    const hero = { id: "p", name: "Hero", clip: "idle", values: { x: 4 }, editable: ["x"] };
+    await openGame({ name: "Old", inspect: () => ({ things: [] }) });
+    await openGame({
+      name: "Maze",
+      clock,
+      inspect: () => ({ things: [hero], clips: ["idle", "walk"] }),
+      playClip: (_, clip) => void (hero.clip = clip ?? "idle"),
+      setValue: (thing, name, value) => {
+        if (thing !== "p") throw new Error("It is gone.");
+        Object.assign(hero.values, { [name]: value });
+      },
+    });
+    await vi.waitFor(() => expect(link.pages).toHaveLength(2));
+    expect(link.pages[1].can).toEqual(["inspect", "clip", "value", "clock"]);
+    const free = { paused: false, speed: 1 };
+    expect(await link.inspect()).toEqual({ things: [hero], clips: ["idle", "walk"], clock: free });
+    expect(await link.change({ type: "clip", thing: "p", clip: "walk" })).toBe("");
+    expect(await link.change({ type: "value", thing: "p", name: "x", value: 9 })).toBe("");
+    expect(await link.change({ type: "clock", paused: true, speed: 0.5 })).toBe("");
+    expect(await link.inspect()).toMatchObject({
+      things: [{ clip: "walk", values: { x: 9 } }],
+      clock: { paused: true, speed: 0.5 },
+    });
+    expect(await link.change({ type: "value", thing: "q", name: "x", value: 1 })).toBe(
+      "The game can't do that. It is gone."
+    );
+    // Paused, the game plays a step only when asked.
+    expect(clock.advance(16)).toBe(0);
+    await link.change({ type: "clock", step: true });
+    expect([clock.advance(16), clock.advance(16)]).toEqual([20, 0]);
+    await link.change({ type: "clock", paused: false });
+    expect(clock.advance(16)).toBe(8);
   });
 
   it("answers only the studio and pages on this computer", async () => {

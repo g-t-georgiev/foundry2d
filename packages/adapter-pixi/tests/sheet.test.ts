@@ -73,6 +73,18 @@ describe("a sheet in PixiJS", () => {
     expect(() => sheet.play("fly")).toThrow('called "fly"');
   });
 
+  it("follows the game's own time once it is given", () => {
+    const sheet = new PixiSheet(asset({ "run/0": at, "run/1": at }), image(), run);
+    const sprite = sheet.play("run");
+    sheet.advance(0);
+    expect(sprite.autoUpdate).toBe(false);
+    sheet.advance(49);
+    expect(sprite.currentFrame).toBe(0);
+    sheet.advance(2);
+    expect([sprite.currentFrame, sprite.playing]).toEqual([1, true]);
+    expect(sheet.play("run").autoUpdate).toBe(false);
+  });
+
   it("follows its files without replacing what is on the screen", () => {
     const sheet = new PixiSheet(asset({ "run/0": at, "run/1": at }), image(), run);
     const sprite = sheet.play("run");

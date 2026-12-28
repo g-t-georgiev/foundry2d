@@ -33,6 +33,7 @@ void startGame({
     const walls = scene.add.graphics();
     const color = Number.parseInt(WALL_COLOR.slice(1), 16);
     const sprites = new Map<string, GameObjects.Sprite>();
+    let drawn = 0;
     return {
       showLevel(level, isWall) {
         const size = level.tileSize;
@@ -44,7 +45,9 @@ void startGame({
           }
         }
       },
-      draw(actors) {
+      draw(actors, ms) {
+        sheet.advance(ms - drawn);
+        drawn = ms;
         for (const { id, clip, x, y, flipX } of actors) {
           let sprite = sprites.get(id);
           if (!sprite) sprites.set(id, (sprite = sheet.play(clip)));

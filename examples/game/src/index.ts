@@ -3,7 +3,14 @@
  * but the drawing, which each example does with its engine. It plays the
  * levels of an LDtk project and takes saved assets while it runs.
  */
-import { connectStudio, type HotChannel, type LevelAsset, type LevelRef } from "@gs2d/contracts";
+import {
+  clipsOfSheet,
+  connectStudio,
+  GameClock,
+  type HotChannel,
+  type LevelAsset,
+  type LevelRef,
+} from "@gs2d/contracts";
 import { loadAssets, type Assets, type Files, type SheetFiles } from "./assets";
 import { World, type Actor } from "./world";
 
@@ -14,7 +21,7 @@ export { World };
 export interface View {
   /** Another level, or the same one after an edit: its walls, and the size to show. */
   showLevel(level: LevelAsset, isWall: (column: number, row: number) => boolean): void;
-  /** Everything that moves, every frame; `ms` since the game started. */
+  /** Everything that moves, every frame; `ms` of the game played since it started. */
   draw(actors: readonly Actor[], ms: number): void;
   /** The sheet was saved again. */
   replaceSheet(sheet: SheetFiles): void;
@@ -81,8 +88,28 @@ export async function startGame(options: {
   const find = ({ file, level }: LevelRef) =>
     assets.levels.findIndex((l) => l.file === file && l.level.id === level);
 
+  const clock = new GameClock();
   const studio = connectStudio(options.hot, {
     name: options.name,
+    clock,
+    inspect: () => ({
+      things: world.actors.map(({ id, clip, x, y, flipX }) => ({
+        id,
+        name: id === "player" ? "Player" : world.level.entities?.find((e) => e.id === id)?.type,
+        clip,
+        values: { x, y, flipX },
+        editable: id === "player" ? ["x", "y", "flipX"] : [],
+      })),
+      clips: [...clipsOfSheet(assets.sheet.asset, assets.sheet.animation).keys()],
+    }),
+    playClip: (id, clip) => {
+      if (clip) world.tried.set(id, clip);
+      else world.tried.delete(id);
+    },
+    setValue: (id, name, value) => {
+      if (id !== "player") throw new Error("Only the player can be changed.");
+      Object.assign(world.player, { [name]: value });
+    },
     currentLevel: () => refOf(playing),
     playLevel: async (level) => {
       // The file as it is now: it may have been saved a moment ago.
@@ -121,18 +148,20 @@ export async function startGame(options: {
   show();
   const start = performance.now();
   let last = start;
+  let played = 0;
   const frame = (now: number) => {
     // A tab in the background comes back without a jump.
-    const seconds = Math.min(0.05, Math.max(0, now - last) / 1000);
+    const ms = clock.advance(Math.min(50, Math.max(0, now - last)));
+    played += ms;
     last = now;
     const ways = [...held].map((code) => KEYS[code]);
     const way = (axis: 0 | 1) => Math.sign(ways.reduce((sum, w) => sum + w[axis], 0));
-    world.step(seconds, way(0), way(1));
+    if (ms) world.step(ms / 1000, way(0), way(1));
     if (!world.coins.length) {
       play((playing + 1) % assets.levels.length);
       studio.changed();
     }
-    view.draw(world.actors, Math.max(0, now - start));
+    view.draw(world.actors, played);
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);

@@ -16,6 +16,8 @@ import { Buffer } from "node:buffer";
 import type { IncomingMessage, ServerResponse } from "node:http";
 
 const PATH = "/__gs2d/link";
+/** What the studio may ask, as in packages/contracts/src/studioLink.ts. */
+const REQUESTS = ["level", "assets", "inspect", "clip", "value", "clock"];
 const BODY_LIMIT = 64 * 1024;
 
 /** Whether a page at `origin` is the studio's app, or on this computer. */
@@ -121,7 +123,7 @@ export function gs2dStudioLink() {
           // Answered below.
         }
         const type = request?.type;
-        if (type !== "level" && type !== "assets") {
+        if (typeof type !== "string" || !REQUESTS.includes(type)) {
           return answer(400, { error: "Not a request this version knows." });
         }
         const able = [...pages].filter(

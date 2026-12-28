@@ -701,6 +701,83 @@ a.btn {
   border-color: var(--theme-border-active);
 }
 
+.tab-note {
+  margin-left: 6px;
+  color: #facc15;
+}
+
+.inspector-time {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+#gameSpeed {
+  min-width: 72px;
+}
+
+.inspector-time label {
+  margin-left: 16px;
+}
+
+.inspector-body {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  gap: 24px;
+}
+
+.inspector-item {
+  width: 100%;
+  height: 26px;
+  padding: 0 8px;
+  overflow: hidden;
+  font: inherit;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--theme-text-main);
+  background: none;
+  border: 0;
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+.inspector-item:hover {
+  background: var(--theme-bg-card-hover);
+}
+
+.inspector-item[aria-current="true"] {
+  background: var(--theme-bg-selected);
+}
+
+.inspector-details {
+  position: sticky;
+  top: 0;
+  align-self: start;
+}
+
+.inspector-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 28px;
+}
+
+.inspector-row > span {
+  flex: none;
+  width: 96px;
+  color: var(--theme-text-muted);
+}
+
+.inspector-row output {
+  font-variant-numeric: tabular-nums;
+}
+
+.inspector [hidden] {
+  display: none;
+}
+
 /* ------------------------------------------------------------------ the pages */
 
 .page {

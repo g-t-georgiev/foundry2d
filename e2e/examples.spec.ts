@@ -14,6 +14,7 @@ import { EXAMPLES } from "./playwright.config";
  */
 
 type Rgb = [number, number, number];
+const STUDIO = `http://localhost:${process.env.GS2D_PORT_BASE ?? 4170}/`;
 const GAME = { width: 320, height: 176 };
 const FLOOR: Rgb = [0x1b, 0x20, 0x30];
 const WALL: Rgb = [0x3b, 0x4a, 0x6b];
@@ -119,6 +120,72 @@ for (const [name, port] of Object.entries(EXAMPLES)) {
         .poll(() => differences(page, join(copyOf(name), "art/hero.aseprite"), 136, 88))
         .toEqual([]);
       expect(await hello(port)).toMatchObject({ level: { file, level: "Second" } });
+    });
+
+    test("is inspected, paused and stepped from the studio", async ({ page, context }) => {
+      const studio = await context.newPage();
+      // The browser's private file system stands in for the picker.
+      await studio.addInitScript(() => {
+        localStorage.setItem("gs2d.tours.studio", JSON.stringify(["intro", "workbench"]));
+        Object.assign(window, {
+          showOpenFilePicker: async () => [
+            await (await navigator.storage.getDirectory()).getFileHandle("gs2d.json"),
+          ],
+        });
+      });
+      await studio.goto(STUDIO);
+      await studio.evaluate(
+        async (text) => {
+          const root = await navigator.storage.getDirectory();
+          const file = await root.getFileHandle("gs2d.json", { create: true });
+          const out = await file.createWritable();
+          await out.write(text);
+          await out.close();
+        },
+        readFileSync(join(copyOf(name), "gs2d.json"), "utf8")
+          // The copy's own server.
+          .replace(/"devServer": "[^"]*"/, `"devServer": "http://localhost:${port}"`)
+      );
+      await studio.getByRole("button", { name: "Open just a gs2d.json…" }).click();
+      await studio.getByRole("tab", { name: "Inspector" }).click();
+      const inspector = studio.locator(".inspector");
+      await inspector.getByRole("button", { name: "Player" }).click();
+      const x = inspector.getByLabel("x", { exact: true });
+      await expect(x).toHaveValue("40");
+      await inspector.getByRole("button", { name: "Pause" }).click();
+      await expect(studio.getByRole("tab", { name: "Inspector" })).toContainText("paused");
+
+      // Paused, a clip shows its first frame until the game is stepped on.
+      await inspector.getByLabel("Clip").selectOption("hero.walk");
+      await expect(inspector.getByLabel("Clip").locator("option:checked")).toHaveText("hero.walk");
+      const pixels = async () => {
+        const at = await shown(page);
+        return Array.from({ length: 24 * 24 }, (_, i) =>
+          at(28 + (i % 24), 60 + Math.floor(i / 24))
+        );
+      };
+      await page.waitForTimeout(100);
+      const first = await pixels();
+      await page.waitForTimeout(400);
+      expect(await pixels()).toEqual(first);
+      await expect(async () => {
+        await inspector.getByRole("button", { name: "Step" }).click();
+        expect(await pixels()).not.toEqual(first);
+      }).toPass({ timeout: 15_000, intervals: [0] });
+
+      // A value set here moves the player, also while it stands still.
+      await x.fill("56");
+      await x.press("Enter");
+      await inspector.getByLabel("Clip").selectOption("");
+      const hero = join(copyOf(name), "art/hero.aseprite");
+      await expect.poll(() => differences(page, hero, 56, 72)).toEqual([]);
+      await inspector.getByRole("button", { name: "Continue" }).click();
+      await expect(inspector.getByRole("button", { name: "Pause" })).toBeVisible();
+      await inspector.getByRole("button", { name: "Coin" }).first().click();
+      await expect(inspector.getByLabel("x", { exact: true })).toHaveCount(0); // only shown
+      if (process.env.GS2D_SHOTS)
+        await studio.screenshot({ path: `build/shots/inspector-${name}.png` });
+      await studio.close();
     });
 
     test("takes a saved drawing and a saved level while it runs", async ({ page }) => {

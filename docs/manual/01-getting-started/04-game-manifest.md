@@ -21,6 +21,7 @@ An open game fills the window: its files on the left, the game in the middle, th
 - **In the middle** are pictures of the levels, drawings and packs until the game shows there (see [The dev server](#the-dev-server)).
 - **Changes** lists the work files and assets that change on disk, and which of them the running game was told about.
 - **Problems** is the check of the game's files: every asset against its contract and what the game needs, and the clips in its Aseprite drawings. It names what is wrong with its file, and which clips are drawn but not packed yet, or nowhere. It runs again when files change, or with **Check again**; `vp run game:check -- <game folder>` in the studio's folder does the same in a terminal.
+- **Inspector** looks into the running game (see [Inspecting the running game](#inspecting-the-running-game)).
 - **The menu under the game's name:** **Game details** shows what the game reads, in which format, where each kind is written (`{id}` is the asset's id) and by which tools, and what the game needs. **Read again** reads `gs2d.json` and the files again. You can open another game here, and **Close game** ends the game session (below).
 - **Renaming a game:** change `game` in its `gs2d.json`. The studio knows the game by its folder, so your saved work and recent files stay with it.
 
@@ -65,6 +66,16 @@ The studio can talk to the game while it runs from its dev server, when the game
 
 Links that ask for a new window open in your browser. A game that forbids being shown in a frame (an `X-Frame-Options` header) stays empty here; open it in the browser instead.
 
+### Inspecting the running game
+
+A linked game can show what is in it. **Inspector**, under the game, lists its things (the player, enemies, doors); choose one to see its values as they change.
+
+- **Clip** plays any of the game's clips on the chosen thing, drawn by the game itself, whatever the thing does. **The game's own** gives it back to the game.
+- **Values** the game lets you change have a field; press Enter to set one. They change the running game only, no file.
+- **Pause** stops the game's time, **Step** plays one step of the paused game, and **Speed** slows it down or speeds it up. The tab says **paused** while the game stands still.
+
+A game shows as much of this as its link gives.
+
 ### Linking a game
 
 A game that uses Vite is linked once:
@@ -86,7 +97,23 @@ studio.changed();
 
 3. Put the dev server's address in `gs2d.json`: `"devServer": "http://localhost:3000"`.
 
-Every part is optional. A game whose assets don't reload by themselves can add `reloadAssets(paths)`, which gets the files that changed in its asset folders. The dev server answers only pages on this computer, and a built game has no link.
+Every part is optional. For the inspector, a game gives any of these too:
+
+```ts
+const clock = new GameClock(); // from the same file
+connectStudio(import.meta.hot, {
+  // …
+  clock, // the game loop plays clock.advance(ms) instead of ms
+  inspect: () => ({
+    things: [{ id: "p1", name: "Player", clip: "walk", values: { x, y }, editable: ["x", "y"] }],
+    clips: ["idle", "walk"],
+  }),
+  playClip: (id, clip) => {}, // clip is null to give it back to the game
+  setValue: (id, name, value) => {},
+});
+```
+
+A game linked before 2026-12-28 needs both files copied again for these. A game whose assets don't reload by themselves can add `reloadAssets(paths)`, which gets the files that changed in its asset folders. The dev server answers only pages on this computer, and a built game has no link.
 
 ### Drawing with PixiJS, Phaser or a plain canvas
 
@@ -97,6 +124,7 @@ const sheet = new PixiSheet(sheetJson, imageSource, animationJson);
 const hero = sheet.play("hero.walk"); // an AnimatedSprite
 sheet.change(hero, "hero.idle");
 sheet.replace(newSheetJson, newImageSource, newAnimationJson); // after a save
+sheet.advance(ms); // optional: play by the game's own time, so pausing it stops the clips
 ```
 
 `examples/` in the source has the same small game with each of them, to start from or to try the studio with.

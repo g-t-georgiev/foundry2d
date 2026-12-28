@@ -20,6 +20,8 @@ const REACH = 10;
 export class World {
   readonly player: Actor = { id: "player", clip: "hero.idle", x: 0, y: 0, flipX: false };
   private readonly taken = new Set<string>();
+  /** Clips the studio's inspector plays, by actor. */
+  readonly tried = new Map<string, string>();
   level!: LevelAsset;
 
   constructor(level: LevelAsset) {
@@ -44,6 +46,13 @@ export class World {
   }
 
   get actors(): Actor[] {
+    return this.all.map((actor) => {
+      const clip = this.tried.get(actor.id);
+      return clip ? { ...actor, clip } : actor;
+    });
+  }
+
+  private get all(): Actor[] {
     const still = (clip: string) => (e: LevelEntity) => ({
       id: e.id,
       clip,
