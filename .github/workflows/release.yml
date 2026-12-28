@@ -1,6 +1,6 @@
 # Drafts a release of the desktop app: the signed Windows installer and the
 # latest.json that installed apps look at; then adds macOS and Linux, each when
-# it passed. Run it by hand from the Actions tab, after raising the version in
+# it passed. The sound engine comes along, for games. Run it by hand from the Actions tab, after raising the version in
 # apps/desktop/package.json. Nothing reaches anyone until the draft is
 # published on GitHub.
 #
@@ -69,6 +69,9 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: vp run tauri build --bundles nsis --config src-tauri/release.conf.json
       - run: vpx scripts/release-files.ts build/release
+      # For games: they install this file, without the studio.
+      - name: Pack the sound engine
+        run: vp run build:engine && npm pack ./build/sound-engine --pack-destination build/release
       - name: Draft the release
         run: >
           gh release create "v$VERSION" build/release/*
