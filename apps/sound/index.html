@@ -109,6 +109,14 @@
             </button>
             <button
               class="btn"
+              id="pauseButton"
+              title="Stop, and go on from here next time (P)"
+              disabled
+            >
+              Pause
+            </button>
+            <button
+              class="btn"
               id="loopButton"
               title="Repeat while playing (L)"
               aria-pressed="false"
@@ -221,21 +229,56 @@
         <h2 id="recordTitle">Record</h2>
         <button class="btn btn-icon" value="cancel" aria-label="Close">✕</button>
       </form>
-      <div class="dialog-body">
-        <label class="field">
-          <span class="label">Record from</span>
-          <select class="input" id="recordSource"></select>
-        </label>
-        <div class="record-level">
-          <meter id="recordLevel" min="0" max="60" high="57" aria-label="Loudness"></meter>
-          <output id="recordTime">0.0 s</output>
+      <div class="record-part" id="recordPart">
+        <div class="dialog-body">
+          <label class="field">
+            <span class="label">Record from</span>
+            <select class="input" id="recordSource"></select>
+          </label>
+          <div class="record-level">
+            <meter id="recordLevel" min="0" max="60" high="57" aria-label="Loudness"></meter>
+            <output id="recordTime">0.0 s</output>
+          </div>
+          <p class="hint" id="recordMessage" role="status"></p>
         </div>
-        <p class="hint" id="recordMessage" role="status"></p>
+        <div class="dialog-footer">
+          <button
+            type="button"
+            class="btn btn-small"
+            id="recordSmall"
+            title="A small window that stays above the others, to record what goes on in another program"
+            aria-pressed="false"
+          >
+            Small window
+          </button>
+          <span class="hint">Up to four minutes</span>
+          <span class="grow"></span>
+          <button
+            type="button"
+            class="btn"
+            id="pauseRecording"
+            title="Leave out what comes, until you go on"
+            hidden
+          >
+            Pause
+          </button>
+          <button type="button" class="btn btn-primary" id="recordButton">Record</button>
+        </div>
+      </div>
+    </dialog>
+
+    <dialog id="textDialog" class="dialog" aria-labelledby="textTitle">
+      <form method="dialog" class="dialog-header">
+        <h2 id="textTitle">As text</h2>
+        <button class="btn btn-icon" value="cancel" aria-label="Close">✕</button>
+      </form>
+      <div class="dialog-body">
+        <p class="hint" id="textMessage"></p>
+        <pre id="soundText" tabindex="0"></pre>
       </div>
       <div class="dialog-footer">
-        <span class="hint">Up to four minutes</span>
         <span class="grow"></span>
-        <button type="button" class="btn btn-primary" id="recordButton">Record</button>
+        <button type="button" class="btn" id="copyText">Copy</button>
       </div>
     </dialog>
     <script type="module" src="/src/main.ts"></script>

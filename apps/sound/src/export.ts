@@ -48,12 +48,20 @@ export interface Maker {
   render(sound: SoundAsset): Promise<Rendered>;
   /** The samples of a recording. */
   heard(recording: Recording): Promise<Rendered>;
-  /** The notes that sound like these samples. */
-  notes(heard: Rendered, name: { id: string; name: string }): Promise<SoundAsset>;
+  /** The notes that sound like these samples, as far as an engine with these features plays them. */
+  notes(
+    heard: Rendered,
+    name: { id: string; name: string },
+    how?: Pick<Recording, "detail" | "wave">,
+    features?: readonly string[]
+  ): Promise<SoundAsset>;
   ogg(sound: Rendered): Promise<Uint8Array<ArrayBuffer>>;
   canOgg(): Promise<boolean>;
   mp3(sound: Rendered): Promise<Uint8Array<ArrayBuffer>>;
 }
+
+/** Longer parts, in seconds, would be tens of thousands of notes. */
+export const LONGEST_NOTES = 60;
 
 const chosenCuts = ({ cuts }: Recording) => cuts.filter((c) => c.on);
 /** Whether a cut's file is the opened file itself, byte for byte. */
@@ -96,7 +104,8 @@ export async function exportFiles(
   { sound, recording }: SoundWork,
   format: SoundFormat | ((cut: Cut) => SoundFormat),
   maker: Maker,
-  manifest?: GameManifest
+  manifest?: GameManifest,
+  progress: (done: number, all: number, name: string) => void = () => {}
 ): Promise<ExportFile[]> {
   const audio = async (id: string, kind: SoundFormat, sound: Rendered): Promise<ExportFile> => ({
     name: `${id}${FORMAT_NAMES[kind]}`,
@@ -112,6 +121,19 @@ export async function exportFiles(
     bytes: new TextEncoder().encode(soundText(asset)),
   });
 
+  /** Notes that sound like these samples, as far as the game's engine plays them. */
+  const notesOf = async (heard: Rendered, id: string, name: string, how?: Recording) => {
+    if (heard.channels[0].length > LONGEST_NOTES * heard.sampleRate)
+      throw new Error(`${name} is longer than a minute, too long for notes: export it as audio.`);
+    const features = manifest && featuresOf(manifest);
+    const made = await maker.notes(heard, { id, name }, how, features);
+    const ready = forGame(features ? playable(made, features) : made);
+    if (!ready) throw new Error(`No notes could be heard in ${name}.`);
+    const problems = manifest ? soundProblems(manifest, ready) : [];
+    if (problems.length) throw new Error(`${name}: ${problems.join(" ")}`);
+    return notes(ready);
+  };
+
   if (!recording) {
     const ready = forGame(sound);
     if (!ready) throw new Error("There are no notes yet.");
@@ -126,6 +148,7 @@ export async function exportFiles(
   const files: ExportFile[] = [];
   for (const cut of cuts) {
     const id = cutId(cut.name);
+    progress(files.length, cuts.length, cut.name);
     const twin = cuts.find((c) => c !== cut && cutId(c.name).toLowerCase() === id.toLowerCase());
     if (twin) throw new Error(`${cut.name} and ${twin.name} would both be the file ${id}.`);
     const kind = typeof format === "string" ? format : format(cut);
@@ -139,12 +162,7 @@ export async function exportFiles(
       files.push(await audio(id, kind, heard));
       continue;
     }
-    const made = await maker.notes(heard, { id, name: cut.name });
-    const ready = forGame(manifest ? playable(made, featuresOf(manifest)) : made);
-    if (!ready) throw new Error(`No notes could be heard in ${cut.name}.`);
-    const problems = manifest ? soundProblems(manifest, ready) : [];
-    if (problems.length) throw new Error(`${cut.name}: ${problems.join(" ")}`);
-    files.push(notes(ready));
+    files.push(await notesOf(heard, id, cut.name, recording));
   }
   return files;
 }
@@ -200,7 +218,7 @@ export async function gameFiles(
   const canOgg = await maker.canOgg();
   if (!recording) {
     const format = formatFor(manifest, work, undefined, canOgg);
-    const [{ bytes }] = await exportFiles(work, format, maker);
+    const [{ bytes }] = await exportFiles(work, format, maker, manifest);
     return [{ path: soundPath(manifest, safeId(sound.id), format, set)!, data: bytes }];
   }
   const cuts = chosenCuts(recording);

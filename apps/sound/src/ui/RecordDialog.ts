@@ -4,10 +4,12 @@ import {
   microphones,
   recordComputer,
   recordMicrophone,
+  recordsBySharing,
   type Take,
 } from "../audio/recorder";
 import type { Rendered } from "@gs2d/sound-engine";
 import { peakOf } from "../audio/wav";
+import { canShrink, shrink } from "./smallWindow";
 
 const COMPUTER = "computer";
 /** The quietest level the meter shows, in decibels. */
@@ -17,6 +19,9 @@ const FLOOR = -60;
 export class RecordDialog {
   private take: Take | null = null;
   private starting = false;
+  private paused = false;
+  /** Brings everything back from the small window; `null` while there is none. */
+  private grow: (() => void) | null = null;
   /** Counts the recordings, so that one that starts late notices it isn't wanted. */
   private run = 0;
   private readonly $: <T extends HTMLElement>(sel: string) => T;
@@ -26,13 +31,23 @@ export class RecordDialog {
     private readonly dialog: HTMLDialogElement,
     private readonly done: (heard: Rendered) => void
   ) {
-    this.$ = <T extends HTMLElement>(sel: string) => dialog.querySelector<T>(sel)!;
+    // The part may be in a window of its own.
+    const part = dialog.querySelector<HTMLElement>("#recordPart")!;
+    this.$ = <T extends HTMLElement>(sel: string) =>
+      sel === "#recordPart" ? (part as T) : part.querySelector<T>(sel)!;
+    this.$("#recordSmall").addEventListener("click", () => void this.toggleSmall());
+    this.$("#recordSmall").hidden = !canShrink();
     this.$("#recordButton").addEventListener("click", () => {
       if (this.take) void this.stop();
       else void this.start();
     });
+    this.$("#pauseRecording").addEventListener("click", () => void this.pause());
+    this.$("#recordSource").addEventListener("change", () => this.explain());
     // Closed in any way, nothing goes on listening.
-    dialog.addEventListener("close", () => this.end());
+    dialog.addEventListener("close", () => {
+      this.end();
+      this.large();
+    });
   }
 
   get isOpen(): boolean {
@@ -46,6 +61,36 @@ export class RecordDialog {
     this.dialog.showModal();
     this.$("#recordButton").focus();
     await this.listSources();
+    // The source chosen last time is still chosen.
+    if (!this.take && !this.starting && !this.$("#recordMessage").textContent) this.explain();
+  }
+
+  private async toggleSmall(): Promise<void> {
+    if (this.grow) return this.large();
+    try {
+      // Closed there, a recording still goes on here.
+      const grow = await shrink(this.$("#recordPart"), () => {
+        this.grow = null;
+        this.showSmall();
+      });
+      if (!this.dialog.open) return grow();
+      this.grow = grow;
+      this.showSmall();
+    } catch (error) {
+      this.say((error as Error).message);
+    }
+  }
+
+  private large(): void {
+    const { grow } = this;
+    this.grow = null;
+    grow?.();
+    this.showSmall();
+  }
+
+  private showSmall(): void {
+    this.$("#recordSmall").setAttribute("aria-pressed", String(this.grow !== null));
+    this.$("#recordSmall").textContent = this.grow ? "Large again" : "Small window";
   }
 
   private async listSources(): Promise<void> {
@@ -60,6 +105,17 @@ export class RecordDialog {
     );
     source.value = before;
     if (source.selectedIndex < 0) source.value = "";
+  }
+
+  /** In a browser, its own window comes first, and it shares no sound unless told to. */
+  private explain(): void {
+    const shares =
+      this.$<HTMLSelectElement>("#recordSource").value === COMPUTER && recordsBySharing();
+    this.say(
+      shares
+        ? "The browser asks what to share: pick a tab or the whole screen, and turn on its audio. Only the sound is recorded."
+        : ""
+    );
   }
 
   private async start(): Promise<void> {
@@ -103,6 +159,18 @@ export class RecordDialog {
     }
   }
 
+  private async pause(): Promise<void> {
+    const { take } = this;
+    if (!take) return;
+    this.paused = !this.paused;
+    this.$("#pauseRecording").textContent = this.paused ? "Go on" : "Pause";
+    try {
+      await take.pause(this.paused);
+    } catch (error) {
+      this.say((error as Error).message);
+    }
+  }
+
   private async stop(): Promise<void> {
     const { take } = this;
     if (!take) return;
@@ -135,6 +203,9 @@ export class RecordDialog {
     this.$("#recordButton").textContent = recording ? "Stop" : "Record";
     this.$("#recordButton").classList.toggle("stops", recording);
     this.$<HTMLSelectElement>("#recordSource").disabled = recording;
+    this.paused = false;
+    this.$("#pauseRecording").hidden = !recording;
+    this.$("#pauseRecording").textContent = "Pause";
     if (recording) return;
     this.$("#recordTime").textContent = "0.0 s";
     this.$<HTMLMeterElement>("#recordLevel").value = 0;

@@ -5,12 +5,14 @@ import { describe, expect, it } from "vite-plus/test";
 import { buildSchemas, SCHEMA_DIR } from "../schemas";
 import {
   soundFeatures,
+  soundMistakes,
   soundProblems,
   validateAsset,
   validateManifest,
   validateSoundAsset,
   type GameManifest,
   type SoundAsset,
+  type SoundSequenceAsset,
 } from "../src";
 
 /** Sounds the pilot game ships (copied from it). */
@@ -90,6 +92,66 @@ describe("the sound contract", () => {
   it("names the optional features a sound uses", () => {
     expect([...soundFeatures(rich)].sort()).toEqual(["envelope", "harmonicWaves", "noise"]);
     for (const sound of sounds) expect(soundFeatures(sound).size).toBe(0);
+  });
+});
+
+describe("mistakes a valid sound can have", () => {
+  const event = {
+    sweep: [
+      [0, 440],
+      [0.1, 440],
+    ] as [number, number][],
+  };
+  const sound = (event: object, more: object = {}) =>
+    ({
+      version: 1,
+      id: "a",
+      name: "A",
+      kind: "sequence",
+      durationSec: 1,
+      tracks: [{ id: "t", wave: "soft", level: 0.2, events: [event] }],
+      ...more,
+    }) as SoundAsset;
+
+  it("finds none in the pilot game's sounds", () => {
+    for (const asset of [...sounds, rich]) expect(soundMistakes(asset)).toEqual([]);
+  });
+
+  it("tells what engines play otherwise than written", () => {
+    const found = (asset: SoundAsset) => {
+      expect(validateSoundAsset(asset).errors).toEqual([]);
+      return soundMistakes(asset).join(" ");
+    };
+    expect(found(sound({ ...event, wave: "bell" }))).toMatch(/"bell" isn't in the file/);
+    expect(
+      found(
+        sound({
+          sweep: [
+            [0, 1],
+            [0.2, 2],
+            [0.1, 3],
+          ],
+        })
+      )
+    ).toMatch(/order of their times/);
+    expect(
+      found(
+        sound({
+          ...event,
+          envelope: [
+            [0, 2],
+            [0.1, 0],
+          ],
+        })
+      )
+    ).toMatch(/above 1/);
+    const timing = { fpsBasis: 60, durationFrames: 90 };
+    expect(found(sound(event, { timing }))).toMatch(/length is given twice/);
+    expect(found(sound({ ...event, delaySec: 0.5, delayFrames: 3 }))).toMatch(
+      /start is given twice/
+    );
+    const [track] = (sound(event) as SoundSequenceAsset).tracks;
+    expect(found(sound(event, { tracks: [track, track] }))).toMatch(/Two tracks/);
   });
 });
 

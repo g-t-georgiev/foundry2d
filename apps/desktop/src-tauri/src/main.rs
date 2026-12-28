@@ -104,6 +104,7 @@ fn main() {
             recorder::can_record_computer,
             recorder::record_computer,
             recorder::computer_level,
+            recorder::pause_computer,
             recorder::stop_computer,
             watch::watch_folder,
             server::server_status,
@@ -115,7 +116,9 @@ fn main() {
             session::tool_opened,
             session::close_game,
             windows::close_window,
+            windows::grow_window,
             windows::preview_game,
+            windows::shrink_window,
             windows::work_kept,
             updates::check_update,
             updates::install_update,
@@ -124,6 +127,8 @@ fn main() {
         ])
         .on_window_event(|window, event| match event {
             WindowEvent::CloseRequested { api, .. } => {
+                // It would open small the next time.
+                let _ = windows::grow(window.app_handle(), window.label());
                 if !windows::may_close(window.app_handle(), window.label()) {
                     api.prevent_close();
                 }

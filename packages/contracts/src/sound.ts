@@ -501,3 +501,79 @@ export function soundFeatures(asset: SoundAsset): Set<SoundFeature> {
   }
   return used;
 }
+
+const BUILTIN_NAMES: readonly string[] = [
+  "soft",
+  "buzz",
+  "rasp",
+  "pulse",
+] satisfies BuiltinWaveName[];
+
+/** Whether times given in two ways differ by more than rounding: a frame, or a hundredth of the time. */
+const differ = (a: number | undefined, b: number | undefined, frame: number) =>
+  a !== undefined && b !== undefined && Math.abs(a - b) > Math.max(frame, a * 0.01) + 1e-6;
+
+/**
+ * What a valid sound most likely doesn't mean: engines play it, but not as
+ * written. The contract accepts such files, so these are for tools to warn of.
+ */
+export function soundMistakes(asset: SoundAsset): string[] {
+  const found: string[] = [];
+  const waves = new Set([
+    ...BUILTIN_NAMES,
+    ...Object.keys(asset.customWaves ?? {}),
+    ...Object.keys(asset.harmonicWaves ?? {}),
+  ]);
+  const unknown = new Set<string>();
+  const uses = (wave: string | undefined) => {
+    if (wave !== undefined && !waves.has(wave)) unknown.add(wave);
+  };
+  const fps = asset.timing?.fpsBasis ?? 60;
+  const inFrames = (frames: number | undefined) =>
+    frames === undefined ? undefined : frames / fps;
+  const twice = (what: string, counts: string) =>
+    found.push(`${what} is given twice, and differently: ${counts} counts.`);
+
+  if (asset.kind === "sequence") {
+    if (differ(asset.durationSec, inFrames(asset.timing?.durationFrames), 1 / fps))
+      twice("Its length", "durationSec");
+  } else if (asset.lfo) {
+    const { loHz, hiHz, rateHz, periodSec, framesPerCycle } = asset.lfo;
+    uses(asset.wave);
+    if (loHz > hiHz)
+      found.push("The siren's lowest pitch is above its highest: it swings upside down.");
+    const rate = rateHz === undefined ? undefined : 1 / rateHz;
+    if (differ(rate, periodSec, 0) || differ(rate ?? periodSec, inFrames(framesPerCycle), 1 / fps))
+      twice("The siren's time", rate === undefined ? "periodSec" : "rateHz");
+  } else if (asset.pattern) {
+    const { periodSec, framesPerCycle } = asset.pattern;
+    if (differ(periodSec, inFrames(framesPerCycle), 1 / fps)) twice("The loop's time", "periodSec");
+  }
+
+  const tracks = asset.kind === "sequence" ? asset.tracks : (asset.pattern?.tracks ?? []);
+  const ids = new Set<string>();
+  for (const track of tracks) {
+    if (ids.has(track.id)) found.push(`Two tracks have the id "${track.id}".`);
+    ids.add(track.id);
+    const noise = track.kind === "noise";
+    if (!noise) uses(track.wave);
+    track.events.forEach((event, i) => {
+      const { sweep, envelope = [], wave, delaySec, delayFrames } = event;
+      const where = `Track "${track.id}", note ${i + 1}`;
+      if (!noise) uses(wave);
+      const ordered = (points: SoundSweep) =>
+        points.every((p, n) => !n || p[0] >= points[n - 1][0]);
+      if (!ordered(sweep) || !ordered(envelope))
+        found.push(`${where}: its points aren't in the order of their times.`);
+      else if (!noise && sweep[sweep.length - 1][0] <= 0)
+        found.push(`${where} lasts no time, so it isn't heard.`);
+      if (envelope.some(([, gain]) => gain > 1))
+        found.push(`${where}: its envelope goes above 1, louder than its level.`);
+      if (differ(delaySec, inFrames(delayFrames), 1 / fps))
+        twice(`${where}: its start`, "delaySec");
+    });
+  }
+  for (const wave of unknown)
+    found.push(`The wave "${wave}" isn't in the file, so engines play "soft" instead.`);
+  return found;
+}

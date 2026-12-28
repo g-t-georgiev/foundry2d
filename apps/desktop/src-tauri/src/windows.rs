@@ -16,6 +16,8 @@ use crate::target::{asks_to_open, site_path, Target, HUB, WORK_TOOLS};
 
 /// How long a window may take to put its unsaved work away when it closes.
 const CLOSE_TIMEOUT: Duration = Duration::from_secs(5);
+/// Tools need this much room.
+const SMALLEST: tauri::LogicalSize<f64> = tauri::LogicalSize::new(800.0, 560.0);
 
 #[derive(Default)]
 pub struct Windows {
@@ -27,6 +29,15 @@ pub struct Windows {
     keeping: Mutex<HashSet<String>>,
     /// The address of the game a window shows in its preview pane, by label.
     previews: Mutex<HashMap<String, Url>>,
+    /// Windows that are small for a while, and how they were before.
+    small: Mutex<HashMap<String, Before>>,
+}
+
+/// How a window was before it was made small.
+struct Before {
+    size: tauri::PhysicalSize<u32>,
+    at: tauri::PhysicalPosition<i32>,
+    maximized: bool,
 }
 
 impl Windows {
@@ -275,7 +286,7 @@ fn build(app: &AppHandle, label: &str, path: &str) -> tauri::Result<WebviewWindo
     let builder = WebviewWindowBuilder::new(app, label, WebviewUrl::App(path.into()))
         .title("Game Studio 2D")
         .inner_size(1400.0, 900.0)
-        .min_inner_size(800.0, 560.0)
+        .min_inner_size(SMALLEST.width, SMALLEST.height)
         // The pages take dropped files themselves.
         .disable_drag_drop_handler()
         .on_document_title_changed(|window, title| {
@@ -413,6 +424,49 @@ pub fn closed(app: &AppHandle, label: &str) {
     windows.previews.lock().unwrap().remove(label);
     windows.keeping.lock().unwrap().remove(label);
     session::closed(app, label, target);
+}
+
+/// Makes the window small and keeps it above all others, to record another program from it.
+#[tauri::command]
+pub fn shrink_window(window: WebviewWindow, width: f64, height: f64) -> tauri::Result<()> {
+    let windows = window.state::<Windows>();
+    let mut small = windows.small.lock().unwrap();
+    if !small.contains_key(window.label()) {
+        let maximized = window.is_maximized()?;
+        if maximized {
+            window.unmaximize()?;
+        }
+        let before = Before {
+            size: window.inner_size()?,
+            at: window.outer_position()?,
+            maximized,
+        };
+        small.insert(window.label().to_string(), before);
+    }
+    window.set_min_size(None::<tauri::LogicalSize<f64>>)?;
+    window.set_size(tauri::LogicalSize::new(width, height))?;
+    window.set_always_on_top(true)
+}
+
+/// Makes a small window what it was.
+#[tauri::command]
+pub fn grow_window(window: WebviewWindow) -> tauri::Result<()> {
+    grow(window.app_handle(), window.label())
+}
+
+pub fn grow(app: &AppHandle, label: &str) -> tauri::Result<()> {
+    let before = app.state::<Windows>().small.lock().unwrap().remove(label);
+    let (Some(before), Some(window)) = (before, app.get_webview_window(label)) else {
+        return Ok(());
+    };
+    window.set_always_on_top(false)?;
+    window.set_min_size(Some(SMALLEST))?;
+    window.set_size(before.size)?;
+    window.set_position(before.at)?;
+    if before.maximized {
+        window.maximize()?;
+    }
+    Ok(())
 }
 
 #[tauri::command]

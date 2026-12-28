@@ -15,6 +15,49 @@ export interface Noise {
   to: number;
 }
 
+/** The pitches that stay, in Hz; an end that isn't given is open. */
+export interface Band {
+  low?: number;
+  high?: number;
+}
+
+/** The two halves of a fourth order Butterworth filter, which is flat up to its edge. */
+const HALVES = [0.541196, 1.306563];
+
+/** Takes out what is below and above a band: 24 dB quieter with every octave. */
+export function withinBand(
+  samples: Float32Array,
+  sampleRate: number,
+  { low, high }: Band
+): Float32Array<ArrayBuffer> {
+  const made = new Float32Array(samples);
+  const cut = (hz: number, side: 1 | -1) => {
+    // Beyond what the samples hold, there is nothing to take out (or nothing left).
+    const at = Math.min(hz, sampleRate * 0.49);
+    if (side === 1 && at < hz) return;
+    const w = (2 * Math.PI * at) / sampleRate;
+    const cos = Math.cos(w);
+    for (const q of HALVES) {
+      const alpha = Math.sin(w) / (2 * q);
+      const a0 = 1 + alpha;
+      const b1 = (side * (1 - side * cos)) / a0;
+      const b0 = Math.abs(b1) / 2;
+      const a1 = (-2 * cos) / a0;
+      const a2 = (1 - alpha) / a0;
+      let [x1, x2, y1, y2] = [0, 0, 0, 0];
+      for (let i = 0; i < made.length; i++) {
+        const x = made[i];
+        const y = b0 * (x + x2) + b1 * x1 - a1 * y1 - a2 * y2;
+        [x2, x1, y2, y1] = [x1, x, y1, y];
+        made[i] = y;
+      }
+    }
+  };
+  if (low) cut(low, -1);
+  if (high) cut(high, 1);
+  return made;
+}
+
 const FRAME = 2048;
 const HOP = FRAME / 4;
 const BINS = FRAME / 2 + 1;

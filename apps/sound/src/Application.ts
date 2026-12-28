@@ -2,7 +2,9 @@ import {
   assetPlace,
   isSetName,
   soundFormats,
+  soundMistakes,
   soundProblems,
+  validateSoundAsset,
   type GameManifest,
   type SoundAsset,
 } from "@gs2d/contracts";
@@ -26,8 +28,8 @@ import {
   sendToGame,
 } from "@gs2d/workspace";
 import { Analyst } from "./analysis/Analyst";
-import type { Analysis } from "./analysis/analyzer";
 import { quietest, soundWithin } from "./analysis/clean";
+import { notesLike, playsClose, type HeardNotes } from "./analysis/likeNotes";
 import { encodeWav } from "./audio/wav";
 import { decodeAudio, finished, mixed, openAudio, Recordings, secondsOf } from "./audio/audioFile";
 import { encodeMp3 } from "./audio/mp3";
@@ -40,6 +42,7 @@ import {
   featuresOf,
   FORMAT_NAMES,
   gameFiles,
+  LONGEST_NOTES,
   playable,
   type Format,
   type Maker,
@@ -56,6 +59,7 @@ import {
   StoredAudio,
   toSoundFile,
 } from "./io/soundFile";
+import { soundText } from "./io/soundJson";
 import { bindKeys } from "./keys";
 import {
   changeCut,
@@ -77,6 +81,7 @@ import {
   forGame,
   kindOf,
   noteAt,
+  onlyTrack,
   removeNotes,
   safeId,
   setStart,
@@ -97,9 +102,6 @@ import { Timeline, type TimelineTool } from "./ui/Timeline";
 
 const $ = <T extends Element = HTMLElement>(selector: string) =>
   document.querySelector<T>(selector)!;
-
-/** Longer parts of a recording aren't listened to for notes unasked, in seconds. */
-const LONGEST_NOTES = 60;
 
 const fresh = (): SoundWork => ({ sound: TEMPLATES[0].sound, output: "game" });
 
@@ -127,8 +129,8 @@ export default class Application {
 
   /** The chosen cut of the open recording; -1 for none. */
   cut = -1;
-  heardNotes: Analysis | null = null;
-  finding: Finding = { silence: null, pause: 85 };
+  heardNotes: HeardNotes | null = null;
+  finding: Finding = { silence: null, pause: null };
 
   cleaning = false;
 
@@ -141,8 +143,8 @@ export default class Application {
   private readonly maker: Maker = {
     render: (sound) => render(sound),
     heard: (recording) => this.recordings.heard(recording),
-    notes: async (heard, name) =>
-      (await this.analyst.notes(mixed(heard), heard.sampleRate, name)).asset,
+    notes: async (heard, name, how, features) =>
+      (await notesLike(this.analyst, render, heard, name, how, features)).asset,
     ogg: encodeOgg,
     canOgg: canEncodeOgg,
     mp3: encodeMp3,
@@ -437,7 +439,11 @@ export default class Application {
     const cut = recording?.cuts[this.cut];
     const { start, end, fadeIn, fadeOut } = cut ?? {};
     const wanted = cut
-      ? JSON.stringify([start, end, fadeIn, fadeOut, recording.noise, recording.loudness])
+      ? JSON.stringify([
+          [start, end, fadeIn, fadeOut],
+          [recording.noise, recording.band, recording.loudness, recording.detail, recording.wave],
+          [recording.seconds, this.features],
+        ])
       : "";
     if (this.notesOf === wanted && this.heardNotes) return;
     this.notesOf = wanted;
@@ -458,10 +464,23 @@ export default class Application {
     }, 250);
   }
 
-  private async listen(recording: Recording, name: string): Promise<Analysis> {
+  /** What the open game's engine plays; everything, without a game. */
+  private get features(): readonly string[] | undefined {
+    return this.manifest ? featuresOf(this.manifest) : undefined;
+  }
+
+  get melodyOnly(): string {
+    const { manifest, features } = this;
+    return manifest && features && !playsClose(features)
+      ? `${manifest.game}'s sound engine plays only simple notes. For the sound as it was recorded, write audio.`
+      : "";
+  }
+
+  private async listen(recording: Recording, name: string): Promise<HeardNotes> {
     const cut = recording.cuts.find((c) => c.name === name)!;
     const heard = finished(await this.recordings.heard(recording), recording, cut);
-    return this.analyst.notes(mixed(heard), heard.sampleRate, { id: cutId(name), name });
+    const named = { id: cutId(name), name };
+    return notesLike(this.analyst, render, heard, named, recording, this.features);
   }
 
   get tooLongForNotes(): boolean {
@@ -565,11 +584,16 @@ export default class Application {
     const heard = await this.samplesOf(recording);
     if (!heard) return null;
     const { silence, pause } = this.finding;
-    return this.analyst.find(heard.samples, SAMPLE_RATE, {
-      minSilenceGapMs: pause,
-      adaptiveGate: silence === null,
-      ...(silence === null ? {} : { silenceThresholdDbfs: silence }),
-    });
+    return this.analyst.find(
+      heard.samples,
+      SAMPLE_RATE,
+      {
+        ...(pause === null ? {} : { minSilenceGapMs: pause }),
+        adaptiveGate: silence === null,
+        ...(silence === null ? {} : { silenceThresholdDbfs: silence }),
+      },
+      pause === null
+    );
   }
 
   findSounds(): void {
@@ -609,6 +633,26 @@ export default class Application {
   }
 
   // ------------------------------------------------------------------ the notes
+
+  extractTrack(): void {
+    const { sound, set } = this.project;
+    const alone = onlyTrack(sound, this.track);
+    this.files.startFrom(
+      { sound: alone, output: "game", ...(set === undefined ? {} : { set }) },
+      `A track of ${sound.name}`
+    );
+  }
+
+  showText(): void {
+    const { sound } = this.project;
+    const text = soundText(sound);
+    const problems = [...validateSoundAsset(sound).errors, ...soundMistakes(sound)];
+    $("#soundText").textContent = text;
+    $("#textMessage").textContent = problems.length
+      ? problems.join(" ")
+      : `Nothing is wrong with it. ${(text.length / 1024).toFixed(1)} KB.`;
+    $<HTMLDialogElement>("#textDialog").showModal();
+  }
 
   select(notes: readonly NoteRef[]): void {
     this.selection = notes;
@@ -810,6 +854,14 @@ export default class Application {
     }, 80);
   }
 
+  /** Stops, and leaves the red line where it was: playing goes on from there. */
+  private pause(): void {
+    const at = this.player.position;
+    if (at === null || this.aside) return;
+    this.player.stop();
+    this.seek(at);
+  }
+
   private togglePlay(): void {
     if (this.player.playing) this.player.stop();
     else void this.play();
@@ -840,6 +892,7 @@ export default class Application {
   private showPlaying(): void {
     const { playing } = this.player;
     $("#playButton").textContent = playing ? "Stop" : "Play";
+    $<HTMLButtonElement>("#pauseButton").disabled = !playing || this.aside;
     if (!playing) {
       this.showHead(this.cue);
       this.showTime(this.cue);
@@ -956,7 +1009,7 @@ export default class Application {
     this.recordings.know(audio, heard);
     let recording = whole(audio, secondsOf(heard), name);
     if (find) {
-      const spans = await this.analyst.find(mixed(heard), heard.sampleRate, {});
+      const spans = await this.analyst.find(mixed(heard), heard.sampleRate, {}, true);
       if (spans.length > 1) recording = cutAt(recording, spans, name);
     }
     const { length } = recording.cuts;
@@ -997,8 +1050,14 @@ export default class Application {
     else await this.files.save();
   }
 
+  private exporting = false;
+
   /** Runs the export the button shows. */
   async export(output: string): Promise<void> {
+    if (this.exporting) return this.notify("It is still being exported…", 60_000);
+    this.exporting = true;
+    // Notes take a while: said at once, and what comes next replaces it.
+    this.notify("Exporting…", 600_000);
     try {
       if (output === "game") {
         this.notify(
@@ -1008,7 +1067,13 @@ export default class Application {
         void this.sounds.refresh();
         return;
       }
-      const files = await exportFiles(this.project.work, output as Format, this.maker);
+      const files = await exportFiles(
+        this.project.work,
+        output as Format,
+        this.maker,
+        undefined,
+        (done, all, name) => this.notify(`Exporting ${name} (${done + 1} of ${all})…`, 600_000)
+      );
       const [{ name, mime, bytes }] = files;
       if (files.length === 1) {
         downloadBlob(new Blob([bytes], { type: mime }), name);
@@ -1024,6 +1089,8 @@ export default class Application {
       this.notify(`Exported ${files.length} sounds as ${zipName}`, 4000);
     } catch (error) {
       this.notify(`Export failed: ${(error as Error).message}`, 8000);
+    } finally {
+      this.exporting = false;
     }
   }
 
@@ -1057,7 +1124,14 @@ export default class Application {
       button.addEventListener("click", () => this.setTool(button.dataset.tool as TimelineTool));
     }
     $("#playButton").addEventListener("click", () => this.togglePlay());
+    $("#pauseButton").addEventListener("click", () => this.pause());
     $("#loopButton").addEventListener("click", () => this.toggleLoop());
+    $("#copyText").addEventListener("click", () => {
+      void navigator.clipboard.writeText($("#soundText").textContent ?? "").then(
+        () => this.notify("Copied"),
+        () => this.notify("It can't be copied here.", 4000)
+      );
+    });
     $<SplitButton>("#saveAsButton").addEventListener(SplitButtonEvents.Action, (ev) => {
       if (ev.detail.value === "browser") void this.files.saveCopyInBrowser(this.project.name);
       else void this.files.saveAs();
@@ -1102,6 +1176,7 @@ export default class Application {
       open: () => void this.files.showBrowser(),
       export: () => void this.export($<SplitButton>("#exportButton").value),
       play: () => this.togglePlay(),
+      pause: () => this.pause(),
       record: () => this.record(),
       toggleLoop: () => this.toggleLoop(),
       toStart: () => this.seek(0),
@@ -1122,6 +1197,7 @@ export default class Application {
     });
     window.addEventListener("keydown", (ev) => {
       if (this.recordDialog.isOpen) return; // the keys are the dialog's
+      if ($<HTMLDialogElement>("#textDialog").open) return;
       // Space presses the button that has the keyboard, as everywhere.
       const pressed = (ev.target as Element).closest?.("button, a, select, input[type=checkbox]");
       if (ev.key === " " && pressed) return;
@@ -1156,6 +1232,8 @@ export default class Application {
     void this.sounds.refresh();
     const game = await currentGame(this.session.storage);
     this.manifest = game?.manifest ?? null;
+    // Its engine may play other notes.
+    if (this.project.recording) this.listenSoon();
     this.panel.render();
   }
 }

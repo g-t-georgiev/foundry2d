@@ -1,4 +1,4 @@
-import type { Noise } from "../analysis/clean";
+import type { Band, Noise } from "../analysis/clean";
 import type { Loudness } from "../audio/loudness";
 
 /*
@@ -29,6 +29,12 @@ export interface Recording {
   cuts: readonly Cut[];
   /** The noise that is taken out; none, unless said. */
   noise?: Noise;
+  /** How closely its notes follow it; found by itself, unless said. */
+  detail?: NotesDetail;
+  /** The wave its melody is played on; the nearest, unless said. */
+  wave?: string;
+  /** The only pitches that are heard; all of them, unless said. */
+  band?: Band;
   /** What its sounds are brought to; as they were recorded, unless said. */
   loudness?: Loudness;
 }
@@ -48,13 +54,25 @@ export const isWhole = ({ seconds }: Recording, { start, end }: Cut) =>
 
 /** Whether a cut's sound is the opened file, with nothing done to it. */
 export const isUntouched = (recording: Recording, cut: Cut) =>
-  isWhole(recording, cut) && !recording.noise && !recording.loudness && !cut.fadeIn && !cut.fadeOut;
+  isWhole(recording, cut) &&
+  !recording.noise &&
+  !recording.band &&
+  !recording.loudness &&
+  !cut.fadeIn &&
+  !cut.fadeOut;
 
 /** Whether two recordings are heard the same, apart from their cuts. */
 export const soundsLike = (a: Recording, b: Recording) =>
-  a.audio === b.audio && JSON.stringify(a.noise) === JSON.stringify(b.noise);
+  a.audio === b.audio && JSON.stringify([a.noise, a.band]) === JSON.stringify([b.noise, b.band]);
 
 /** The recording as one sound. */
+/** What notes are made of a recording: its melody alone, or everything heard in it. */
+export const NOTES_DETAILS = ["melody", "close", "closest"] as const;
+export type NotesDetail = (typeof NOTES_DETAILS)[number];
+
+/** The waves a melody can be played on: the recording's own, or those every engine has. */
+export const WAVES = ["recorded", "soft", "buzz", "rasp", "pulse"] as const;
+
 export const whole = (audio: string, length: number, name: string): Recording => ({
   audio,
   seconds: seconds(length),
@@ -69,6 +87,22 @@ function freeName(cuts: readonly Cut[], name: string): string {
     if (!taken.has(name.toLowerCase())) return name;
     name = `${base} ${i}`;
   }
+}
+
+/** The recording with more audio at its end, and a cut for each sound there; the cut they came from is no longer ticked. */
+export function withSounds(
+  recording: Recording,
+  from: number,
+  audio: string,
+  length: number,
+  sounds: readonly { name: string; start: number; end: number }[]
+): Recording {
+  const cuts = recording.cuts.map((c, i) => (i === from ? { ...c, on: false } : c));
+  for (const { name, start, end } of sounds) {
+    const to = seconds(Math.min(end, length));
+    cuts.push({ name: freeName(cuts, name), start: seconds(start), end: to, on: true });
+  }
+  return { ...recording, audio, seconds: seconds(length), cuts };
 }
 
 /** The sounds found in the recording, in place of the cuts it had. */
@@ -200,6 +234,15 @@ export function recordingProblem(raw: unknown): string | null {
       [noise.strength, noise.from, noise.to].every((v) => typeof v === "number" && v >= 0) &&
       (noise.to as number) > (noise.from as number);
     if (!ok) return "noise that can't be";
+  }
+  if (raw.detail !== undefined && !NOTES_DETAILS.some((d) => d === raw.detail))
+    return "notes that can't be";
+  if (raw.wave !== undefined && !WAVES.some((w) => w === raw.wave)) return "a wave that can't be";
+  if (raw.band !== undefined) {
+    const { band } = raw;
+    const isPitch = (v: unknown) => v === undefined || (typeof v === "number" && v > 0);
+    if (!isRecord(band) || !isPitch(band.low) || !isPitch(band.high))
+      return "pitches that can't be";
   }
   if (raw.loudness !== undefined && raw.loudness !== "even" && raw.loudness !== "full")
     return "a loudness that can't be";

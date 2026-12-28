@@ -494,12 +494,28 @@ test("what the computer plays, and a microphone, are recorded", async () => {
   await sound.locator("#recordSound").click();
   // The tests' studio hears a made-up tone of 440 Hz, not what really plays.
   await sound.locator("#recordSource").selectOption({ label: "What this computer plays" });
+  // Small, only the recorder is shown; the window gets its size back.
+  const width = () => sound.evaluate(() => window.innerWidth);
+  const before = await width();
+  await sound.locator("#recordSmall").click();
+  await expect.poll(width).toBeLessThan(500);
+  await expect(sound.locator("#recordButton")).toBeInViewport({ ratio: 1 });
+  await sound.locator("#recordSmall").click();
+  await expect.poll(width).toBe(before);
   const button = sound.locator("#recordButton");
   await button.click();
-  await expect(sound.locator("#recordTime")).toHaveText(/^1\.\d s$/);
+  const time = sound.locator("#recordTime");
+  await expect(time).toHaveText(/^1\.\d s$/);
+  // Paused, nothing is added.
+  await sound.locator("#pauseRecording").click();
+  await expect(sound.locator("#pauseRecording")).toHaveText("Go on");
+  await sound.waitForTimeout(300);
+  const paused = (await time.textContent())!;
+  await sound.waitForTimeout(600);
+  await expect(time).toHaveText(paused);
   await button.click();
   await expect(sound.locator("#statMessage")).toContainText(/^Recorded \d\.\d s/);
-  await expect(sound.locator("#panel")).toContainText("Notes were heard in it.");
+  await expect(sound.locator("#panel")).toContainText(/sound \d+% like it/, { timeout: 15_000 });
   const hz = await sound.evaluate(() => {
     const { heardNotes } = (
       window as unknown as {
