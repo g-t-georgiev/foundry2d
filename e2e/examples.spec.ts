@@ -90,6 +90,24 @@ for (const [name, port] of Object.entries(EXAMPLES)) {
       expect((await shown(page))(4, 4)).toEqual(WALL);
     });
 
+    test("draws the 2× sheet at the same size on a dense screen", async ({ browser }) => {
+      const context = await browser.newContext({ deviceScaleFactor: 2 });
+      const page = await context.newPage();
+      const asked: string[] = [];
+      page.on("request", (r) => {
+        // The game asks for its files; Vite's own modules name every one.
+        if (r.resourceType() === "fetch") asked.push(new URL(r.url()).pathname);
+      });
+      await page.goto(`http://localhost:${port}/`);
+      const art = join(copyOf(name), "art");
+      await expect.poll(() => differences(page, join(art, "hero.aseprite"), 40, 72)).toEqual([]);
+      expect(await differences(page, join(art, "sign.aseprite"), 40, 40)).toEqual([]);
+      const images = asked.filter((path) => path.endsWith(".png"));
+      expect(images).toContain("/assets/sprites/sprites@2x.png");
+      expect(images).not.toContain("/assets/sprites/sprites.png");
+      await context.close();
+    });
+
     test("plays the level the studio asks for", async ({ page, request }) => {
       await expect.poll(async () => (await hello(port)).level?.level).toBe("First");
       const file = "assets/levels/coins.ldtk";

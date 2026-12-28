@@ -1,5 +1,7 @@
 import {
   levelsFromLdtk,
+  scaledFile,
+  scaleFor,
   validateAsset,
   type AnimationAsset,
   type LevelAsset,
@@ -51,7 +53,11 @@ async function picture(url: string): Promise<HTMLImageElement> {
 /** Reads everything the game draws and plays, as the studio wrote it. */
 export async function loadAssets(files: Files): Promise<Assets> {
   const ending = (end: string) => Object.keys(files).filter((path) => path.endsWith(end));
-  const [sheetPath] = ending(".sheet.json");
+  // The sheet's sharpest version for this screen; both draw at the same size.
+  const all = ending(".sheet.json");
+  const base = all.find((path) => !/@\d+x\./.test(path))!;
+  const scales = [1, 2, 3, 4].filter((s) => all.includes(scaledFile(base, s)));
+  const sheetPath = scaledFile(base, scaleFor(scales, devicePixelRatio));
   const [animationPath] = ending(".animation.json");
   const sheet = await asset<SpriteSheetAsset>(files[sheetPath]);
   const image = await picture(files[sheetPath.replace(/[^/]+$/, sheet.image)]);

@@ -35,7 +35,14 @@ import {
   currentGame,
   mountGameBadge,
 } from "@gs2d/workspace";
-import { assetPath, assetPlace, type GameManifest } from "@gs2d/contracts";
+import {
+  assetPath,
+  assetPlace,
+  scaledFile,
+  sheetScales,
+  type GameManifest,
+  type SpriteSheetAsset,
+} from "@gs2d/contracts";
 import {
   SplitButtonEvents,
   LayerPanelEvents,
@@ -763,13 +770,14 @@ export default class Application implements ApplicationContext {
       assetPlace(manifest, kind)?.tools.includes("pixel") ?? false;
     if (!writes("spritesheet")) return [];
     const files: GameFile[] = [];
-    for (const { name, data } of await this.exporter.contractFiles()) {
+    for (const { name, data } of await this.exporter.contractFiles(sheetScales(manifest))) {
       if (name.endsWith(".animation.json")) {
         const { id } = JSON.parse(data as string) as { id: string };
         if (writes("animation")) files.push({ path: assetPath(manifest, "animation", id)!, data });
       } else if (name.endsWith(".sheet.json")) {
-        const { id } = JSON.parse(data as string) as { id: string };
-        files.push({ path: assetPath(manifest, "spritesheet", id)!, data });
+        const { id, scale = 1 } = JSON.parse(data as string) as SpriteSheetAsset;
+        const path = scaledFile(assetPath(manifest, "spritesheet", id)!, scale);
+        files.push({ path, data });
       } else {
         files.push({ path: placePath(manifest, "spritesheet", name)!, data });
       }

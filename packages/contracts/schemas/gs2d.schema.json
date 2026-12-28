@@ -17,7 +17,8 @@
           "type": "object",
           "properties": {
             "spritesheet": {
-              "$ref": "#/definitions/ContractUse"
+              "$ref": "#/definitions/SheetUse",
+              "description": "With the scales the game wants every sheet in."
             },
             "animation": {
               "$ref": "#/definitions/ContractUse"
@@ -101,6 +102,39 @@
       ],
       "additionalProperties": false,
       "description": "`gs2d.json` at the root of a game's folder (roadmap 12.2): which contracts the game reads, where and under which names each kind of asset is written, which tools may write it, and what the game needs. The studio writes nothing the game didn't ask for."
+    },
+    "SheetUse": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "version": {
+              "type": "number"
+            },
+            "features": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "scales": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "description": "The resolutions of every sheet, e.g. [1, 2]: `hero.sheet.json` and `hero@2x.sheet.json`, each with its image. The game takes the one for its screen and draws both at the same size. 1 is always there. Default [1]."
+            }
+          },
+          "required": [
+            "version"
+          ],
+          "additionalProperties": false
+        }
+      ],
+      "description": "How a game reads its sprite sheets."
     },
     "ContractUse": {
       "anyOf": [

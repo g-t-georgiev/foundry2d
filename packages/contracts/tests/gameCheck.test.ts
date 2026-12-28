@@ -66,6 +66,28 @@ describe("checking a game against its gs2d.json", () => {
     ]);
   });
 
+  it("looks for every resolution of a sheet the game asks for", () => {
+    const manifest = JSON.parse(fixture("gs2d.json")) as { contracts: object };
+    const contracts = { ...manifest.contracts, spritesheet: { version: 1, scales: [2, 1] } };
+    const asks = { "gs2d.json": { ...manifest, contracts } };
+    const dir = "public/assets/sprites";
+    const missing = `${dir}/actors.sheet.json: the game asks for it at 2×, but ${dir}/actors@2x.sheet.json isn't there.`;
+    expect(checkGame(game(asks)).warnings).toContain(missing);
+    const twice = (scale?: number) =>
+      checkGame(
+        game({
+          ...asks,
+          [`${dir}/actors@2x.sheet.json`]: { ...sheet, image: "actors@2x.png", scale },
+          [`${dir}/actors@2x.png`]: "",
+        })
+      );
+    expect(twice(2).errors).toEqual([]);
+    expect(twice(2).warnings).not.toContain(missing);
+    expect(twice().errors).toEqual([
+      `${dir}/actors@2x.sheet.json: its name says 2×, but its scale is 1.`,
+    ]);
+  });
+
   it("names every problem with its file", () => {
     const report = checkGame(
       game({

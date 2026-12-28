@@ -36,13 +36,15 @@ export const safeName = (name: string) => name.trim().replace(/[^A-Za-z0-9_-]+/g
 /**
  * File names and data for every sheet and scale: `name.png`, `name-0.png`…
  * for several sheets, and `name@2x.png` next to `name.png` for several scales.
- * One at a time, as big scales take a lot of memory.
+ * One at a time, as big scales take a lot of memory. For a game the scales of
+ * a sheet are one asset: they share its id and its animations.
  */
 export function* sheetFiles(
   name: string,
   sheets: readonly AtlasSheet[],
   settings: PackSettings,
-  animations: readonly Animation[] = []
+  animations: readonly Animation[] = [],
+  forGame = false
 ): Generator<SheetFiles> {
   const format = settings.dataFormat === "none" ? null : sheetFormat(settings.dataFormat);
   for (const scale of settings.scales) {
@@ -54,7 +56,8 @@ export function* sheetFiles(
       const sheet = scaleSheet(original, scale);
       const number = sheets.length > 1 ? `-${i}` : "";
       const suffix = settings.scales.length > 1 && scale > 1 ? `@${scale}x` : "";
-      const base = `${safeName(name)}${number}${suffix}`;
+      const id = `${safeName(name)}${number}`;
+      const base = `${id}${suffix}`;
       const imageName = `${base}.${settings.imageFormat}`;
       const tags = frameTags(
         sheet.frames.map((f) => spriteOfFrame(f.filename)),
@@ -67,7 +70,8 @@ export function* sheetFiles(
           ? sheetDataFiles(format, base, sheetData(sheet), {
               image: imageName,
               scale,
-              frameTags: tags,
+              frameTags: forGame && scale > 1 ? [] : tags,
+              ...(forGame && { id }),
             })
           : [],
       };
@@ -113,13 +117,16 @@ export interface ExportRequest {
   settings: PackSettings;
   animations: readonly Animation[];
   output: "zip" | "files";
+  /** For a game: see `sheetFiles`. */
+  forGame?: boolean;
 }
 
 /** The files of an export: one ZIP, or every sheet and its data. */
 export async function exportFiles(request: ExportRequest): Promise<ExportFile[]> {
   const { name, settings } = request;
   const files: ExportFile[] = [];
-  for (const f of sheetFiles(name, request.sheets, settings, request.animations)) {
+  const { sheets, animations, forGame } = request;
+  for (const f of sheetFiles(name, sheets, settings, animations, forGame)) {
     const image = settings.premultiply ? premultiply(f.image) : f.image;
     const bytes = await (settings.imageFormat === "png" ? encodePng(image) : encodeWebp(image));
     files.push({ name: f.imageName, mime: `image/${settings.imageFormat}`, bytes });

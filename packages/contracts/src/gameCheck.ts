@@ -8,6 +8,8 @@ import {
   isSetName,
   levelProblems,
   readsLdtk,
+  scaledFile,
+  sheetScales,
   soundFormats,
   soundProblems,
   validateManifest,
@@ -149,10 +151,27 @@ export function checkGame(files: GameFiles, drawings: GameDrawings = new Map()):
 
   const sheets = assets<SpriteSheetAsset>("spritesheet");
   const sheetSprites = new Map<string, string[]>();
+  const scales = sheetScales(manifest);
+  const known = new Set(sheets.map((s) => s.path));
   for (const { path, asset } of sheets) {
     const { errors } = validateSpriteSheet(asset);
     problems(path, errors);
     if (!errors.length) {
+      const scale = Number(/@(\d+)x(?:\.sheet)?\.json$/.exec(path)?.[1] ?? 1);
+      if (scale === 1) {
+        for (const s of scales) {
+          const other = scaledFile(path, s);
+          if (!known.has(other))
+            report.warnings.push(
+              `${path}: the game asks for it at ${s}×, but ${other} isn't there.`
+            );
+        }
+      } else if (asset.scale !== scale) {
+        report.errors.push(
+          `${path}: its name says ${scale}×, but its scale is ${asset.scale ?? 1}.`
+        );
+      }
+      // Every resolution of a sheet has the same id and sprites.
       sheetSprites.set(asset.id, Object.keys(asset.frames));
       const image = `${path.slice(0, path.lastIndexOf("/") + 1)}${asset.image}`;
       if (!files.has(image)) report.errors.push(`${path}: its image ${image} is missing.`);

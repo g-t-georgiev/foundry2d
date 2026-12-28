@@ -10,13 +10,13 @@ import type { SheetData, SheetWriteOptions } from "./sheet";
 const stem = (name: string) => name.replace(/\.[^./]+$/, "");
 
 /** The sheet's id: its image's name without the extension ("hero@2x.png" → "hero@2x"). */
-export const contractSheetId = (image: string) => stem(image.split(/[\\/]/).pop() ?? image);
+export const contractSheetId = (image: string): string => stem(image.split(/[\\/]/).pop() ?? image);
 
 export function contractSpriteSheet(
   sheet: SheetData,
   options: SheetWriteOptions
 ): SpriteSheetAsset {
-  const id = contractSheetId(options.image);
+  const id = options.id ?? contractSheetId(options.image);
   const frames: Record<string, SpriteFrame> = {};
   for (const f of sheet.frames) {
     const frame: SpriteFrame = { ...f.frame };
@@ -51,7 +51,7 @@ export function contractAnimation(
 ): AnimationAsset | null {
   const tags = options.frameTags ?? [];
   if (!tags.length) return null;
-  const id = contractSheetId(options.image);
+  const id = options.id ?? contractSheetId(options.image);
   const clips: Record<string, AnimationClip> = {};
   for (const tag of tags) {
     const frames = sheet.frames.slice(tag.from, tag.to + 1).map((f) => ({

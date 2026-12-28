@@ -1,0 +1,100 @@
+{
+  "version": 1,
+  "kind": "spritesheet",
+  "id": "sprites",
+  "name": "sprites",
+  "image": "sprites@2x.png",
+  "width": 70,
+  "height": 78,
+  "scale": 2,
+  "frames": {
+    "coin/0": {
+      "x": 34,
+      "y": 58,
+      "w": 16,
+      "h": 16
+    },
+    "coin/1": {
+      "x": 54,
+      "y": 24,
+      "w": 8,
+      "h": 16,
+      "rotated": true,
+      "source": {
+        "x": 4,
+        "y": 0,
+        "w": 16,
+        "h": 16
+      }
+    },
+    "coin/2": {
+      "x": 54,
+      "y": 48,
+      "w": 4,
+      "h": 16,
+      "rotated": true,
+      "source": {
+        "x": 6,
+        "y": 0,
+        "w": 16,
+        "h": 16
+      }
+    },
+    "coin/3": {
+      "x": 54,
+      "y": 36,
+      "w": 8,
+      "h": 16,
+      "rotated": true,
+      "source": {
+        "x": 4,
+        "y": 0,
+        "w": 16,
+        "h": 16
+      }
+    },
+    "hero.idle/0": {
+      "x": 0,
+      "y": 58,
+      "w": 20,
+      "h": 30,
+      "rotated": true,
+      "source": {
+        "x": 6,
+        "y": 2,
+        "w": 32,
+        "h": 32
+      }
+    },
+    "hero.walk/0": {
+      "x": 0,
+      "y": 24,
+      "w": 22,
+      "h": 30,
+      "source": {
+        "x": 6,
+        "y": 2,
+        "w": 32,
+        "h": 32
+      }
+    },
+    "hero.walk/1": {
+      "x": 26,
+      "y": 24,
+      "w": 20,
+      "h": 30,
+      "source": {
+        "x": 6,
+        "y": 2,
+        "w": 32,
+        "h": 32
+      }
+    },
+    "sign/0": {
+      "x": 0,
+      "y": 0,
+      "w": 64,
+      "h": 20
+    }
+  }
+}

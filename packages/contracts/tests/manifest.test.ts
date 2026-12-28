@@ -6,6 +6,9 @@ import {
   assetProblems,
   clipsOfSprites,
   missingClips,
+  scaledFile,
+  scaleFor,
+  sheetScales,
   soundFormats,
   soundPath,
   checkGame,
@@ -248,6 +251,36 @@ describe("sound sets", () => {
     expect(report.warnings).toEqual([
       'sounds/sets/arcade/con.wav: the game has no sound "con" of its own.',
     ]);
+  });
+});
+
+describe("sheet resolutions", () => {
+  const game = (use: unknown): GameManifest =>
+    ({
+      version: 1,
+      game: "G",
+      contracts: { spritesheet: use },
+      assets: { spritesheet: "s" },
+    }) as GameManifest;
+
+  it("are 1× alone unless the game asks for more", () => {
+    expect(sheetScales(game(1))).toEqual([1]);
+    expect(sheetScales(game({ version: 1 }))).toEqual([1]);
+    expect(sheetScales(game({ version: 1, scales: [3, 1] }))).toEqual([1, 3]);
+    expect(validateManifest(game({ version: 1, scales: [3, 1] })).errors).toEqual([]);
+    for (const scales of [[], [2], [1, 1], [1, 1.5], [1, 5], 2]) {
+      expect(validateManifest(game({ version: 1, scales })).errors).toEqual([
+        "contracts.spritesheet.scales must list 1 and any others of: 2, 3, 4.",
+      ]);
+    }
+  });
+
+  it("have files of their own, and one for each screen", () => {
+    expect(scaledFile("a/hero.sheet.json", 1)).toBe("a/hero.sheet.json");
+    expect(scaledFile("a/hero.sheet.json", 2)).toBe("a/hero@2x.sheet.json");
+    expect(scaledFile("a.b/hero.png", 3)).toBe("a.b/hero@3x.png");
+    expect([1, 1.5, 2, 4].map((density) => scaleFor([3, 1, 2], density))).toEqual([1, 2, 2, 3]);
+    expect(scaleFor([1], 2)).toBe(1);
   });
 });
 
