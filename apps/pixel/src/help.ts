@@ -40,7 +40,7 @@ export const TOURS: Tour[] = [
       {
         target: "#viewport",
         title: "The canvas",
-        text: "Draw here. The wheel zooms at the pointer, the middle button or Space+drag pans, and F fits the sprite in view.",
+        text: "Draw here. The wheel zooms at the pointer, the middle button or Space+drag pans, and F fits the sprite in view. Zoom, the grid and As exported are in its top right corner.",
         link: more("getting-started/canvas"),
       },
       {

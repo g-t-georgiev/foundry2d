@@ -88,6 +88,7 @@ import { TEMPLATES } from "./templates";
 
 export interface ApplicationElements {
   viewport: HTMLElement;
+  viewControls: HTMLElement;
   canvas: HTMLCanvasElement;
   layersPanel: LayersPanel;
   projectBrowser: ProjectBrowser;
@@ -175,6 +176,7 @@ export default class Application implements ApplicationContext {
 
     this.workspace = new Workspace(elements.viewport, {
       canvas: elements.canvas,
+      controls: elements.viewControls,
       // Pixels counted in 1, 2, 4, 8… so labels meet the grid's stronger lines (every 8).
       rulers: { steps: () => "binary" },
     });

@@ -43,6 +43,43 @@ describe("Camera", () => {
     expect(center.y).toBeCloseTo(8);
   });
 
+  describe("fitting with controls over the top right corner", () => {
+    const square = { x: 0, y: 0, width: 10, height: 10 };
+    const fit = (width: number, height: number, bounds = square) => {
+      const camera = new Camera({ uiPadding: 0, viewportPadding: 10 });
+      const cover = { x: width - 60, y: 5, width: 55, height: 25 };
+      camera.fitToBounds(width, height, bounds, cover);
+      const from = camera.worldToLocal(bounds.x, bounds.y);
+      const to = camera.worldToLocal(bounds.x + bounds.width, bounds.y + bounds.height);
+      return { zoom: camera.zoom, from, to, cover };
+    };
+
+    it("stays in the middle when it doesn't come under them", () => {
+      const { zoom, from, to } = fit(400, 120);
+      expect(zoom).toBe(10);
+      expect((from.x + to.x) / 2).toBe(200);
+    });
+
+    it("goes beside them, as large as before, when there is room", () => {
+      const { zoom, to, cover } = fit(200, 120);
+      expect(zoom).toBe(10);
+      // Only as far from the middle (150) as needed.
+      expect(to.x).toBe(cover.x - 5);
+    });
+
+    it("goes below them when it is larger there", () => {
+      const { zoom, from, to, cover } = fit(120, 130);
+      expect(zoom).toBe(8);
+      expect(from.y).toBe(cover.y + cover.height + 5);
+      expect(to.y).toBeLessThan(130);
+    });
+
+    it("lets them cover it in a view too small to make room", () => {
+      const { zoom } = fit(70, 60);
+      expect(zoom).toBe(4);
+    });
+  });
+
   it("clamp keeps content partly visible after a far pan", () => {
     const camera = new Camera({ uiPadding: 0 });
     camera.zoom = 1;

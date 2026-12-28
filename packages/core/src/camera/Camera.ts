@@ -92,11 +92,50 @@ export class Camera {
     return Math.min(availW / bounds.width, availH / bounds.height);
   }
 
-  /** Zooms and centers so that `bounds` (world units) fills the view. */
-  fitToBounds(viewWidth: number, viewHeight: number, bounds: Rect): void {
+  /**
+   * Zooms and centers so that `bounds` (world units) fills the view.
+   * `cover` is what lies over the view's top right corner, in its pixels:
+   * bounds that would come under it go beside or below it, wherever they are
+   * larger, and stay as near the middle as that allows. In a view too small
+   * to make room they stay under it.
+   */
+  fitToBounds(viewWidth: number, viewHeight: number, bounds: Rect, cover?: Rect): void {
     if (!viewWidth || !viewHeight || !bounds.width || !bounds.height) return;
-    this.zoom = this.clampZoom(this.getFitZoom(viewWidth, viewHeight, bounds));
-    this.centerOn(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2, viewWidth, viewHeight);
+    const fit = (width: number, height: number) =>
+      this.clampZoom(this.getFitZoom(width, height, bounds));
+    const showAt = (zoom: number) => {
+      this.zoom = zoom;
+      const { x, y, width, height } = bounds;
+      this.centerOn(x + width / 2, y + height / 2, viewWidth, viewHeight);
+    };
+    const full = fit(viewWidth, viewHeight);
+    showAt(full);
+    if (!cover || !this.reachesUnder(bounds, cover)) return;
+
+    const bottom = cover.y + cover.height;
+    const beside = fit(cover.x, viewHeight);
+    const below = fit(viewWidth, viewHeight - (bottom - this.uiPadding));
+    if (Math.max(beside, below) < full / 2) return;
+    showAt(Math.max(beside, below));
+    const gap = this.viewportPadding / 2;
+    if (beside >= below) {
+      const right = this.worldToLocal(bounds.x + bounds.width, bounds.y).x;
+      this.x -= Math.max(0, right - (cover.x - gap));
+    } else {
+      const top = this.worldToLocal(bounds.x, bounds.y).y;
+      this.y += Math.max(0, bottom + gap - top);
+    }
+  }
+
+  private reachesUnder(bounds: Rect, cover: Rect): boolean {
+    const from = this.worldToLocal(bounds.x, bounds.y);
+    const to = this.worldToLocal(bounds.x + bounds.width, bounds.y + bounds.height);
+    return (
+      from.x < cover.x + cover.width &&
+      to.x > cover.x &&
+      from.y < cover.y + cover.height &&
+      to.y > cover.y
+    );
   }
 
   /** Convenience for grid documents anchored at the origin. */
