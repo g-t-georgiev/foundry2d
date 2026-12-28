@@ -103,6 +103,12 @@ const LONGEST_NOTES = 60;
 
 const fresh = (): SoundWork => ({ sound: TEMPLATES[0].sound, output: "game" });
 
+/** The set an opened sound belongs to, none for the game's own, and what to say. */
+interface Version {
+  set?: string;
+  message: string;
+}
+
 /** Composition root of Sound. */
 export default class Application {
   /** Resolves once startup (recovery, the start screen) is done. */
@@ -873,13 +879,16 @@ export default class Application {
       if (cut >= 0) this.chooseCut(cut);
       return;
     }
+    // A set's sound stays the set's: saved without it, it would replace the game's own.
+    const version = { set: found.set, message: `Opened a copy of ${found.path}` };
     try {
+      const file = await found.handle.getFile();
       if (found.from === "audio") {
         // The game has it as one sound: cutting it up is for the user to ask for.
-        await this.startFromAudio(await found.handle.getFile(), found.id, found.path, false);
+        await this.startFromAudio(file, found.id, found.path, false, version);
         return;
       }
-      this.startFromGame(await (await found.handle.getFile()).text(), found.path);
+      this.startFromGame(await file.text(), version);
     } catch (error) {
       this.notify(`${found.path}: ${(error as Error).message}`, 5000);
     }
@@ -908,8 +917,11 @@ export default class Application {
     }
   }
 
-  private startFromGame(text: string, path: string): void {
-    this.files.startFrom(fromGameSound(text), `Opened a copy of ${path}`);
+  private startFromGame(text: string, { set, message }: Version): void {
+    this.files.startFrom(
+      { ...fromGameSound(text), ...(set === undefined ? {} : { set }) },
+      message
+    );
   }
 
   /** What was just recorded, opened as a recording. */
@@ -938,7 +950,7 @@ export default class Application {
     name: string,
     path = "",
     find = true,
-    version?: { set: string; message: string }
+    version?: Version
   ): Promise<void> {
     const { audio, heard } = await openAudio(file);
     this.recordings.know(audio, heard);
@@ -949,7 +961,10 @@ export default class Application {
     }
     const { length } = recording.cuts;
     this.files.startFrom(
-      { ...recordingWork(recording, name), ...(version ? { set: version.set } : {}) },
+      {
+        ...recordingWork(recording, name),
+        ...(version?.set === undefined ? {} : { set: version.set }),
+      },
       version?.message ??
         (path ? `Opened a copy of ${path}` : `Recorded ${recording.seconds.toFixed(1)} s`) +
           (length > 1 ? `: ${length} sounds found` : ""),
@@ -959,15 +974,16 @@ export default class Application {
 
   private async importFile(file: File): Promise<void> {
     try {
-      if (/\.json$/i.test(file.name)) this.startFromGame(await file.text(), file.name);
-      else await this.startFromAudio(file, file.name.replace(/\.\w+$/, ""), file.name);
+      if (/\.json$/i.test(file.name)) {
+        this.startFromGame(await file.text(), { message: `Opened a copy of ${file.name}` });
+      } else await this.startFromAudio(file, file.name.replace(/\.\w+$/, ""), file.name);
     } catch (error) {
       this.notify(`${file.name}: ${(error as Error).message}`, 5000);
     }
   }
 
   /**
-   * Save. A sound the game has only as notes gets its work file first: saved
+   * Save. A sound without a work file in the game, or new in a set, gets one first: saved
    * in the studio alone, the game would never hear of the change.
    */
   async save(): Promise<void> {
