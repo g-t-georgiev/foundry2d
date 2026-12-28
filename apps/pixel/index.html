@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Game Studio 2D · Pixel</title>
+    <title>Pixel — Game Studio 2D</title>
     <link rel="stylesheet" href="/src/styles.css" />
   </head>
   <body>
@@ -19,9 +19,7 @@
       <input id="spriteName" class="sprite-name" aria-label="Sprite name" spellcheck="false" />
 
       <div class="group" aria-label="File">
-        <button class="btn" data-command="open" title="New or open a sprite (Ctrl+O)">
-          Projects…
-        </button>
+        <button class="btn" data-command="open" title="New or open a sprite (Ctrl+O)">Open</button>
         <button
           class="btn"
           data-command="save"
@@ -71,14 +69,8 @@
         </button>
       </div>
 
-      <div class="group" aria-label="Edit">
-        <button class="btn" data-command="clear" title="Clear active layer (Delete)">
-          Clear layer
-        </button>
-      </div>
-
       <div class="group" aria-label="Canvas">
-        <label class="section-title" for="documentSizeSelect">Size</label>
+        <label class="label" for="documentSizeSelect">Size</label>
         <select class="input" id="documentSizeSelect">
           <option value="8x8">8 × 8</option>
           <option value="16x16">16 × 16</option>
@@ -91,11 +83,21 @@
       </div>
 
       <div class="group" aria-label="View">
-        <button class="btn" data-command="zoom-out" title="Zoom out (-)" aria-label="Zoom out">
+        <button
+          class="btn btn-icon"
+          data-command="zoom-out"
+          title="Zoom out (-)"
+          aria-label="Zoom out"
+        >
           −
         </button>
         <button class="btn" data-command="fit" title="Fit to view (F)">Fit</button>
-        <button class="btn" data-command="zoom-in" title="Zoom in (+)" aria-label="Zoom in">
+        <button
+          class="btn btn-icon"
+          data-command="zoom-in"
+          title="Zoom in (+)"
+          aria-label="Zoom in"
+        >
           +
         </button>
         <label class="toggle"><input type="checkbox" id="gridToggle" checked /> Grid</label>
@@ -137,8 +139,8 @@
           <button
             class="tool-btn"
             data-tool="eyedropper"
-            title="Color picker (I, hold Alt)"
-            aria-label="Color picker"
+            title="Colour picker (I, hold Alt)"
+            aria-label="Colour picker"
           >
             <svg viewBox="0 0 24 24">
               <path
@@ -260,7 +262,7 @@
         </div>
 
         <div class="section">
-          <span class="section-title">Color</span>
+          <span class="section-title">Colour</span>
           <color-picker-button
             class="color-picker"
             id="colorPicker"
@@ -353,7 +355,6 @@
             <label class="inline-field" title="Show neighbouring frames (Alt+O)"
               ><input id="onionSkin" type="checkbox" /> Onion skin</label
             >
-            <span class="hint">, and . switch frames</span>
           </div>
           <div class="frames-scroll">
             <div class="tags" id="tagsList" role="group" aria-label="Tags"></div>
@@ -365,7 +366,9 @@
       <aside class="side-column">
         <section class="preview-panel" aria-label="Animation preview">
           <div class="preview-header">
-            <span class="section-title">Preview <span id="previewTag"></span></span>
+            <span class="section-title"
+              >Preview<span class="title-note" id="previewTag"></span
+            ></span>
             <button id="previewPlay" class="btn btn-icon"></button>
           </div>
           <div class="preview-box"><canvas id="previewCanvas"></canvas></div>
@@ -394,7 +397,9 @@
       <form id="tagForm">
         <div class="dialog-body">
           <section>
-            <label class="wide"
+            <label
+              class="wide"
+              title="Packer names the clip's sprites after it, and the game plays it by this name"
               >Name
               <input class="input" id="tagName" list="tagClips" autocomplete="off" required />
             </label>
@@ -424,10 +429,6 @@
               />
             </label>
             <label>Colour <input class="input" id="tagColor" type="color" /></label>
-            <p class="hint">
-              A tag is a clip: Packer names its sprites after it, and the game plays it by this
-              name.
-            </p>
           </section>
         </div>
         <div class="dialog-footer">
@@ -573,12 +574,11 @@
 
         <section data-export-panel="gif" hidden>
           <label class="check"><input id="exLoop" type="checkbox" checked /> Loop forever</label>
-          <label class="check" title="Only used when the sprite has more than 255 colours">
-            <input id="exDither" type="checkbox" /> Dither (smoother gradients above 255 colours)
+          <label class="check" title="Smoother gradients in a sprite of more than 255 colours">
+            <input id="exDither" type="checkbox" /> Dither
           </label>
           <p class="hint">
-            Uses each frame's duration. GIF supports 255 colours plus on/off transparency: up to
-            that, colours are exact; above it, a palette is picked to cover the sprite's colours.
+            A GIF has 255 colours at most, and pixels are either there or fully transparent.
           </p>
         </section>
 

@@ -15,15 +15,15 @@ Each sound has a colour. The studio guesses what belongs together: what goes on 
 
 1. **Play** each sound in the list (▶), and listen for what doesn't belong in it.
 2. **Click** a piece on the map to choose it; a **double-click** chooses its whole note. **Drag** over several. **Shift** adds more, or lets go of one.
-3. **All alike** adds every note that sounds like the chosen ones, for an effect that is heard many times.
-4. **Give**, beside a sound, moves what is chosen into it. **New sound (N)** makes a sound of it, and **Leave out (Delete)** takes it out of all of them. The number keys 1 to 9 give, too.
+3. **Choose alike** adds every note that sounds like the chosen ones, for an effect that is heard many times.
+4. **Move here**, beside a sound, moves what is chosen into it. **New sound (N)** makes a sound of it, and **Leave out (Delete)** takes it out of all of them. The number keys 1 to 9 move it, too.
 
-**Area (A)** chooses a stretch of time and pitch instead of pieces: everything heard in it goes to the one sound you give it to. Use it where the studio found no piece.
+**Area (A)** chooses a stretch of time and pitch instead of pieces: everything heard in it goes to the one sound you move it to. Use it where the studio found no piece.
 
-**Guess** says how finely the studio tells sounds apart; it guesses anew, and **Undo** brings your own work back. Name the sounds, and untick those you don't want.
+**Find** says whether the studio looks for fewer or more sounds; it guesses anew, and **Undo** brings your own work back. Name the sounds, and untick those you don't want.
 
 - **Add** puts the sounds after the recording, each with a box of its own, to export or to turn into notes.
-- **Mix them…** gives each a lane. **The rest** is what no sound took, so nothing is lost.
+- **Mix…** gives each a lane. **The rest** is what no sound took, so nothing is lost.
 
 A quiet sound at the same pitch as a loud one stays partly inside it: no way of listening can part the two entirely. When you can, record the sounds one at a time, for example with the game's music turned off.
 
@@ -31,7 +31,7 @@ A quiet sound at the same pitch as a loud one stays partly inside it: no way of 
 
 A mix has a lane for every sound. There are several ways to begin one:
 
-- **Mix them…** on the map.
+- **Mix…** on the map.
 - **Mix…** in the panel of a sound or a recording; the ticked sounds get lanes.
 - **From a file…** with several files at once: audio, `.sound.json` and `.gs2dsound`. While a mix is open, every file you open joins it.
 - The template **Mix**, which is empty.
@@ -48,6 +48,6 @@ In the panel, each lane has its level, **M** (not heard, and not exported) and *
 - **Side** moves it to one ear. **Low**, **Middle** and **High** make those pitches louder or quieter.
 - **Take apart…** puts what is found in its place, and **Edit…** opens it as a sound of its own.
 
-**As a recording…** makes one recording of the mix, to clean, cut or turn into notes.
+**Blend into a recording…** makes one recording of the mix, to clean, cut or turn into notes.
 
 The work file keeps every lane with its whole sound, so all of this can be changed later. A game gets the mix as one audio file.

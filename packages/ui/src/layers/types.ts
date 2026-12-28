@@ -21,6 +21,7 @@ export const LayerPanelEvents = {
   Add: "layer-add",
   Duplicate: "layer-duplicate",
   Delete: "layer-delete",
+  Clear: "layer-clear",
   Move: "layer-move",
   Rename: "layer-rename",
   Visibility: "layer-visibility",
@@ -33,6 +34,8 @@ export type LayerPanelEventPayloads = {
   [LayerPanelEvents.Add]: { afterId: string | null };
   [LayerPanelEvents.Duplicate]: { id: string };
   [LayerPanelEvents.Delete]: { id: string };
+  /** Empties the layer, which stays. */
+  [LayerPanelEvents.Clear]: { id: string };
   /** "up" = towards the top of the stack (drawn above). */
   [LayerPanelEvents.Move]: { id: string; direction: "up" | "down" };
   [LayerPanelEvents.Rename]: { id: string; name: string };

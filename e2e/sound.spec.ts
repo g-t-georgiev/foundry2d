@@ -568,7 +568,7 @@ test("sounds heard at the same time are taken apart, and followed closely", asyn
   // The user puts two together: one sound fewer, until it is undone.
   const [first, second] = [await name(0), await name(1)];
   await dialog.getByLabel(`Choose ${second}`, { exact: true }).click();
-  await dialog.getByLabel(`Give what is chosen to ${first}`, { exact: true }).click();
+  await dialog.getByLabel(`Move what is chosen to ${first}`, { exact: true }).click();
   await expect(names).toHaveCount(found - 1);
   await page.keyboard.press("Control+z");
   await expect(names).toHaveCount(found);
@@ -611,6 +611,8 @@ test("several files are mixed, and a lane is taken apart again", async ({ page }
   // The second starts later, and the first is turned down.
   const box = (await page.locator("#mixLanes").boundingBox())!;
   await page.mouse.click(box.x + 80, box.y + 190);
+  // The panel shows the lane a moment after the click.
+  await expect(panel.getByLabel("Name")).toHaveValue("high");
   await panel.getByLabel("Starts at (s)").fill("0.5");
   await panel.getByLabel("Starts at (s)").press("Enter");
   await expect.poll(async () => (await lanes(page))![1].at).toBe(0.5);
@@ -626,7 +628,7 @@ test("several files are mixed, and a lane is taken apart again", async ({ page }
   expect((file.length - 44) / 2 / 48_000).toBeCloseTo(1, 1);
 
   // As one recording it is taken apart, and its sounds get lanes of their own.
-  await panel.getByRole("button", { name: "As a recording…" }).click();
+  await panel.getByRole("button", { name: "Blend into a recording…" }).click();
   await expect.poll(() => app(page, (a) => a.project.recording?.seconds ?? 0)).toBeGreaterThan(0.9);
   await expect(panel).toContainText(/sound \d+% like it/, { timeout: 30_000 });
   await panel.getByRole("button", { name: "Take apart…" }).click();
@@ -819,7 +821,7 @@ test("a sound follows a game's frames, and is shown as text", async ({ page }) =
   const [event] = tracks[0].events as { delayFrames?: number }[];
   expect(Number.isInteger(event.delayFrames)).toBe(true);
   expect(Math.abs(durationSec! * 60 - Math.round(durationSec! * 60))).toBeLessThan(0.01);
-  await panel.getByRole("button", { name: "As text…" }).click();
+  await panel.getByRole("button", { name: "Show as text…" }).click();
   await expect(page.locator("#textMessage")).toContainText("Nothing is wrong with it.");
   await expect(page.locator("#soundText")).toContainText('"fpsBasis": 60');
   await page.keyboard.press("Escape");

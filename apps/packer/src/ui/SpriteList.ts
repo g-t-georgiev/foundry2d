@@ -48,7 +48,7 @@ export class SpriteList {
       ...visible.map((sprite) => {
         const item = el(
           "li",
-          { className: "sprite-item", title: sprite.name },
+          { className: "sprite-item", title: `${sprite.name}. F2 renames, Delete removes.` },
           el("img", { src: sprite.dataUrl, alt: "", loading: "lazy" }),
           el("span", { className: "sprite-name", textContent: sprite.name }),
           el("small", { textContent: `${sprite.width}×${sprite.height}` })

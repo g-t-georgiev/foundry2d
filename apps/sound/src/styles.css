@@ -494,7 +494,7 @@ ul {
 
 .apart-body {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 330px;
+  grid-template-columns: minmax(0, 1fr) 360px;
   min-height: 0;
   border-block: 1px solid var(--theme-border-color);
 }

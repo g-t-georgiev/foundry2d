@@ -4,7 +4,8 @@ import { el } from "@gs2d/ui";
 export type MenuEntry =
   | "rule"
   | { heading: string }
-  | { label: string; hint?: string; id?: string; href: string }
+  /** `title` is a tooltip: what there is no room to say in the menu. */
+  | { label: string; hint?: string; title?: string; id?: string; href: string }
   /** Only said, not to be chosen. */
   | { label: string; hint?: string; id?: string; disabled: true }
   | { label: string; hint?: string; id?: string; action: () => void };
@@ -52,6 +53,7 @@ export function withMenu(
             ? el("a", { href: entry.href }, ...parts)
             : el("button", { type: "button", disabled: "disabled" in entry }, ...parts);
         if (id) item.id = id;
+        if ("title" in entry && entry.title) item.title = entry.title;
         item.setAttribute("role", "menuitem");
         item.setAttribute("aria-label", label);
         item.addEventListener("click", () => {

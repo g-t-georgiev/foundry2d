@@ -26,7 +26,7 @@ Windows keeps its own choice: a drawing you double-click in a folder opens as be
 
 ## The start screen in a tool
 
-Press **Ctrl+O** or click **Open** (**Projects…** in Pixel) to switch to other work without leaving the tool. It never opens by itself: a tool opened directly opens the file it was given, brings back unsaved work, or starts a new blank project. It has:
+Press **Ctrl+O** or click **Open** to switch to other work without leaving the tool. It never opens by itself: a tool opened directly opens the file it was given, brings back unsaved work, or starts a new blank project. It has:
 
 - **New:** templates. Pixel offers empty sprites of 16, 32, 64 and 128 pixels; Packer packs set up for an engine (Empty for Phaser and PixiJS, Godot 4, LibGDX, Web); Sound an effect, a tune, a loop and a siren.
 - **Open file…:** a work file from your disk.

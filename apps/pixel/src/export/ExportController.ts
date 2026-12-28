@@ -100,7 +100,7 @@ export class ExportController {
     private readonly storage?: Storage
   ) {}
 
-  /** What the current game says about Game Studio 2D data files, as " · …", or "". */
+  /** What the current game says about Game Studio 2D data files, after what was exported, or "". */
   private async gameNote(
     data: readonly { text: string }[],
     format: SheetFormatId
@@ -110,7 +110,7 @@ export class ExportController {
       (f) => JSON.parse(f.text) as Parameters<typeof gameExportNote>[1][number]
     );
     const note = await gameExportNote(this.storage, assets, "pixel");
-    return note ? ` · ${note}` : "";
+    return note ? `. ${note}` : "";
   }
 
   get frameCount(): number {

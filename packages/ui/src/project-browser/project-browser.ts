@@ -1,4 +1,4 @@
-import { customElement, type WebComponent, WebComponentBase } from "../core";
+import { customElement, ShowMore, type WebComponent, WebComponentBase } from "../core";
 import {
   ProjectBrowserEvents,
   type ProjectBrowserData,
@@ -43,11 +43,8 @@ template.innerHTML = `
     h2 { margin: 0; font-size: 15px; }
     h3 {
       margin: 0 0 8px;
-      font-size: 11px;
+      font-size: 13px;
       font-weight: 600;
-      letter-spacing: 0.05em;
-      text-transform: uppercase;
-      color: var(--_muted);
     }
     .body { display: flex; flex-direction: column; gap: 18px; padding: 16px; overflow-y: auto; max-height: calc(88vh - 60px); }
     .warning {
@@ -72,7 +69,6 @@ template.innerHTML = `
     .templates { display: flex; flex-wrap: wrap; gap: 8px; }
     .template { text-align: left; max-width: 240px; }
     .template small { display: block; color: var(--_muted); margin-top: 2px; }
-    .row { display: flex; align-items: center; gap: 8px; }
     .recent { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
     .recent li { display: flex; align-items: center; gap: 8px; }
     .recent .open { flex: 1; text-align: left; display: flex; justify-content: space-between; }
@@ -113,9 +109,10 @@ template.innerHTML = `
     }
     div:hover > .delete, .delete:focus-visible,
     div:hover > .duplicate, .duplicate:focus-visible { opacity: 1; }
-    .usage { margin-left: 8px; font-weight: 400; text-transform: none; letter-spacing: 0; color: var(--_muted); }
+    .usage { margin-left: 8px; font-weight: 400; color: var(--_muted); }
     .delete:hover { background: var(--_danger); border-color: var(--_danger); }
-    .empty { color: var(--_muted); margin: 0; }
+    .empty { grid-column: 1 / -1; color: var(--_muted); margin: 0; }
+    .show-more { grid-column: 1 / -1; justify-self: start; }
   </style>
   <dialog aria-labelledby="title">
     <header>
@@ -129,10 +126,7 @@ template.innerHTML = `
         <div class="templates" id="templates"></div>
       </section>
       <section>
-        <h3>Open</h3>
-        <div class="row">
-          <button class="primary" data-action="open-file">Open file…</button>
-        </div>
+        <button class="primary" data-action="open-file">Open file…</button>
       </section>
       <section id="recentSection">
         <h3>Recent files</h3>
@@ -160,6 +154,8 @@ export default class ProjectBrowser extends Base implements WebComponent {
   declare _shadowRoot: ShadowRoot;
   private _data: ProjectBrowserData = { title: "Projects", templates: [], library: [], recent: [] };
   private readonly dialog: HTMLDialogElement;
+  private readonly moreRecent = new ShowMore(8);
+  private readonly moreSaved = new ShowMore(12);
 
   constructor() {
     super();
@@ -273,25 +269,23 @@ export default class ProjectBrowser extends Base implements WebComponent {
     );
 
     $("recentSection").hidden = data.recent.length === 0;
-    $("recent").replaceChildren(
-      ...data.recent.map((r) => {
-        const li = document.createElement("li");
-        const open = this.button("open-recent", r.id, "open");
-        const name = document.createElement("span");
-        name.textContent = r.name;
-        const time = document.createElement("time");
-        time.textContent = formatDate(r.openedAt);
-        open.append(name, time);
-        const remove = this.button("remove-recent", r.id, "icon");
-        remove.textContent = "✕";
-        remove.title = `Remove ${r.name} from recent files`;
-        remove.setAttribute("aria-label", remove.title);
-        li.append(open, remove);
-        return li;
-      })
-    );
+    this.moreRecent.fill($("recent"), data.recent, (r) => {
+      const li = document.createElement("li");
+      const open = this.button("open-recent", r.id, "open");
+      const name = document.createElement("span");
+      name.textContent = r.name;
+      const time = document.createElement("time");
+      time.textContent = formatDate(r.openedAt);
+      open.append(name, time);
+      const remove = this.button("remove-recent", r.id, "icon");
+      remove.textContent = "✕";
+      remove.title = `Remove ${r.name} from recent files`;
+      remove.setAttribute("aria-label", remove.title);
+      li.append(open, remove);
+      return li;
+    });
 
-    $("usage").textContent = data.usage ? `· ${data.usage}` : "";
+    $("usage").textContent = data.usage ?? "";
     const library = $("library");
     if (data.library.length === 0) {
       const empty = document.createElement("p");
@@ -300,38 +294,36 @@ export default class ProjectBrowser extends Base implements WebComponent {
       library.replaceChildren(empty);
       return;
     }
-    library.replaceChildren(
-      ...data.library.map((p) => {
-        const card = this.button("open-library", p.id, "card");
-        card.setAttribute("aria-current", String(p.id === data.currentId));
-        const thumb = document.createElement("div");
-        thumb.className = "thumb";
-        if (p.thumbnail) {
-          const img = document.createElement("img");
-          img.src = p.thumbnail;
-          img.alt = "";
-          thumb.append(img);
-        }
-        const name = document.createElement("span");
-        name.className = "name";
-        name.textContent = p.name;
-        const time = document.createElement("time");
-        time.textContent = formatDate(p.updatedAt);
-        const remove = this.button("delete-library", p.id, "delete");
-        remove.textContent = "✕";
-        remove.title = `Delete ${p.name} from the studio`;
-        remove.setAttribute("aria-label", remove.title);
-        const duplicate = this.button("duplicate-library", p.id, "duplicate");
-        duplicate.textContent = "⧉";
-        duplicate.title = `Duplicate ${p.name}`;
-        duplicate.setAttribute("aria-label", duplicate.title);
-        card.append(thumb, name, time);
-        // A button can't contain a button: wrap the card.
-        const wrap = document.createElement("div");
-        wrap.style.position = "relative";
-        wrap.append(card, duplicate, remove);
-        return wrap;
-      })
-    );
+    this.moreSaved.fill(library, data.library, (p) => {
+      const card = this.button("open-library", p.id, "card");
+      card.setAttribute("aria-current", String(p.id === data.currentId));
+      const thumb = document.createElement("div");
+      thumb.className = "thumb";
+      if (p.thumbnail) {
+        const img = document.createElement("img");
+        img.src = p.thumbnail;
+        img.alt = "";
+        thumb.append(img);
+      }
+      const name = document.createElement("span");
+      name.className = "name";
+      name.textContent = p.name;
+      const time = document.createElement("time");
+      time.textContent = formatDate(p.updatedAt);
+      const remove = this.button("delete-library", p.id, "delete");
+      remove.textContent = "✕";
+      remove.title = `Delete ${p.name} from the studio`;
+      remove.setAttribute("aria-label", remove.title);
+      const duplicate = this.button("duplicate-library", p.id, "duplicate");
+      duplicate.textContent = "⧉";
+      duplicate.title = `Duplicate ${p.name}`;
+      duplicate.setAttribute("aria-label", duplicate.title);
+      card.append(thumb, name, time);
+      // A button can't contain a button: wrap the card.
+      const wrap = document.createElement("div");
+      wrap.style.position = "relative";
+      wrap.append(card, duplicate, remove);
+      return wrap;
+    });
   }
 }

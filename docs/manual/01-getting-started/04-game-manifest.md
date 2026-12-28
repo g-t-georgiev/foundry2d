@@ -21,7 +21,7 @@ An open game fills the window: its files on the left, the game in the middle, th
 - **In the middle** are pictures of the levels, drawings and packs until the game shows there (see [The dev server](#the-dev-server)).
 - **Changes** lists the work files and assets that change on disk, and which of them the running game was told about.
 - **Problems** is the check of the game's files: every asset against its contract and what the game needs, and the clips in its Aseprite drawings. It names what is wrong with its file, and which clips are drawn but not packed yet, or nowhere. It runs again when files change, or with **Check again**; `vp run game:check -- <game folder>` in the studio's folder does the same in a terminal.
-- **The menu under the game's name:** **Game details** shows what the game reads, the contract version, where each kind is written (`{id}` is the asset's id) and by which tools, and what the game needs. **Read again** reads `gs2d.json` and the files again. You can open another game here, and **Close game** ends the game session (below).
+- **The menu under the game's name:** **Game details** shows what the game reads, in which format, where each kind is written (`{id}` is the asset's id) and by which tools, and what the game needs. **Read again** reads `gs2d.json` and the files again. You can open another game here, and **Close game** ends the game session (below).
 - **Renaming a game:** change `game` in its `gs2d.json`. The studio knows the game by its folder, so your saved work and recent files stay with it.
 
 ## Working for a game (game sessions)

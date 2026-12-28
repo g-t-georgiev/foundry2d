@@ -12,6 +12,7 @@ const ICONS = {
   duplicate: `<svg viewBox="0 0 24 24"><path d="M16 1H4a2 2 0 0 0-2 2v14h2V3h12V1m3 4H8a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2m0 16H8V7h11v14z"/></svg>`,
   up: `<svg viewBox="0 0 24 24"><path d="M7.4 15.4 12 10.8l4.6 4.6L18 14l-6-6-6 6z"/></svg>`,
   down: `<svg viewBox="0 0 24 24"><path d="M7.4 8.6 12 13.2l4.6-4.6L18 10l-6 6-6-6z"/></svg>`,
+  clear: `<svg viewBox="0 0 24 24"><path d="m16.2 3.6 5 4.9c.8.8.8 2 0 2.8L12 20.5a4 4 0 0 1-5.7 0L2.8 17a4 4 0 0 1 0-5.6l9.5-9.5c.8-.8 2.1-.8 2.9 0m-2.1 11.3 2.8-2.8-4.9-5-2.8 2.9 4.9 4.9z"/></svg>`,
   delete: `<svg viewBox="0 0 24 24"><path d="M9 3v1H4v2h1v13a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V6h1V4h-5V3H9m0 5h2v9H9V8m4 0h2v9h-2V8z"/></svg>`,
   lock: `<svg viewBox="0 0 24 24"><path d="M12 2a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-1V7a5 5 0 0 0-5-5m-3 8V7a3 3 0 0 1 6 0v3H9z"/></svg>`,
   unlock: `<svg viewBox="0 0 24 24"><path d="M12 2a5 5 0 0 0-5 5h2a3 3 0 0 1 6 0v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-1V7a5 5 0 0 0-5-5z"/></svg>`,
@@ -28,7 +29,6 @@ template.innerHTML = `
       min-height: 0;
       font: 13px/1.3 var(--layers-font, system-ui, sans-serif);
       color: var(--layers-text, #e0e0e0);
-      --_bg: var(--layers-bg, #232529);
       --_row: var(--layers-row-bg, #2b2e33);
       --_row-hover: var(--layers-row-hover, #33363c);
       --_active: var(--layers-active-bg, #2f5d8a);
@@ -42,22 +42,14 @@ template.innerHTML = `
       flex-direction: column;
       min-height: 0;
       flex: 1;
-      background: var(--_bg);
-      border: 1px solid var(--_border);
-      border-radius: 6px;
-      overflow: hidden;
     }
     .header {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 6px 8px;
-      border-bottom: 1px solid var(--_border);
+      padding-bottom: 4px;
       font-weight: 600;
-      text-transform: uppercase;
-      font-size: 11px;
-      letter-spacing: 0.04em;
-      color: var(--_muted);
+      font-size: 12px;
     }
     .rail {
       display: flex;
@@ -83,7 +75,6 @@ template.innerHTML = `
       flex: 1;
       min-height: 0;
       overflow-y: auto;
-      padding: 4px;
       display: flex;
       flex-direction: column;
       gap: 2px;
@@ -131,8 +122,7 @@ template.innerHTML = `
       display: flex;
       align-items: center;
       gap: 8px;
-      padding: 6px 8px;
-      border-top: 1px solid var(--_border);
+      padding-top: 8px;
       color: var(--_muted);
       font-size: 11px;
     }
@@ -147,6 +137,7 @@ template.innerHTML = `
         <button data-action="duplicate" title="Duplicate layer" aria-label="Duplicate layer">${ICONS.duplicate}</button>
         <button data-action="up" title="Move layer up" aria-label="Move layer up">${ICONS.up}</button>
         <button data-action="down" title="Move layer down" aria-label="Move layer down">${ICONS.down}</button>
+        <button data-action="clear" title="Clear layer (Delete)" aria-label="Clear layer">${ICONS.clear}</button>
         <button data-action="delete" title="Delete layer" aria-label="Delete layer">${ICONS.delete}</button>
       </div>
     </div>
@@ -189,7 +180,7 @@ export default class LayersPanel extends Base implements WebComponent {
   private readonly opacity: HTMLInputElement;
   private readonly opacityValue: HTMLOutputElement;
   private readonly buttons: Record<
-    "add" | "duplicate" | "up" | "down" | "delete",
+    "add" | "duplicate" | "up" | "down" | "clear" | "delete",
     HTMLButtonElement
   >;
 
@@ -205,6 +196,7 @@ export default class LayersPanel extends Base implements WebComponent {
       duplicate: $('[data-action="duplicate"]'),
       up: $('[data-action="up"]'),
       down: $('[data-action="down"]'),
+      clear: $('[data-action="clear"]'),
       delete: $('[data-action="delete"]'),
     };
   }
@@ -288,6 +280,9 @@ export default class LayersPanel extends Base implements WebComponent {
         break;
       case "down":
         if (id) this.emit(LayerPanelEvents.Move, { id, direction: "down" });
+        break;
+      case "clear":
+        if (id) this.emit(LayerPanelEvents.Clear, { id });
         break;
       case "delete":
         if (id) this.emit(LayerPanelEvents.Delete, { id });
@@ -411,6 +406,7 @@ export default class LayersPanel extends Base implements WebComponent {
     this.buttons.duplicate.disabled = !hasActive;
     this.buttons.up.disabled = !hasActive || index >= this._layers.length - 1;
     this.buttons.down.disabled = !hasActive || index <= 0;
+    this.buttons.clear.disabled = !hasActive;
     this.buttons.delete.disabled = !hasActive || this._layers.length <= 1;
 
     this.opacity.disabled = !hasActive;

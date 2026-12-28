@@ -195,7 +195,7 @@ export class SoundMapView {
     const { picking } = this.host;
     const name = under < 0 ? "" : (picking!.sound(picking!.soundOf(under))?.name ?? "No sound");
     this.host.describe(
-      `${this.timeAt(x).toFixed(2)} s, ${kHz(this.pitchAt(y))}${name && ` · ${name}`}`
+      `${this.timeAt(x).toFixed(2)} s, ${kHz(this.pitchAt(y))}${name && `, ${name}`}`
     );
     this.canvas.style.cursor =
       y < RULER ? "text" : this.host.tool === "area" ? "crosshair" : under < 0 ? "" : "pointer";

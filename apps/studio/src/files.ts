@@ -1,4 +1,4 @@
-import { el } from "@gs2d/ui";
+import { el, ShowMore } from "@gs2d/ui";
 import type { FileHandleLike } from "@gs2d/workspace";
 import { isDrawingPath } from "../../packer/src/io/drawings";
 import { MENU_CLOSED } from "./menu";
@@ -73,6 +73,8 @@ export class FilesPane {
   private late = false;
 
   private readonly search: HTMLInputElement;
+  /** How many cards of a kind show; a game can have hundreds of drawings. */
+  private readonly more = new Map<string, ShowMore>();
   private readonly list = el("div", { className: "tree-list" });
 
   constructor(
@@ -289,38 +291,40 @@ export class FilesPane {
       ...SECTIONS.flatMap(({ kind, title }) => {
         const files = this.files.filter((f) => kindOf(f.path) === kind);
         if (!files.length) return [];
+        const cards = el("div", { className: "gallery-cards" });
+        let more = this.more.get(kind);
+        if (!more) this.more.set(kind, (more = new ShowMore(24)));
+        more.fill(cards, files, (file) => this.card(file));
         return [
           el(
             "section",
             {},
             el("h2", {}, title, el("small", { textContent: String(files.length) })),
-            el(
-              "div",
-              { className: "gallery-cards" },
-              ...files.map((file) => {
-                const card = this.item(
-                  file.path,
-                  "gallery-card",
-                  this.picture(file, CARD),
-                  el(
-                    "span",
-                    { className: "gallery-name" },
-                    el("span", {
-                      className: "tree-name",
-                      textContent: nameOf(file.path).replace(/\.\w+$/, ""),
-                    }),
-                    ...this.marks(file)
-                  )
-                );
-                card.title = file.path;
-                card.addEventListener("dblclick", () => file.openers[0]?.open());
-                return card;
-              })
-            )
+            cards
           ),
         ];
       })
     );
+  }
+
+  private card(file: ListedFile): HTMLElement {
+    const card = this.item(
+      file.path,
+      "gallery-card",
+      this.picture(file, CARD),
+      el(
+        "span",
+        { className: "gallery-name" },
+        el("span", {
+          className: "tree-name",
+          textContent: nameOf(file.path).replace(/\.\w+$/, ""),
+        }),
+        ...this.marks(file)
+      )
+    );
+    card.title = file.path;
+    card.addEventListener("dblclick", () => file.openers[0]?.open());
+    return card;
   }
 
   // ------------------------------------------------------------------ the chosen file
@@ -359,7 +363,7 @@ export class FilesPane {
     this.details.replaceChildren(
       ...(file ? [this.picture(file, DETAIL)] : []),
       el("h2", { textContent: work.name }),
-      el("p", { className: "unsaved", textContent: `Unsaved changes · ${work.where}` }),
+      el("p", { className: "unsaved", textContent: `Unsaved changes (${work.where})` }),
       ...(file
         ? [el("p", { className: "hint", textContent: "The picture shows the file as last saved." })]
         : []),

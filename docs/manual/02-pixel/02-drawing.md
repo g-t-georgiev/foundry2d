@@ -25,4 +25,4 @@ Holding **Alt** turns any drawing tool into the colour picker until you let go (
 
 ## Clear layer
 
-**Clear layer** (or **Delete** with nothing selected) empties the active layer in the current frame. Like everything else, it can be undone.
+**Clear layer**, the eraser above the layers (or **Delete** with nothing selected), empties the active layer in the current frame. Like everything else, it can be undone.

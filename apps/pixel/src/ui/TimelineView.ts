@@ -99,7 +99,7 @@ export default class TimelineView {
       item.setAttribute("role", "option");
       item.setAttribute("aria-selected", String(index === current));
       const tags = sprite.tags.filter((t) => index >= t.from && index <= t.to).map((t) => t.name);
-      item.title = [`Frame ${index + 1}`, `${sprite.frameDuration(index)} ms`, ...tags].join(" · ");
+      item.title = `${[`Frame ${index + 1}`, `${sprite.frameDuration(index)} ms`, ...tags].join(", ")}. The keys , and . switch frames.`;
 
       const canvas = document.createElement("canvas");
       canvas.className = "frame-thumb";
@@ -145,7 +145,7 @@ export default class TimelineView {
         item.dataset.tag = String(i);
         item.textContent = tag.name;
         const range = tag.from === tag.to ? `${tag.from + 1}` : `${tag.from + 1}–${tag.to + 1}`;
-        item.title = `${tag.name} · frames ${range} · click to edit`;
+        item.title = `${tag.name}, frames ${range}. Click to edit.`;
         item.style.gridColumn = `${tag.from + 1} / ${tag.to + 2}`;
         item.style.gridRow = String(rows[i] + 1);
         item.style.setProperty("--tag", `rgb(${tag.color.join(" ")})`);

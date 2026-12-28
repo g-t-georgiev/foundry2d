@@ -38,6 +38,7 @@ import {
 import { assetPath, assetPlace, type GameManifest } from "@gs2d/contracts";
 import {
   SplitButtonEvents,
+  LayerPanelEvents,
   bindProjectBrowser,
   type LayersPanel,
   type ProjectBrowser,
@@ -179,6 +180,7 @@ export default class Application implements ApplicationContext {
     });
     this.ui = new UIManager(this);
     this.layers = new LayersController(elements.layersPanel, this.sprite, this.history);
+    elements.layersPanel.addEventListener(LayerPanelEvents.Clear, () => this.clearLayer());
     this.timeline = new TimelineView(elements.timeline, {
       select: (index) => this.sprite.selectFrame(index),
       add: () => this.addFrame(false),
@@ -229,7 +231,7 @@ export default class Application implements ApplicationContext {
       app: "pixel",
       game: addressGameId(location.search),
       storage,
-      titleSuffix: "Game Studio 2D · Pixel",
+      titleSuffix: "Pixel",
       fileType: {
         description: "Drawing",
         mimeType: DRAWING_MIME,

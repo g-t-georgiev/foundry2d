@@ -18,7 +18,7 @@ art/
 
 1. **Open** → **New** → **Empty pack** (TexturePacker JSON for Phaser).
 2. Name it `game` in the toolbar.
-3. Click **Live folder** and pick `art` (in Chrome or Edge), or **+ Folder** in other browsers.
+3. Click **+ Live folder** and pick `art` (in Chrome or Edge), or **+ Folder** in other browsers.
 
 The sprites appear as `art/player/idle_1` and so on, packed on one sheet. The **Animation** panel offers `art/player/idle`, `art/player/walk` and `art/enemies/bat`.
 

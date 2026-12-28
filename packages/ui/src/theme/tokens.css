@@ -23,7 +23,6 @@
   --theme-statusbar-height: 28px;
 
   /* <layers-panel> */
-  --layers-bg: var(--theme-bg-panel);
   --layers-row-bg: var(--theme-bg-card);
   --layers-row-hover: var(--theme-bg-card-hover);
   --layers-active-bg: var(--theme-bg-selected);

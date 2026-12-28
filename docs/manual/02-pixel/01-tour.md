@@ -6,8 +6,8 @@ Pixel is for drawing sprites: small images, often animated, edited one pixel at 
 
 ## The window
 
-- **Toolbar (top):** the sprite's name, **Projects…** (the start screen), **Save**, **Save as**, **Export…**, undo and redo, **Clear layer**, the canvas **Size**, zoom buttons, and the **Grid** and **Preview** checkboxes.
-- **Tools column (left):** the drawing and selection tools, **Mirror**, **Transform**, **Pen size**, and **Color** with the palette.
+- **Toolbar (top):** the sprite's name, **Open** (the start screen), **Save**, **Save as**, **Export…**, undo and redo, the canvas **Size**, zoom buttons, and the **Grid** and **Preview** checkboxes.
+- **Tools column (left):** the drawing and selection tools, **Mirror**, **Transform**, **Pen size**, and **Colour** with the palette.
 - **Canvas (middle):** the current frame, with rulers and the grid.
 - **Timeline (below the canvas):** the frames, their actions, the tags, each frame's duration, the FPS and onion skin.
 - **Side column (right):** the animated **Preview** and the **Layers** panel.

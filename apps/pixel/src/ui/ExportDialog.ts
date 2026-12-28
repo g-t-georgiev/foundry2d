@@ -11,6 +11,8 @@ import type { SheetFormatId } from "@gs2d/formats";
 
 type Tab = "image" | "sheet" | "gif";
 
+const frames = (count: number) => `${count} frame${count === 1 ? "" : "s"}`;
+
 /**
  * Export dialog: one form per output kind (image, spritesheet, GIF), with a
  * live summary of what will be written. All encoding goes through
@@ -134,10 +136,10 @@ export default class ExportDialog {
     }
     if (this.tab === "sheet") {
       const sheet = this.controller.buildSheet(this.sheetOptions());
-      return `Sheet ${sheet.image.width}×${sheet.image.height} px with ${sheet.frames.length} frame(s).`;
+      return `Sheet ${sheet.image.width}×${sheet.image.height} px with ${frames(sheet.frames.length)}.`;
     }
     const { scale } = this.common;
-    return `${this.controller.frameCount} frame(s), ${this.controller.spriteWidth * scale}×${this.controller.spriteHeight * scale} px.`;
+    return `${frames(this.controller.frameCount)}, ${this.controller.spriteWidth * scale}×${this.controller.spriteHeight * scale} px.`;
   }
 
   private async run(): Promise<void> {

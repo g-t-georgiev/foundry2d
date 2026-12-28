@@ -56,7 +56,7 @@ export default class Application {
       app: "piskel",
       game: addressGameId(location.search),
       storage,
-      titleSuffix: "Game Studio 2D · Piskel",
+      titleSuffix: "Piskel",
       fileType: {
         description: "Drawing",
         mimeType: DRAWING_MIME,
@@ -184,7 +184,8 @@ export default class Application {
       ...(frameTimes ? ["each frame's time"] : []),
       ...(hidden ? [plural(hidden, "hidden layer")] : []),
     ];
-    $("#statKept").textContent = parts.join(" · ") || "—";
+    $("#statKept").textContent = parts.join(", ");
+    $("#kept").hidden = parts.length === 0;
   }
 
   private notify(message: string, timeout = 4000): void {
