@@ -40,11 +40,11 @@ A built game has no link: `import.meta.hot` is undefined there.
 
 ## Installing it
 
-Every release of the studio after 0.4.2 has the package as a file:
+Every release of the studio from 0.5.0 on has the package as a file:
 
 ```json
 "dependencies": {
-  "@gs2d/contracts": "https://github.com/g-t-georgiev/game-studio-2d/releases/download/v<studio version>/gs2d-contracts-<version>.tgz"
+  "@gs2d/contracts": "https://github.com/g-t-georgiev/game-studio-2d/releases/download/v0.5.0/gs2d-contracts-1.0.0.tgz"
 }
 ```
 

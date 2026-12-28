@@ -2,7 +2,7 @@
 
 A game connects to Game Studio 2D through **asset contracts**: small, versioned JSON files the tools write into the game, and the game reads without the studio. They follow the pilot game's `SoundAsset`: every file has `version`, `kind`, `id` and `name`, is plain data, and comes with a validator that lists every problem (`@gs2d/contracts`).
 
-Status: **version 1**, written by the tools and read by the pilot game since Phase 12 (2026-11-29). Within version 1 a contract only gains optional fields; a change that breaks existing files is version 2. Games install the types, validators and readers as the package `@gs2d/contracts` (2026-12-28), which every release after 0.4.2 holds as a file; its [README](../packages/contracts/README.md) says what is in it. Copies made before go on working.
+Status: **version 1**, written by the tools and read by the pilot game since Phase 12 (2026-11-29). Within version 1 a contract only gains optional fields; a change that breaks existing files is version 2. Games install the types, validators and readers as the package `@gs2d/contracts` (2026-12-28), which every release from 0.5.0 on holds as a file; its [README](../packages/contracts/README.md) says what is in it. Copies made before go on working.
 
 ## The kinds
 

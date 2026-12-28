@@ -80,7 +80,7 @@ A game shows as much of this as its link gives.
 
 A game that uses Vite is linked once:
 
-1. Install `@gs2d/contracts`: the file `gs2d-contracts-….tgz` of a [release](https://github.com/g-t-georgiev/game-studio-2d/releases) after 0.4.2, by its address.
+1. Install `@gs2d/contracts`: the file `gs2d-contracts-….tgz` of a [release](https://github.com/g-t-georgiev/game-studio-2d/releases) from 0.5.0 on, by its address.
 2. Add `gs2dStudioLink()` from `@gs2d/contracts/vite` to the `plugins` in the game's Vite config.
 3. Import `connectStudio` from `@gs2d/contracts`, and call it when the game's page loads:
 
