@@ -8,7 +8,7 @@ import type {
   SoundSequenceTrack,
 } from "@gs2d/contracts";
 import * as z from "zod";
-import { BUILTIN_WAVES } from "../../sound/src/audio/waves";
+import { BUILTIN_WAVES } from "@gs2d/sound-engine";
 import { gameFiles, type Maker } from "../../sound/src/export";
 import {
   fromGameSound,

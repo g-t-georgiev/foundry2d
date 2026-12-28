@@ -10,6 +10,7 @@
     "@gs2d/atlas": "workspace:*",
     "@gs2d/contracts": "workspace:*",
     "@gs2d/formats": "workspace:*",
+    "@gs2d/sound-engine": "workspace:*",
     "@modelcontextprotocol/server": "^2.6.0",
     "zod": "^4.2.0"
   },

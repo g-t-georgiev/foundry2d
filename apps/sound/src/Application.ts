@@ -33,7 +33,7 @@ import { decodeAudio, finished, mixed, openAudio, Recordings, secondsOf } from "
 import { encodeMp3 } from "./audio/mp3";
 import { canEncodeOgg, encodeOgg } from "./audio/ogg";
 import { Player } from "./audio/Player";
-import { render, SAMPLE_RATE, type Rendered } from "./audio/render";
+import { render, SAMPLE_RATE, type Rendered } from "@gs2d/sound-engine";
 import { peakOf } from "./audio/wav";
 import {
   exportFiles,

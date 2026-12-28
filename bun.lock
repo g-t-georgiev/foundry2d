@@ -41,6 +41,7 @@
         "@gs2d/atlas": "workspace:*",
         "@gs2d/contracts": "workspace:*",
         "@gs2d/formats": "workspace:*",
+        "@gs2d/sound-engine": "workspace:*",
         "@modelcontextprotocol/server": "^2.6.0",
         "zod": "^4.2.0",
       },
@@ -112,6 +113,7 @@
       "dependencies": {
         "@gs2d/contracts": "workspace:*",
         "@gs2d/core": "workspace:*",
+        "@gs2d/sound-engine": "workspace:*",
         "@gs2d/ui": "workspace:*",
         "@gs2d/workspace": "workspace:*",
         "wasm-media-encoders": "0.7.0",
@@ -295,6 +297,15 @@
         "vite-plus": "catalog:",
       },
     },
+    "packages/sound-engine": {
+      "name": "@gs2d/sound-engine",
+      "version": "1.0.0",
+      "devDependencies": {
+        "@gs2d/contracts": "workspace:*",
+        "typescript": "^5.4.0",
+        "vite-plus": "catalog:",
+      },
+    },
     "packages/store": {
       "name": "@gs2d/store",
       "version": "1.0.0",
@@ -391,6 +402,8 @@
     "@gs2d/formats": ["@gs2d/formats@workspace:packages/formats"],
 
     "@gs2d/render": ["@gs2d/render@workspace:packages/render"],
+
+    "@gs2d/sound-engine": ["@gs2d/sound-engine@workspace:packages/sound-engine"],
 
     "@gs2d/store": ["@gs2d/store@workspace:packages/store"],
 

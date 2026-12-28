@@ -10,7 +10,7 @@ import type {
   SweepPoint,
   WaveRef,
 } from "@gs2d/contracts";
-import { BUILTIN_WAVES, harmonicsOf, loudnessOf } from "../audio/waves";
+import { BUILTIN_WAVES, harmonicsOf, loudnessOf } from "@gs2d/sound-engine";
 import {
   computeCenteredComplexSpectrum,
   computeMagnitudeSpectrum,

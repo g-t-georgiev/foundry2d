@@ -1,4 +1,4 @@
-import type { Rendered } from "./render";
+import type { Rendered } from "@gs2d/sound-engine";
 
 /*
  * OGG files with Opus inside: the browser compresses the sound, and this

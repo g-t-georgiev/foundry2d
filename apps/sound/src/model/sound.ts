@@ -9,6 +9,18 @@ import {
   type SoundSweep,
   type WaveRef,
 } from "@gs2d/contracts";
+import {
+  basisOf,
+  durationOf,
+  endOf,
+  lengthOf,
+  lfoPeriod,
+  patternPeriod,
+  startOf,
+  tracksOf,
+} from "@gs2d/sound-engine";
+
+export { basisOf, durationOf, endOf, lengthOf, lfoPeriod, patternPeriod, startOf, tracksOf };
 
 /*
  * Reading and changing a sound. A sound is the contract's `SoundAsset`,
@@ -38,34 +50,6 @@ export const SHORTEST = 0.01;
 
 export const kindOf = (sound: SoundAsset): SoundKind =>
   sound.kind === "sequence" ? "once" : sound.loopMode === "lfo" ? "siren" : "loop";
-
-export const tracksOf = (sound: SoundAsset): readonly SoundSequenceTrack[] =>
-  sound.kind === "sequence" ? sound.tracks : (sound.pattern?.tracks ?? []);
-
-export const basisOf = (sound: SoundAsset): number => sound.timing?.fpsBasis ?? 60;
-
-export const startOf = (event: SoundSequenceEvent, basis: number): number =>
-  event.delaySec ?? (event.delayFrames ?? 0) / basis;
-export const lengthOf = ({ sweep }: SoundSequenceEvent): number => sweep[sweep.length - 1][0];
-export const endOf = (event: SoundSequenceEvent, basis: number): number =>
-  startOf(event, basis) + lengthOf(event);
-
-export function lfoPeriod(sound: SoundLoopAsset): number {
-  const { rateHz, periodSec, framesPerCycle } = sound.lfo ?? {};
-  if (rateHz) return 1 / rateHz;
-  return periodSec ?? (framesPerCycle ? framesPerCycle / basisOf(sound) : 1);
-}
-
-export function patternPeriod(sound: SoundLoopAsset): number {
-  const { periodSec, framesPerCycle } = sound.pattern ?? {};
-  return periodSec ?? (framesPerCycle ? framesPerCycle / basisOf(sound) : 1);
-}
-
-/** How long the sound is, or a loop's one round. */
-export function durationOf(sound: SoundAsset): number {
-  if (sound.kind === "sequence") return sound.durationSec;
-  return sound.loopMode === "lfo" ? lfoPeriod(sound) : patternPeriod(sound);
-}
 
 export const noteAt = (sound: SoundAsset, { track, note }: NoteRef) =>
   tracksOf(sound)[track]?.events[note];

@@ -10,9 +10,9 @@ import {
 } from "@gs2d/contracts";
 import { dataUrlToBytes } from "@gs2d/core";
 import { finished, formatOf } from "./audio/audioFile";
-import type { Rendered } from "./audio/render";
+import type { Rendered } from "@gs2d/sound-engine";
 import { encodeWav } from "./audio/wav";
-import { tableOf } from "./audio/waves";
+import { tableOf } from "@gs2d/sound-engine";
 import { cutId } from "./io/soundFile";
 import { soundText } from "./io/soundJson";
 import { isUntouched, type Cut, type Recording } from "./model/recording";

@@ -1,6 +1,6 @@
 import type { SoundLoopAsset, SoundSequenceTrack } from "@gs2d/contracts";
 import { el } from "@gs2d/ui";
-import { BUILTIN_WAVES } from "../audio/waves";
+import { BUILTIN_WAVES } from "@gs2d/sound-engine";
 import { FORMATS } from "../export";
 import {
   addTrack,

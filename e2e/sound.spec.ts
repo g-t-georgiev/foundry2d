@@ -31,6 +31,23 @@ interface SoundApp {
   waveform: { xOf(seconds: number): number };
 }
 
+/** A tone as a WAV file. */
+const toneFile = (name: string, hz: number, seconds: number) => ({
+  name: `${name}.wav`,
+  mimeType: "audio/wav",
+  buffer: Buffer.from(
+    encodeWav(
+      [
+        Float32Array.from(
+          { length: Math.round(48_000 * seconds) },
+          (_, i) => 0.3 * Math.sin((2 * Math.PI * hz * i) / 48_000)
+        ),
+      ],
+      48_000
+    )
+  ),
+});
+
 const app = <T>(page: Page, read: (app: SoundApp) => T): Promise<T> =>
   page.evaluate(`(${read.toString()})(window.foundry)`);
 
@@ -438,6 +455,77 @@ test("a noisy recording is cleaned, evened out, faded and trimmed", async ({ pag
   await expect(page.locator("#playButton")).toHaveText("Stop");
   await page.keyboard.press("Space");
   await expect(page.locator("#playButton")).toHaveText("Play");
+});
+
+test("the sound engine plays, pauses, stops and loops notes and files", async ({ page }) => {
+  await openApp(page, "./?new=effect");
+  const wav = toneFile("tone", 440, 0.5).buffer.toString("base64");
+  const seen = await page.evaluate(async (wav) => {
+    interface Playback {
+      state: string;
+      position: number | null;
+      duration: number | null;
+      finished: Promise<void>;
+      pause(): void;
+      resume(): void;
+      stop(fadeOut?: number): void;
+    }
+    interface Engine {
+      load(name: string, source: unknown): Promise<void>;
+      play(source: unknown, options?: object): Playback;
+      playing(channel?: string): Playback[];
+      stop(channel?: string): void;
+      close(): Promise<void>;
+    }
+    const { player, project } = window.foundry as unknown as {
+      player: { engine: { constructor: new () => Engine } };
+      project: { sound: object };
+    };
+    const engine = new player.engine.constructor();
+    const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
+    const bytes = Uint8Array.from(atob(wav), (c) => c.charCodeAt(0)).buffer;
+    await engine.load("file", bytes);
+    await engine.load("notes", new Blob([JSON.stringify(project.sound)]));
+    const file = engine.play("file");
+    const atOnce = file.state;
+    await wait(150);
+    file.pause();
+    const paused = file.position!;
+    await wait(150);
+    const still = file.position === paused && file.state === "paused";
+    file.resume();
+    await file.finished;
+    const ended = file.state;
+    const notes = engine.play("notes", { rate: 0.5 });
+    await wait(100);
+    const slow = notes.duration;
+    const loop = engine.play("notes", { loop: true, channel: "music" });
+    engine.play("notes", { channel: "music", replace: true });
+    const music = engine.playing("music").length;
+    const replaced = loop.state;
+    engine.stop();
+    const left = engine.playing().length;
+    const missing = await engine.play("nothing-here.wav").finished.then(
+      () => "played",
+      () => "failed"
+    );
+    await engine.close();
+    return { atOnce, paused, still, ended, slow, music, replaced, left, missing };
+  }, wav);
+  expect(seen).toMatchObject({
+    atOnce: "playing",
+    still: true,
+    ended: "ended",
+    music: 1,
+    replaced: "ended",
+    left: 0,
+    missing: "failed",
+  });
+  expect(seen.paused).toBeGreaterThan(0.05);
+  expect(seen.paused).toBeLessThan(0.45);
+  // Twice as long as the 0.25 s it lasts.
+  expect(seen.slow).toBeGreaterThan(0.45);
+  expect(seen.slow).toBeLessThan(0.6);
 });
 
 test("a sound is recorded from the microphone", async ({ page }) => {
