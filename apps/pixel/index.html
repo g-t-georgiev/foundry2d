@@ -246,6 +246,7 @@
             id="colorPicker"
             value="#ffee00"
           ></color-picker-button>
+          <span class="section-title">Palette</span>
           <div class="palette" aria-label="Palette"></div>
           <div class="palette-actions">
             <button
@@ -256,16 +257,14 @@
             >
               +
             </button>
-            <button class="btn" id="paletteImport" title="Import a .hex or .gpl palette">
-              Import
-            </button>
+            <button class="btn" id="paletteImport" title="Open a .hex or .gpl palette">Open</button>
             <select
               class="input"
               id="paletteExport"
-              title="Export the palette"
-              aria-label="Export palette"
+              title="Save the palette as a file"
+              aria-label="Save palette"
             >
-              <option value="" selected>Export</option>
+              <option value="" selected>Save as…</option>
               <option value="hex">.hex (Lospec)</option>
               <option value="gpl">.gpl (GIMP)</option>
             </select>
