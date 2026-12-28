@@ -14,7 +14,7 @@ Piskel is built in as another program to draw in, levels are made in [LDtk](http
 
 ![The studio's start page](docs/images/studio.png)
 
-The studio is a desktop app (Windows so far): a window per tool, several games open at once, and your work kept on your computer (with crash recovery). Installers for Windows are on the [releases page](https://github.com/g-t-georgiev/game-studio-2d/releases); elsewhere, build it from the source with `vp run desktop:build` (see [Contributing](docs/CONTRIBUTING.md)).
+The studio is a desktop app: a window per tool, several games open at once, and your work kept on your computer (with crash recovery). Installers for Windows, macOS (Apple chips) and Linux are on the [releases page](https://github.com/g-t-georgiev/game-studio-2d/releases); it is used and tested most on Windows. Elsewhere, build it from the source with `vp run desktop:build` (see [Contributing](docs/CONTRIBUTING.md)).
 
 A game connects through a `gs2d.json` at its root: open the game's folder on the start page, and the tools write their files where the game reads them (on every save of a work file kept in the game, or with **Send to game**). Tools also hand work to each other with **Send to**. See [Your game's gs2d.json](docs/manual/01-getting-started/04-game-manifest.md) and [Asset contracts](docs/contracts.md).
 
@@ -94,3 +94,11 @@ vp run -r test
 ```bash
 vp run test:e2e
 ```
+
+## Installers without a paid certificate
+
+The installers aren't signed with a paid certificate from Microsoft's or Apple's programs, so the system may warn when you open one. On Windows, choose **More info**, then **Run anyway**. On macOS, allow the app under **System Settings**, **Privacy & Security**. Updates are checked by the app itself: it only installs files signed with the project's own key.
+
+## Licence
+
+[MIT](LICENSE), for the studio and for the sound engine games install. Two parts made by others keep their own licences: Piskel ([Apache 2.0](apps/piskel/public/app/LICENSE)) and the LAME MP3 encoder ([LGPL](apps/sound/public/lame/README.txt)).

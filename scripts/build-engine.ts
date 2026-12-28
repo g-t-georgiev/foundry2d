@@ -39,6 +39,7 @@ const { name, version } = JSON.parse(readFileSync(join(from, "package.json"), "u
 const manifest = {
   name,
   version,
+  license: "MIT",
   description: "Plays Game Studio 2D's notes (.sound.json) and audio files in browser games.",
   type: "module",
   sideEffects: false,
@@ -48,5 +49,6 @@ const manifest = {
 };
 writeFileSync(join(folder, "package.json"), `${JSON.stringify(manifest, null, 2)}\n`);
 copyFileSync(join(from, "README.md"), join(folder, "README.md"));
+copyFileSync(join(root, "LICENSE"), join(folder, "LICENSE"));
 const size = readFileSync(join(folder, "index.js")).length;
 console.log(`Wrote build/sound-engine (${Math.round(size / 1024)} KB).`);
