@@ -2,6 +2,7 @@ import { Buffer } from "node:buffer";
 import { readFile } from "node:fs/promises";
 import { expect, test, type Download, type Page } from "@playwright/test";
 import { drag, expectFirstRunTour, expectOneCopyPerFile, openApp, runOption } from "./helpers";
+import { encodeWav } from "../apps/sound/src/audio/wav";
 
 /** What the tests read of Sound's `Application`. */
 interface SoundApp {
@@ -788,7 +789,7 @@ test("a sound set replaces some of a game's sounds, and nothing else", async ({ 
       manifest: JSON.stringify({
         version: 1,
         game: "sets",
-        contracts: { sound: 1 },
+        contracts: { sound: { version: 1, features: [], formats: ["json", "wav"] } },
         assets: { sound: { dir: "sounds", sets: "sounds/sets" } },
         workFiles: "art",
       }),
@@ -850,6 +851,39 @@ test("a sound set replaces some of a game's sounds, and nothing else", async ({ 
   await expect(list).toHaveText([/coin.*0\.2 s/, /jump.*0\.2 s/]);
   await list.nth(0).locator(".sound-open").click();
   await expect(setField).toHaveValue("");
+
+  // A set's sound without a work file, as notes or as audio, stays the set's.
+  const wav = [...encodeWav([new Float32Array(4410).fill(0.5)], 44_100)];
+  await page.evaluate(async (wav) => {
+    const root = await navigator.storage.getDirectory();
+    const game = await root.getDirectoryHandle("sets");
+    await (await game.getDirectoryHandle("art")).removeEntry("Coin (arcade).gs2dsound");
+    const sets = await (await game.getDirectoryHandle("sounds")).getDirectoryHandle("sets");
+    const jump = await (
+      await sets.getDirectoryHandle("arcade")
+    ).getFileHandle("jump.wav", {
+      create: true,
+    });
+    const out = await jump.createWritable();
+    await out.write(new Uint8Array(wav));
+    await out.close();
+    window.dispatchEvent(new Event("focus"));
+  }, wav);
+  await choice.selectOption("arcade");
+  await expect(list).toHaveText([/coin.*0\.2 s/, /jump.*audio/]);
+  await list.nth(1).locator(".sound-open").click();
+  await expect(message).toContainText("Opened a copy of sounds/sets/arcade/jump.wav");
+  await expect(setField).toHaveValue("arcade");
+  await list.nth(0).locator(".sound-open").click();
+  await expect(message).toContainText("Opened a copy of sounds/sets/arcade/coin.sound.json");
+  await expect(setField).toHaveValue("arcade");
+  await page.locator("#timeline").focus();
+  await page.keyboard.press("Control+a");
+  await page.keyboard.press("Shift+ArrowUp");
+  await page.keyboard.press("Control+s");
+  await expect(message).toContainText("Exported to sets: sounds/sets/arcade/coin.sound.json");
+  expect(await read("sounds/sets/arcade/coin.sound.json")).toContain("1760");
+  expect(await read("sounds/coin.sound.json")).toBe(coin);
 });
 
 test("the first-run tour, and the Help menu", async ({ page }) => {
