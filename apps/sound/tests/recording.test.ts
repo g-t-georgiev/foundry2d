@@ -136,6 +136,7 @@ describe("a recording's work file", () => {
 
 describe("a recording's files", () => {
   const maker: Maker = {
+    mix: () => Promise.reject(new Error("not asked for")),
     render: () => Promise.reject(new Error("not asked for")),
     heard: () => Promise.resolve({ channels: [samples, samples], sampleRate: RATE, loops: false }),
     notes: (heard, name) =>

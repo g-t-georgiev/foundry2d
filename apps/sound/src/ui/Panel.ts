@@ -36,9 +36,10 @@ import type { SoundOutput, SoundProject } from "../model/SoundProject";
 import { whenCalm } from "./calm";
 import { button, choiceField, numberField, section, suggestField, textField } from "./fields";
 import { colourOf } from "./picture";
+import { mixSections, type MixPanelHost } from "./mixPanel";
 import { recordingSections, type RecordingPanelHost } from "./recordingPanel";
 
-export interface PanelHost extends RecordingPanelHost {
+export interface PanelHost extends RecordingPanelHost, MixPanelHost {
   readonly selection: readonly NoteRef[];
   /** The track whose settings are shown. */
   readonly track: number;
@@ -114,7 +115,11 @@ export class Panel {
 
   private build(): void {
     const focused = this.focusedField();
-    const { sound, recording } = this.host.project;
+    const { sound, recording, mix } = this.host.project;
+    if (mix) {
+      this.root.replaceChildren(...mixSections(this.host, mix), this.exportSection());
+      return focused?.();
+    }
     if (recording) {
       this.root.replaceChildren(...recordingSections(this.host, recording), this.exportSection());
       return focused?.();
@@ -518,6 +523,11 @@ export class Panel {
         { className: "button-row" },
         button("As text…", "The sound as its .sound.json has it, and whether it is right", () =>
           this.host.showText()
+        ),
+        button(
+          "Mix…",
+          "Put it in a lane, to blend other sounds with it",
+          () => void this.host.startMix()
         )
       )
     );

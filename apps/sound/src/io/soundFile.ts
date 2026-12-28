@@ -1,5 +1,6 @@
 import { isSetName, type SoundAsset } from "@gs2d/contracts";
 import { isAssetRef, loadDataUrl, storeDataUrl, type AssetStore } from "@gs2d/core";
+import { mixProblem, type Lane, type Mix } from "../model/mix";
 import { recordingProblem, type Recording } from "../model/recording";
 import { problemsOf, safeId } from "../model/sound";
 import { OUTPUTS, type SoundOutput, type SoundWork } from "../model/SoundProject";
@@ -27,8 +28,10 @@ export interface SoundFile {
   set?: string;
   /** The sound contract's `SoundAsset`; its tracks may still be empty. */
   sound?: SoundAsset;
-  /** Version 2: a recording and its cuts, instead of notes. Version 3: its `band` or `detail`. Version 4: its `wave`. */
+  /** Version 2: a recording and its cuts, instead of notes. Version 3: its `band` or `detail`. */
   recording?: Recording;
+  /** Version 4: sounds in lanes, heard together; or a recording's `wave`. */
+  mix?: Mix;
 }
 
 /** A sound's name as a file name. */
@@ -53,13 +56,20 @@ export const recordingWork = (
   output: SoundOutput = "game"
 ): SoundWork => ({ sound: noNotes(name), output, recording });
 
-export const toSoundFile = ({ sound, output, recording, set }: SoundWork): SoundFile => ({
+export const mixWork = (mix: Mix, name: string, output: SoundOutput = "game"): SoundWork => ({
+  sound: noNotes(name),
+  output,
+  mix,
+});
+
+export const toSoundFile = ({ sound, output, recording, mix, set }: SoundWork): SoundFile => ({
   format: SOUND_FORMAT,
-  version: !recording ? 1 : recording.wave ? 4 : recording.band || recording.detail ? 3 : 2,
+  version:
+    mix || recording?.wave ? 4 : recording ? (recording.band || recording.detail ? 3 : 2) : 1,
   name: sound.name,
   output,
   ...(set === undefined ? {} : { set }),
-  ...(recording ? { recording } : { sound }),
+  ...(mix ? { mix } : recording ? { recording } : { sound }),
 });
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
@@ -80,11 +90,16 @@ export function fromSoundFile(json: unknown): SoundWork {
   }
   const output = OUTPUTS.find((o) => o === json.output) ?? "game";
   const set = typeof json.set === "string" && isSetName(json.set) ? { set: json.set } : {};
+  const name = typeof json.name === "string" && json.name.trim() ? json.name : null;
+  if (json.mix !== undefined) {
+    const problem = mixProblem(json.mix);
+    if (problem) throw new SoundFormatError(`The mix can't be read: ${problem}.`);
+    return { ...mixWork(json.mix as Mix, name ?? "Mix", output), ...set };
+  }
   if (json.recording === undefined) return { sound: checked(json.sound), output, ...set };
   const problem = recordingProblem(json.recording);
   if (problem) throw new SoundFormatError(`The recording can't be read: ${problem}.`);
-  const name = typeof json.name === "string" && json.name.trim() ? json.name : "Recording";
-  return { ...recordingWork(json.recording as Recording, name, output), ...set };
+  return { ...recordingWork(json.recording as Recording, name ?? "Recording", output), ...set };
 }
 
 /** Reads a game's `.sound.json`, to work on it. */
@@ -99,35 +114,54 @@ export function fromGameSound(text: string): SoundWork {
 }
 
 /**
- * Library and recovery copies keep a recording's audio in the studio's
- * shared store, so that autosaving doesn't write all of it each time.
+ * Library and recovery copies keep audio in the studio's shared store, so
+ * that autosaving doesn't write all of it each time.
  */
 export class StoredAudio {
-  private last: { audio: string; ref: string } | null = null;
+  /** Where the audio of the last work is. */
+  private refs = new Map<string, string>();
 
   constructor(private readonly assets: AssetStore) {}
 
   readonly toStored = async (json: unknown): Promise<unknown> => {
     const file = json as SoundFile;
-    if (!file.recording) return json;
-    const { audio } = file.recording;
-    // Asked for again after every change, and the audio stays the same; the store may have been tidied.
-    if (this.last?.audio !== audio || !(await this.assets.has(hashOf(this.last.ref)))) {
-      this.last = { audio, ref: await storeDataUrl(audio, this.assets) };
-    }
-    return { ...file, recording: { ...file.recording, audio: this.last.ref } };
+    const refs = new Map<string, string>();
+    const stored = await withAudio(file, async (audio) => {
+      let ref = this.refs.get(audio) ?? refs.get(audio);
+      // Asked for again after every change, and the audio stays the same; the store may have been tidied.
+      if (!ref || !(await this.assets.has(hashOf(ref))))
+        ref = await storeDataUrl(audio, this.assets);
+      refs.set(audio, ref);
+      return ref;
+    });
+    this.refs = refs;
+    return stored;
   };
 
-  readonly fromStored = async (json: unknown): Promise<unknown> => {
-    const file = json as SoundFile;
-    const ref: unknown = file?.recording?.audio;
-    if (!isAssetRef(ref)) return json;
-    const audio = await loadDataUrl(ref, this.assets);
-    if (audio === null)
-      throw new SoundFormatError("The recording is missing from the studio's storage.");
-    this.last = { audio, ref };
-    return { ...file, recording: { ...file.recording, audio } };
-  };
+  readonly fromStored = (json: unknown): Promise<unknown> =>
+    withAudio(json as SoundFile, async (ref) => {
+      if (!isAssetRef(ref)) return ref;
+      const audio = await loadDataUrl(ref, this.assets);
+      if (audio === null)
+        throw new SoundFormatError("The recording is missing from the studio's storage.");
+      this.refs.set(audio, ref);
+      return audio;
+    });
+}
+
+/** The file with something else in the place of each of its audio. */
+async function withAudio(
+  file: SoundFile,
+  change: (audio: string) => Promise<string>
+): Promise<SoundFile> {
+  const { recording, mix } = file ?? {};
+  if (typeof recording?.audio === "string")
+    return { ...file, recording: { ...recording, audio: await change(recording.audio) } };
+  if (!Array.isArray(mix?.lanes)) return file;
+  const lanes: Lane[] = [];
+  for (const lane of mix.lanes as readonly Lane[])
+    lanes.push(lane?.audio === undefined ? lane : { ...lane, audio: await change(lane.audio) });
+  return { ...file, mix: { ...mix, lanes } };
 }
 
 const hashOf = (ref: string) => ref.slice(ref.indexOf(":") + 1);

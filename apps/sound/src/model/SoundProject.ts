@@ -1,5 +1,6 @@
 import type { SoundAsset } from "@gs2d/contracts";
 import { EventEmitter, HistoryManager } from "@gs2d/core";
+import type { Mix } from "./mix";
 import type { Recording } from "./recording";
 
 /** What a game gets: what it reads, preferably, or always the same kind of file. */
@@ -12,15 +13,26 @@ export interface SoundWork {
   output: SoundOutput;
   /** The recording that is worked on instead of notes. */
   recording?: Recording;
+  /** The lanes that are heard together instead of notes. */
+  mix?: Mix;
   /** The sound set it belongs to; without one, it is the game's own. */
   set?: string;
 }
 
-/** Whether two works are the same; a recording's audio, which is long, isn't read for it. */
+/** Whether two works are the same; audio, which is long, is only compared. */
 function same(a: SoundWork, b: SoundWork): boolean {
   if (a.recording?.audio !== b.recording?.audio) return false;
+  const lanes = (work: SoundWork) => work.mix?.lanes ?? [];
+  if (!a.mix !== !b.mix || lanes(a).length !== lanes(b).length) return false;
+  if (lanes(a).some((lane, i) => lane.audio !== lanes(b)[i].audio)) return false;
   const text = ({ recording, ...work }: SoundWork) =>
-    JSON.stringify([work.sound, work.output, work.set, { ...recording, audio: "" }]);
+    JSON.stringify([
+      work.sound,
+      work.output,
+      work.set,
+      { ...recording, audio: "" },
+      lanes(work as SoundWork).map(({ audio: _, ...lane }) => lane),
+    ]);
   return text(a) === text(b);
 }
 
@@ -49,6 +61,10 @@ export class SoundProject {
     return this.current.recording ?? null;
   }
 
+  get mix(): Mix | null {
+    return this.current.mix ?? null;
+  }
+
   get output(): SoundOutput {
     return this.current.output;
   }
@@ -74,6 +90,10 @@ export class SoundProject {
     this.change(label, { recording });
   }
 
+  editMix(label: string, mix: Mix): void {
+    this.change(label, { mix });
+  }
+
   setOutput(output: SoundOutput): void {
     this.change("Change what is exported", { output });
   }
@@ -90,6 +110,10 @@ export class SoundProject {
 
   dragRecording(recording: Recording): void {
     this.step({ ...this.current, recording });
+  }
+
+  dragMix(mix: Mix): void {
+    this.step({ ...this.current, mix });
   }
 
   /** Ends a drag; without a label it is taken back. */

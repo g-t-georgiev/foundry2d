@@ -10,6 +10,7 @@ import {
   type GameFolder,
 } from "@gs2d/workspace";
 import { fromGameSound, fromSoundFile, cutId, SOUND_EXTENSION } from "../io/soundFile";
+import { mixSeconds, type Mix } from "../model/mix";
 import type { Cut } from "../model/recording";
 import { durationOf, safeId } from "../model/sound";
 import { whenCalm } from "./calm";
@@ -26,26 +27,34 @@ export interface GameSound {
   sound: SoundAsset | null;
   /** The cut of the work file's recording that it is. */
   cut?: Cut;
+  /** The work file's lanes. */
+  mix?: Mix;
   /** The sound set it belongs to; the game's own without one. */
   set?: string;
 }
 
 const keyOf = (id: string, set?: string) => `${set ?? ""}/${id}`;
 
-const lengthOf = ({ sound, cut }: GameSound) =>
-  cut
-    ? `${(cut.end - cut.start).toFixed(1)} s`
-    : !sound
-      ? "audio"
-      : sound.kind === "loop"
-        ? "loop"
-        : `${durationOf(sound).toFixed(1)} s`;
+const lengthOf = ({ sound, cut, mix }: GameSound) =>
+  mix
+    ? `${mixSeconds(mix).toFixed(1)} s`
+    : cut
+      ? `${(cut.end - cut.start).toFixed(1)} s`
+      : !sound
+        ? "audio"
+        : sound.kind === "loop"
+          ? "loop"
+          : `${durationOf(sound).toFixed(1)} s`;
 
 export interface GameSoundsHost {
   readonly storage: Storage;
   /** Opens a sound; with `set`, a version of it for that set, which has none yet. */
   open(sound: GameSound, set?: string): void;
   play(sound: GameSound): void;
+  /** Puts it into a lane of the open mix. */
+  add(sound: GameSound): void;
+  /** Whether a mix is open. */
+  readonly mixes: boolean;
   /** The game's sets may be others now. */
   setsRead(): void;
 }
@@ -104,7 +113,7 @@ async function soundsOf(game: GameFolder): Promise<{ sounds: GameSound[]; sets: 
   const works = await listWorkFiles(game, (n) => n.toLowerCase().endsWith(SOUND_EXTENSION), 5);
   for (const { path, handle } of works) {
     try {
-      const { sound, recording, set } = fromSoundFile(
+      const { sound, recording, mix, set } = fromSoundFile(
         JSON.parse(await (await handle.getFile()).text())
       );
       const more = set === undefined ? {} : { set };
@@ -117,7 +126,8 @@ async function soundsOf(game: GameFolder): Promise<{ sounds: GameSound[]; sets: 
         }
         continue;
       }
-      add({ id: safeId(sound.id), path, handle, from: "work", sound, ...more });
+      const lanes = mix ? { sound: null, mix } : { sound };
+      add({ id: safeId(sound.id), path, handle, from: "work", ...lanes, ...more });
     } catch {
       // As above; opening it says why.
     }
@@ -187,6 +197,11 @@ export class GameSounds {
     for (const item of this.list.querySelectorAll<HTMLElement>("[data-id]")) {
       item.setAttribute("aria-current", String(item.dataset.key === key));
     }
+  }
+
+  /** Shows, or no longer shows, what puts a sound into a mix. */
+  showMixes(): void {
+    this.render();
   }
 
   /** Shows the sounds of a set, or the game's own. */
@@ -289,7 +304,10 @@ export class GameSounds {
           open.dataset.key = keyOf(s.id, s.set);
           open.setAttribute("aria-current", String(open.dataset.key === this.current));
           open.addEventListener("click", () => this.host.open(s, inherited ? set : undefined));
-          return el("li", {}, play, open);
+          if (!this.host.mixes) return el("li", {}, play, open);
+          const more = button("+", `Add ${s.id} to the mix`, () => this.host.add(s), "sound-play");
+          more.setAttribute("aria-label", `Add ${s.id} to the mix`);
+          return el("li", {}, play, open, more);
         })
     );
     if (focused) {

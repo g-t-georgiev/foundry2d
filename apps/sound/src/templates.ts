@@ -1,5 +1,6 @@
 import type { SoundAsset, SoundSequenceTrack } from "@gs2d/contracts";
 import type { ToolTemplate } from "@gs2d/workspace";
+import { EMPTY_MIX, type Mix } from "./model/mix";
 
 const once = (
   id: string,
@@ -17,7 +18,7 @@ const track = (
 ): SoundSequenceTrack => ({ id, name, wave, level, events });
 
 /** Sounds to start from (read by Sound and the studio's hub). */
-export const TEMPLATES: readonly (ToolTemplate & { sound: SoundAsset })[] = [
+export const TEMPLATES: readonly (ToolTemplate & { sound: SoundAsset; mix?: Mix })[] = [
   {
     id: "effect",
     label: "Effect",
@@ -93,5 +94,12 @@ export const TEMPLATES: readonly (ToolTemplate & { sound: SoundAsset })[] = [
       loopMode: "lfo",
       lfo: { shape: "triangle", loHz: 440, hiHz: 880, periodSec: 0.5 },
     },
+  },
+  {
+    id: "mix",
+    label: "Mix",
+    description: "Empty lanes, to blend recordings and sounds into one.",
+    sound: once("mix", "Mix", 1, []),
+    mix: EMPTY_MIX,
   },
 ];

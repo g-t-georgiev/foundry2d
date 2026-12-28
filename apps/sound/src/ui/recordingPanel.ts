@@ -41,6 +41,10 @@ export interface RecordingPanelHost {
   playOriginal(): void;
   findSounds(): void;
   asOne(): void;
+  /** Looks for the sounds heard at the same time in the chosen cut. */
+  takeApart(): void;
+  /** Goes on with the ticked cuts in the lanes of a mix. */
+  startMix(): Promise<void>;
 }
 
 const LIMITS = [null, -54, -48, -42, -36, -30, -24, -18] as const;
@@ -73,6 +77,12 @@ export function recordingSections(host: RecordingPanelHost, recording: Recording
     return el("li", {}, use, play, pick);
   });
   const ticked = cuts.filter((c) => c.on).length;
+  const mixIt = button(
+    "Mix…",
+    "Put the ticked sounds in the lanes of a mix",
+    () => void host.startMix()
+  );
+  mixIt.disabled = !ticked;
   const list = section(
     `Sounds in it · ${cuts.length}`,
     el("ul", { className: "game-sounds cuts" }, ...rows),
@@ -81,11 +91,18 @@ export function recordingSections(host: RecordingPanelHost, recording: Recording
       textContent: cuts.length
         ? `${ticked} of ${cuts.length} ticked; each becomes a file of its own.`
         : "Drag over a part of the recording to cut it out.",
-    })
+    }),
+    el("div", { className: "button-row" }, mixIt)
   );
 
   const cut = cuts[host.cut];
   const { finding } = host;
+  const apart = button(
+    "Take apart…",
+    "Find the sounds that are heard at the same time in the chosen part",
+    () => host.takeApart()
+  );
+  apart.disabled = !cut || host.tooLongForNotes;
   return [
     list,
     ...(cut
@@ -151,7 +168,8 @@ export function recordingSections(host: RecordingPanelHost, recording: Recording
           host.findSounds()
         ),
         button("One sound", "Take the whole recording as one sound", () => host.asOne())
-      )
+      ),
+      el("div", { className: "button-row" }, apart)
     ),
   ];
 }

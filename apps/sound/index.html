@@ -93,11 +93,11 @@
           <button
             class="btn btn-small"
             id="importSound"
-            title="Work on a copy of a recording (WAV, OGG, MP3…) or a .sound.json file; the file itself stays as it is"
+            title="Work on a copy of a recording (WAV, OGG, MP3…) or a .sound.json file; the files stay as they are. Several open as a mix."
           >
             From a file…
           </button>
-          <input type="file" id="soundInput" accept=".json,audio/*" hidden />
+          <input type="file" id="soundInput" accept=".json,.gs2dsound,audio/*" multiple hidden />
         </section>
       </aside>
 
@@ -187,6 +187,18 @@
             aria-label="The notes heard in the chosen part"
           ></canvas>
         </div>
+        <div class="timeline-box" id="mixBox" hidden>
+          <canvas
+            id="mixLanes"
+            tabindex="0"
+            role="application"
+            aria-label="The sounds of the mix, each in a lane over time. Comma and full stop choose one, the arrow keys move it."
+          ></canvas>
+          <div id="mixHint" class="empty-hint">
+            <strong>Add sounds to blend them</strong>
+            <span>Drop files here, record one (R), or press + beside one of the game's</span>
+          </div>
+        </div>
         <div class="timeline-box" id="timelineBox">
           <canvas
             id="timeline"
@@ -264,6 +276,122 @@
           </button>
           <button type="button" class="btn btn-primary" id="recordButton">Record</button>
         </div>
+      </div>
+    </dialog>
+
+    <dialog id="apartDialog" class="dialog" aria-labelledby="apartTitle">
+      <form method="dialog" class="dialog-header">
+        <h2 id="apartTitle">Take apart</h2>
+        <button class="btn btn-icon" value="cancel" aria-label="Close">✕</button>
+      </form>
+      <div class="apart-bar">
+        <div class="button-row">
+          <button
+            type="button"
+            class="btn btn-primary"
+            id="apartPlay"
+            title="Play what is chosen, or everything (Space)"
+          >
+            Play
+          </button>
+          <button
+            type="button"
+            class="btn btn-small"
+            data-map-tool="pick"
+            title="Click a note, or drag over some; Shift adds, Alt takes one tone of it, a double-click the whole sound (V)"
+          >
+            Pick
+          </button>
+          <button
+            type="button"
+            class="btn btn-small"
+            data-map-tool="area"
+            title="Drag over a stretch, to take everything that is heard in it (A)"
+          >
+            Area
+          </button>
+          <button
+            type="button"
+            class="btn btn-small"
+            id="apartAlike"
+            title="Choose every note that sounds like the chosen one (L)"
+          >
+            All alike
+          </button>
+          <button
+            type="button"
+            class="btn btn-small"
+            id="apartFit"
+            title="Show the whole recording (F)"
+          >
+            Fit
+          </button>
+        </div>
+        <div class="button-row">
+          <button
+            type="button"
+            class="btn btn-small"
+            id="apartNew"
+            title="Make a sound of what is chosen (N)"
+          >
+            New sound
+          </button>
+          <button
+            type="button"
+            class="btn btn-small"
+            id="apartNone"
+            title="It belongs to no sound (Delete)"
+          >
+            Leave out
+          </button>
+          <button type="button" class="btn btn-small" id="apartUndo" title="Undo (Ctrl+Z)">
+            Undo
+          </button>
+          <button type="button" class="btn btn-small" id="apartRedo" title="Redo (Ctrl+Shift+Z)">
+            Redo
+          </button>
+        </div>
+      </div>
+      <div class="apart-body">
+        <canvas
+          id="apartMap"
+          tabindex="0"
+          role="img"
+          aria-label="The recording over time and pitch, with every note in the colour of its sound"
+        ></canvas>
+        <div class="apart-side">
+          <h3 class="section-title">Sounds<span id="apartCount"></span></h3>
+          <label class="field inline" title="Guesses anew what belongs together">
+            <span class="label">Guess</span>
+            <select class="input" id="apartFineness">
+              <option value="0.6">Fewer: joins more</option>
+              <option value="1">As it sounds</option>
+              <option value="3">More: tells more apart</option>
+            </select>
+          </label>
+          <ul class="game-sounds parts" id="apartParts"></ul>
+        </div>
+      </div>
+      <div class="dialog-footer">
+        <span class="hint" id="apartMessage" role="status"></span>
+        <span class="grow"></span>
+        <span class="hint" id="apartPointer"></span>
+        <button
+          type="button"
+          class="btn"
+          id="apartUse"
+          title="After the recording, each cut out by itself"
+        >
+          Add
+        </button>
+        <button
+          type="button"
+          class="btn btn-primary"
+          id="apartMix"
+          title="Each in a lane of its own, to blend them anew"
+        >
+          Mix them…
+        </button>
       </div>
     </dialog>
 
