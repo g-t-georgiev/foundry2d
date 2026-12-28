@@ -1,13 +1,15 @@
 import { describe, it, expect } from "vite-plus/test";
 import { buildAtlas, createImage } from "@gs2d/atlas";
+import type { GameManifest } from "@gs2d/contracts";
 import { MemoryStorage, readZip } from "@gs2d/core";
-import { frameName, sheetFiles, safeName } from "../src/export";
+import { exportFiles, frameName, sheetFiles, safeName } from "../src/export";
 import { externalizeSprites, internalizeSprites } from "../src/io/assets";
 import { findImage, isImagePath, spriteName } from "../src/io/images";
 import { LiveFolder, type DirectoryLike } from "../src/io/liveFolder";
 import { fromPackFile, PackFormatError, toPackFile } from "../src/io/packFile";
 import { detectAnimations, frameTags, packOrder } from "../src/model/animations";
 import { cleanName, PackProject, type SpriteImage } from "../src/model/PackProject";
+import { gameRequest, placeFiles } from "../src/pack/inputs";
 import { Jobs, type Request } from "../src/pack/jobs";
 import { Packer } from "../src/pack/Packer";
 import {
@@ -385,6 +387,35 @@ describe("export variants", () => {
     const only = [...sheetFiles("p", atlas.sheets, { ...settings, scales: [3] })];
     expect(only.map((f) => [f.imageName, f.image.width])).toEqual([["p.webp", 60]]);
     expect(parseSettings({ scales: [] }).scales).toEqual([1]);
+  });
+});
+
+describe("sheets for a game", () => {
+  it("come in the resolutions it asks for, as one asset with one set of clips", async () => {
+    const manifest = {
+      version: 1,
+      game: "G",
+      contracts: { spritesheet: { version: 1, scales: [2, 1] }, animation: 1 },
+      assets: { spritesheet: { dir: "s", file: "sheet-{id}.json" }, animation: "a" },
+    } as GameManifest;
+    const { sheets } = buildAtlas(
+      ["w_1", "w_2"].map((n) => ({ name: frameName(n), image: createImage(10, 10) })),
+      { algorithm: "horizontal", alias: false, trim: false }
+    );
+    const animations = detectAnimations(["w_1", "w_2"]);
+    // The pack's own scales are for engines.
+    const settings = parseSettings({ scales: [4] });
+    const request = gameRequest(manifest, { name: "p", sheets, settings, animations });
+    const files = placeFiles(manifest, await exportFiles(request));
+    expect(files.map((f) => f.path)).toEqual([
+      "s/p.png",
+      "s/sheet-p.json",
+      "a/p.animation.json",
+      "s/p@2x.png",
+      "s/sheet-p@2x.json",
+    ]);
+    const twice = JSON.parse(new TextDecoder().decode(files[4].data)) as unknown;
+    expect(twice).toMatchObject({ id: "p", scale: 2, width: 40, image: "p@2x.png" });
   });
 });
 

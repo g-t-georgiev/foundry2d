@@ -157,7 +157,7 @@ const CELL = 16;
 const manifestOf = (name: string, port: number): GameManifest => ({
   version: 1,
   game: name,
-  contracts: { spritesheet: 1, animation: 1, level: 2 },
+  contracts: { spritesheet: { version: 1, scales: [1, 2] }, animation: 1, level: 2 },
   assets: { spritesheet: "assets/sprites", animation: "assets/sprites", level: "assets/levels" },
   workFiles: "art",
   devServer: `http://localhost:${port}`,

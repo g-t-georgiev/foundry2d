@@ -798,7 +798,12 @@ export default class Application {
     if (!this.atlas || !packerWrites(manifest, "spritesheet")) return [];
     const { name, settings } = this.project;
     const exported = await this.packer.export(
-      gameRequest({ name, sheets: this.atlas.sheets, settings, animations: this.animations })
+      gameRequest(manifest, {
+        name,
+        sheets: this.atlas.sheets,
+        settings,
+        animations: this.animations,
+      })
     );
     return placeFiles(manifest, exported);
   }

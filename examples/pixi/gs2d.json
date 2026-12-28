@@ -2,7 +2,10 @@
   "version": 1,
   "game": "Coins (PixiJS)",
   "contracts": {
-    "spritesheet": 1,
+    "spritesheet": {
+      "version": 1,
+      "scales": [1, 2]
+    },
     "animation": 1,
     "level": 2
   },

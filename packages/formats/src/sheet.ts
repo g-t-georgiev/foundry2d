@@ -55,6 +55,8 @@ export interface FrameTag {
 export interface SheetWriteOptions {
   /** File name of the sheet image, as referenced from the data. */
   image: string;
+  /** The contract's id, when it isn't the image's name: a sheet's resolutions share theirs. */
+  id?: string;
   /** Export scale (written where the format has a field for it). */
   scale: number;
   /**

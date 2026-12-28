@@ -41,6 +41,7 @@ Status: **version 1**, written by the tools and read by the pilot game since Pha
 - `x, y, w, h`: the sprite on the image, `w` and `h` upright. `rotated: true` means stored turned 90° clockwise.
 - `source`: present when transparent edges were trimmed: the untrimmed size and where the stored part sits in it.
 - `pivot`: the point placed at the sprite's position, 0..1 of the untrimmed size.
+- `scale`: pixels of the sheet per pixel of the art. A game that lists `scales` for its sheets in `gs2d.json` gets each sheet once per scale: `actors.sheet.json` and `actors@2x.sheet.json`, each with its image. They are one asset: the same `id` and sprite names, and one animation file for all. `scaleFor(scales, devicePixelRatio)` picks one and `scaledFile(path, scale)` names its file; the game draws every one at the same size (the adapters do, by `scale`).
 - It's TexturePacker's model with plainer names, so engines that read TexturePacker JSON map it in a few lines; Packer keeps writing the engine formats too.
 
 ### `animation`
@@ -188,7 +189,7 @@ As in the engines (PixiJS's `animations`, Phaser's `generateFrameNames` with `fr
 }
 ```
 
-- `contracts`: the kinds and versions the game reads; the studio writes nothing else.
+- `contracts`: the kinds and versions the game reads; the studio writes nothing else. Sprite sheets can list `scales`, 1 among them (`{ "version": 1, "scales": [1, 2] }`): the resolutions Pixel and Packer write every sheet in.
 - `assets`: per kind, a folder relative to the game's, or `{ dir, file, tools }` (sounds also `sets`, see [the sound contract](#the-sound-contract-decided-2026-11-28)): `file` is the name with `{id}` (defaults `{id}.sheet.json`, `{id}.animation.json`, `{id}.level.json` (`{id}.ldtk` for level version 2), `{id}.sound.json`) and `tools` the tools that may write it (`pixel`, `packer`, `levels`, `sound`; by default every tool that can: Levels writes its tilesets as sheets).
 - `workFiles`: where the tools keep their work files (`.aseprite`, `.gs2dpack`, `.gs2dsound`…) in the game's repository.
 - `requires`: the animation clips the game asks for (from the sheets' frame names and any animation files, see [Clips from frame names](#clips-from-frame-names-decided-2026-11-28); the game may draw the rest itself), and for levels the grids with their value names and the entity types a level may hold.

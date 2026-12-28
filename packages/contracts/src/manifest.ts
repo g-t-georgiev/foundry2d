@@ -15,7 +15,8 @@ export interface GameManifest {
   /** The game's name. */
   game: string;
   contracts: Partial<{
-    spritesheet: ContractUse;
+    /** With the scales the game wants every sheet in. */
+    spritesheet: SheetUse;
     animation: ContractUse;
     /** 1: `.level.json` files (this package's `level` contract); 2: LDtk projects (`.ldtk`). */
     level: ContractUse;
@@ -45,6 +46,23 @@ export type ToolName = "pixel" | "packer" | "levels" | "sound";
 export type ContractUse<Feature extends string = string> =
   | number
   | { version: number; features?: Feature[] };
+
+/** The scales a sheet can be written in: whole ones, so pixel art stays sharp. */
+export const SHEET_SCALES: readonly number[] = [1, 2, 3, 4];
+
+/** How a game reads its sprite sheets. */
+export type SheetUse =
+  | number
+  | {
+      version: number;
+      features?: string[];
+      /**
+       * The resolutions of every sheet, e.g. [1, 2]: `hero.sheet.json` and `hero@2x.sheet.json`,
+       * each with its image. The game takes the one for its screen and draws both at the same
+       * size. 1 is always there. Default [1].
+       */
+      scales?: number[];
+    };
 
 /** The files a game can read its sounds from: notes for its sound engine, or audio. */
 export const SOUND_FORMATS = ["json", "wav", "ogg", "mp3"] as const;
@@ -262,6 +280,20 @@ export function validateManifest(raw: unknown): ValidationResult {
         if (bad.length)
           errors.push(`contracts.${kind}.features has unknown features: ${bad.join(", ")}.`);
       }
+      if (isRecord(use) && use.scales !== undefined) {
+        const { scales } = use;
+        const ok =
+          Array.isArray(scales) &&
+          scales.includes(1) &&
+          scales.every((s) => SHEET_SCALES.includes(s as number)) &&
+          new Set(scales).size === scales.length;
+        if (kind !== "spritesheet")
+          errors.push(`contracts.${kind}.scales: only sprite sheets have scales.`);
+        else if (!ok)
+          errors.push(
+            `contracts.spritesheet.scales must list 1 and any others of: ${SHEET_SCALES.slice(1).join(", ")}.`
+          );
+      }
       if (isRecord(use) && use.formats !== undefined) {
         const known: readonly string[] = SOUND_FORMATS;
         const ok = isNameList(use.formats) && use.formats.length > 0;
@@ -299,6 +331,23 @@ export function validateManifest(raw: unknown): ValidationResult {
   }
   checkRequirements(raw.requires, errors);
   return result(errors);
+}
+
+/** The resolutions the game wants its sheets in, the smallest first. */
+export function sheetScales(manifest: GameManifest): readonly number[] {
+  const use = manifest.contracts.spritesheet;
+  const scales = typeof use === "object" ? use.scales : undefined;
+  return scales ? [...scales].sort((a, b) => a - b) : [1];
+}
+
+/** A sheet's file in another resolution: "hero.sheet.json" → "hero@2x.sheet.json". */
+export const scaledFile = (path: string, scale: number): string =>
+  scale === 1 ? path : path.replace(/(\.sheet)?\.[^./\\]+$/, (ending) => `@${scale}x${ending}`);
+
+/** The resolution for a screen of this density: the smallest that is sharp on it, else the largest. */
+export function scaleFor(scales: readonly number[], density: number): number {
+  const sorted = [...scales].sort((a, b) => a - b);
+  return sorted.find((s) => s >= density) ?? sorted.at(-1) ?? 1;
 }
 
 /** Where a kind is written, with the defaults; `null` when the game doesn't read it. */

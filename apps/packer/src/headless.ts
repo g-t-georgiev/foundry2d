@@ -80,7 +80,12 @@ export async function packForGame(
   if (sprites.size === 0) throw new Error("There are no drawings beside it and no sprites in it.");
   const { inputs, animations } = packInputs(sortSprites([...sprites.values()]), settings);
   const { sheets } = buildAtlas(inputs, atlasOptions(settings));
-  const request = gameRequest({ name: name || fallbackName, sheets, settings, animations });
+  const request = gameRequest(manifest, {
+    name: name || fallbackName,
+    sheets,
+    settings,
+    animations,
+  });
   return {
     files: placeFiles(manifest, await exportFiles(request)),
     sprites: sprites.size,

@@ -81,7 +81,10 @@ export const sheetData = (sheet: AtlasSheet): SheetData => ({
 });
 
 /** The sheet enlarged by a whole factor (nearest neighbour), frames included. */
-export function scaleSheet(sheet: AtlasSheet, factor: number): AtlasSheet {
+export function scaleSheet<T extends Pick<AtlasSheet, "image" | "frames">>(
+  sheet: T,
+  factor: number
+): T {
   const k = Math.max(1, Math.floor(factor));
   if (k === 1) return sheet;
   return {

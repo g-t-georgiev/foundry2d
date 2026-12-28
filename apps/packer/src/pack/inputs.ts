@@ -1,5 +1,12 @@
 import type { AtlasInput, RgbaImage } from "@gs2d/atlas";
-import { assetPath, assetPlace, type GameManifest } from "@gs2d/contracts";
+import {
+  assetPath,
+  assetPlace,
+  scaledFile,
+  sheetScales,
+  type GameManifest,
+  type SpriteSheetAsset,
+} from "@gs2d/contracts";
 import { frameName, type ExportFile, type ExportRequest } from "../export";
 import { detectAnimations, packOrder, type Animation } from "../model/animations";
 import type { Pivot } from "../model/PackProject";
@@ -32,13 +39,18 @@ export const packerWrites = (manifest: GameManifest, kind: "spritesheet" | "anim
   assetPlace(manifest, kind)?.tools.includes("packer") ?? false;
 
 /**
- * The settings of an export to a game: its own data format, and one set of
- * sheets at 1×, since sprites are drawn at the game's size.
+ * The settings of an export to a game: its own data format, and the sheets in
+ * the resolutions its gs2d.json asks for. The pack's own scales are for
+ * engine exports: how big sprites are drawn is the game's.
  */
-export const gameRequest = (request: Omit<ExportRequest, "output">): ExportRequest => ({
+export const gameRequest = (
+  manifest: GameManifest,
+  request: Omit<ExportRequest, "output" | "forGame">
+): ExportRequest => ({
   ...request,
-  settings: { ...request.settings, dataFormat: "gs2d", scales: [1] },
+  settings: { ...request.settings, dataFormat: "gs2d", scales: sheetScales(manifest) },
   output: "files",
+  forGame: true,
 });
 
 /** An export's files where the game's manifest places them. */
@@ -46,17 +58,19 @@ export function placeFiles(
   manifest: GameManifest,
   files: readonly ExportFile[]
 ): { path: string; data: Uint8Array }[] {
-  const idOf = (bytes: Uint8Array) =>
-    (JSON.parse(new TextDecoder().decode(bytes)) as { id: string }).id;
+  const read = (bytes: Uint8Array) =>
+    JSON.parse(new TextDecoder().decode(bytes)) as Pick<SpriteSheetAsset, "id" | "scale">;
   const { dir } = assetPlace(manifest, "spritesheet")!;
   return files.flatMap(({ name, bytes }) => {
     if (name.endsWith(".animation.json")) {
       return packerWrites(manifest, "animation")
-        ? [{ path: assetPath(manifest, "animation", idOf(bytes))!, data: bytes }]
+        ? [{ path: assetPath(manifest, "animation", read(bytes).id)!, data: bytes }]
         : [];
     }
     if (name.endsWith(".sheet.json")) {
-      return [{ path: assetPath(manifest, "spritesheet", idOf(bytes))!, data: bytes }];
+      const { id, scale = 1 } = read(bytes);
+      const path = scaledFile(assetPath(manifest, "spritesheet", id)!, scale);
+      return [{ path, data: bytes }];
     }
     return [{ path: dir ? `${dir}/${name}` : name, data: bytes }];
   });

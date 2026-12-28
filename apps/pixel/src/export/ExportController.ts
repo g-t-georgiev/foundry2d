@@ -1,3 +1,5 @@
+import { scaleSheet } from "@gs2d/atlas";
+import { scaledFile } from "@gs2d/contracts";
 import type { Storage } from "@gs2d/core";
 import { downloadBlob, gameExportNote } from "@gs2d/workspace";
 import type { Sprite } from "../model/Sprite";
@@ -235,9 +237,12 @@ export class ExportController {
   /**
    * The sprite as Game Studio 2D files for a game (export on save, 12.3):
    * a horizontal strip of every frame, flattened at 1×, its sheet and one
-   * clip of every frame named after the sprite.
+   * clip of every frame named after the sprite; and the strip in the other
+   * resolutions the game asks for.
    */
-  async contractFiles(): Promise<{ name: string; data: Blob | string }[]> {
+  async contractFiles(
+    scales: readonly number[] = [1]
+  ): Promise<{ name: string; data: Blob | string }[]> {
     const base = safeName(this.getName());
     const sheet = this.buildSheet({
       layout: "horizontal",
@@ -250,14 +255,21 @@ export class ExportController {
       data: "gs2d",
       output: "files",
     });
-    const imageName = `${base}.png`;
-    const data = sheetDataFiles(sheetFormat("gs2d"), base, sheetData(sheet), {
-      image: imageName,
-      scale: 1,
-      frameTags: this.frameTags(base),
-    });
-    const png = await this.encode(sheet.image, "png", 1, "#000000");
-    return [{ name: imageName, data: png }, ...data.map((f) => ({ name: f.name, data: f.text }))];
+    const files: { name: string; data: Blob | string }[] = [];
+    for (const scale of scales) {
+      const scaled = scaleSheet(sheet, scale);
+      const image = scaledFile(`${base}.png`, scale);
+      files.push({ name: image, data: await this.encode(scaled.image, "png", 1, "#000000") });
+      const data = sheetDataFiles(sheetFormat("gs2d"), base, sheetData(scaled), {
+        id: base,
+        image,
+        scale,
+        // The clips are the same in every resolution.
+        frameTags: scale === 1 ? this.frameTags(base) : [],
+      });
+      files.push(...data.map((f) => ({ name: f.name, data: f.text })));
+    }
+    return files;
   }
 
   /** The clips of the sheet: the sprite's tags, or all of it under its own name. */
