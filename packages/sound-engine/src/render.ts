@@ -5,7 +5,7 @@ import type {
   SoundSequenceEvent,
   SoundSequenceTrack,
 } from "@gs2d/contracts";
-import { endOf, lengthOf, lfoPeriod, patternPeriod, startOf, basisOf } from "../model/sound";
+import { endOf, lengthOf, lfoPeriod, patternPeriod, startOf, basisOf } from "./timing";
 import { BUILTIN_WAVES, harmonicsOf } from "./waves";
 
 /*
@@ -187,27 +187,69 @@ export async function render(
   const tracks = (sound.kind === "loop" ? sound.pattern!.tracks : sound.tracks).filter(
     (_, i) => !silent.has(i)
   );
-  const notes = tracks.flatMap((track) => track.events.map((event) => ({ track, event })));
+  const notes = tracks.flatMap((track) =>
+    track.events.map((event) => ({ track, event, at: startOf(event, basis) }))
+  );
   const end = Math.max(0, ...notes.map(({ event }) => endOf(event, basis)));
-  const play = (offline: OfflineAudioContext, from: number) => {
-    const waves = new Waves(offline, sound);
-    for (const { track, event } of notes) {
-      playNote(offline, waves, track, event, from + startOf(event, basis));
-    }
-  };
 
   if (sound.kind === "loop") {
     // Notes that end after the loop's end are still heard in the next round: the last round is kept.
     const period = patternPeriod(sound);
     const frames = Math.max(1, Math.round(period * SAMPLE_RATE));
     const rounds = Math.max(1, Math.ceil(end / period));
-    const offline = context((frames * rounds) / SAMPLE_RATE);
-    for (let i = 0; i < rounds; i++) play(offline, (frames * i) / SAMPLE_RATE);
-    const samples = (await samplesOf(offline)).slice(-frames);
+    const all = Array.from({ length: rounds }, (_, round) =>
+      notes.map((note) => ({ ...note, at: note.at + (frames * round) / SAMPLE_RATE }))
+    ).flat();
+    const samples = (await renderNotes(sound, all, frames * rounds)).slice(-frames);
     return { channels: [samples], sampleRate: SAMPLE_RATE, loops: true };
   }
 
-  const offline = context(Math.max(0.05, sound.durationSec, end + 0.015));
-  play(offline, 0);
-  return { channels: [await samplesOf(offline)], sampleRate: SAMPLE_RATE, loops: false };
+  const seconds = Math.max(0.05, sound.durationSec, end + 0.015);
+  if (seconds > LONGEST) throw new Error("The sound is longer than ten minutes.");
+  const samples = await renderNotes(sound, notes, Math.max(1, Math.round(seconds * SAMPLE_RATE)));
+  return { channels: [samples], sampleRate: SAMPLE_RATE, loops: false };
+}
+
+interface Note {
+  track: SoundSequenceTrack;
+  event: SoundSequenceEvent;
+  at: number;
+}
+
+/** So many notes are rendered at once. */
+const GROUP = 150;
+/** In seconds; longer notes are rendered on their own, or their group would last as long. */
+const LONG = 1;
+
+/**
+ * Renders notes a group at a time, and adds the groups. A browser goes
+ * through every note for every moment, heard or not: all at once, the
+ * thousands of a sound followed closely took minutes and gigabytes.
+ */
+async function renderNotes(
+  sound: SoundAsset,
+  notes: readonly Note[],
+  length: number
+): Promise<Float32Array<ArrayBuffer>> {
+  const samples = new Float32Array(length);
+  const sorted = [...notes].sort((a, b) => a.at - b.at);
+  for (const some of [
+    sorted.filter((n) => lengthOf(n.event) <= LONG),
+    sorted.filter((n) => lengthOf(n.event) > LONG),
+  ]) {
+    for (let i = 0; i < some.length; i += GROUP) {
+      const group = some.slice(i, i + GROUP);
+      const first = Math.min(length, Math.floor(group[0].at * SAMPLE_RATE));
+      const from = first / SAMPLE_RATE;
+      const end = Math.max(...group.map((n) => n.at + Math.max(0.015, lengthOf(n.event))));
+      const frames = Math.min(length - first, Math.ceil((end - from + 0.015) * SAMPLE_RATE));
+      if (frames <= 0) continue;
+      const context = new OfflineAudioContext(1, frames, SAMPLE_RATE);
+      const waves = new Waves(context, sound);
+      for (const { track, event, at } of group) playNote(context, waves, track, event, at - from);
+      const made = (await context.startRendering()).getChannelData(0);
+      for (let k = 0; k < frames; k++) samples[first + k] += made[k];
+    }
+  }
+  return samples;
 }

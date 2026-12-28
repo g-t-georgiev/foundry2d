@@ -1,7 +1,7 @@
 import { answerAgents } from "@gs2d/workspace";
 import type Application from "./Application";
 import { loudnessAt } from "./audio/loudness";
-import { render } from "./audio/render";
+import { render } from "@gs2d/sound-engine";
 import { peakOf } from "./audio/wav";
 import { fromSoundFile, toSoundFile } from "./io/soundFile";
 import { forGame } from "./model/sound";

@@ -6,7 +6,7 @@ import {
   recordMicrophone,
   type Take,
 } from "../audio/recorder";
-import type { Rendered } from "../audio/render";
+import type { Rendered } from "@gs2d/sound-engine";
 import { peakOf } from "../audio/wav";
 
 const COMPUTER = "computer";

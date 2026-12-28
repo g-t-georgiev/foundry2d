@@ -1,5 +1,5 @@
 import { call, isNative } from "@gs2d/workspace";
-import { SAMPLE_RATE, type Rendered } from "./render";
+import { SAMPLE_RATE, type Rendered } from "@gs2d/sound-engine";
 import { peakOf } from "./wav";
 
 /*

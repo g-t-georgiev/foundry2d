@@ -1,0 +1,19 @@
+{
+  "name": "@gs2d/sound-engine",
+  "version": "1.0.0",
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "vp test run",
+    "tsc:check": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@gs2d/contracts": "workspace:*",
+    "typescript": "^5.4.0",
+    "vite-plus": "catalog:"
+  }
+}

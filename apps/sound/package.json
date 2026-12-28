@@ -12,6 +12,7 @@
   "dependencies": {
     "@gs2d/contracts": "workspace:*",
     "@gs2d/core": "workspace:*",
+    "@gs2d/sound-engine": "workspace:*",
     "@gs2d/ui": "workspace:*",
     "@gs2d/workspace": "workspace:*",
     "wasm-media-encoders": "0.7.0"

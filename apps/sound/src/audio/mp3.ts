@@ -2,7 +2,7 @@
 import { createEncoder } from "wasm-media-encoders";
 // A file of its own, so that anyone may put another build of LAME in its place (LGPL).
 import lame from "wasm-media-encoders/wasm/mp3?url";
-import type { Rendered } from "./render";
+import type { Rendered } from "@gs2d/sound-engine";
 
 /*
  * MP3 files, compressed by LAME. It leaves out the frame that says how long

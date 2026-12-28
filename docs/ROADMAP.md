@@ -55,6 +55,7 @@ packages/
               + render loop + ResizeObserver + keybinding map + pointer→grid
               mapping. Both apps embed it.
   store/      (as is)
+  sound-engine/  Plays notes and audio files, in games and in Sound (14.8)
   ui/         Shared web components. Add: tool-bar, palette, panel/section,
               tileset-picker, property-grid, modal, status-bar.
 apps/
@@ -861,6 +862,7 @@ A tool of the studio, **Sound** (`apps/sound`), in TypeScript like the others, w
 - **14.5 Finishing ✅ (2026-12-28):**
   - **Sound sets**, as skins are for art: a game names a folder for them (`assets.sound.sets`), and a set holds only the sounds it replaces. Sound shows each set with what it lacks, and makes a version of a sound for it. The pilot can take it up when it wants one: its `gs2d.json` names no sets yet, and its engine would load them.
   - **Sound tools for agents** in the MCP server: notes are read, drawn as a picture, made and changed in `.gs2dsound` and `.sound.json` files, and sent to a game that reads notes. Audio files need the studio's web view, so an agent makes those in the open studio, where it also hears of the loudness, plays the sound to the user, and changes it as one step to undo. Recordings it can only read about: they are the user's.
+- **14.8 One sound engine ✅ (2026-12-28):** `packages/sound-engine` plays notes and audio files: load, play, pause, resume, stop, loop, channels, volume, rate. The Sound tool plays with it, and so can any game: `vp run build:engine` makes a package of one file without dependencies. Notes are rendered 150 at a time: 16,693 of them, from a recording followed closely, took minutes and gigabytes at once, and take 3 s now. Recording and analysis stay in `apps/sound`. The pilot still has an engine of its own, which lacks `harmonicWaves`, `envelope` and `noise`; changing over is its own decision.
 - **Later:** real source separation (a voice out of a mix) needs a trained model (e.g. Demucs through ONNX).
 
 ### Phase 15: MCP servers ✅ (2026-12-27; moved before Phase 14, whose tools join it)

@@ -2,7 +2,7 @@ import type { Noise } from "../analysis/clean";
 import { bytesToDataUrl, dataUrlToBytes } from "@gs2d/core";
 import { isUntouched, soundsLike, type Cut, type Recording } from "../model/recording";
 import { gainFor } from "./loudness";
-import { SAMPLE_RATE, type Rendered } from "./render";
+import { SAMPLE_RATE, type Rendered } from "@gs2d/sound-engine";
 
 /** Longer recordings would fill the memory. */
 const LONGEST = 10 * 60;
