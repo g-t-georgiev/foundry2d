@@ -15,6 +15,8 @@ export class Player {
   private readonly engine = new SoundEngine();
   private playback: Playback | null = null;
   private offset = 0;
+  /** Whether what plays is made to be played over and over. */
+  private loops = false;
 
   /** `ended` is called when a sound stops, by itself or not. */
   constructor(private readonly ended: () => void) {}
@@ -29,9 +31,15 @@ export class Player {
     return at === null ? null : this.offset + at;
   }
 
+  /** What plays goes on, to its end or round again. Sounds made as a loop always do. */
+  set loop(loop: boolean) {
+    if (this.playback) this.playback.loop = loop || this.loops;
+  }
+
   play(sound: Rendered, { loop, from = 0, start = 0, end = Infinity, offset = 0 }: Playing): void {
     this.silence();
     this.offset = offset;
+    this.loops = sound.loops;
     const playback = this.engine.play(sound, {
       loop,
       from: from - offset,

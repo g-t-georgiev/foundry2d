@@ -833,6 +833,17 @@ test("a sound follows a game's frames, and is shown as text", async ({ page }) =
   await expect(page.locator("#time")).not.toHaveText(/^0\.00/);
 });
 
+test("looping is turned off while a sound plays, and it plays to its end", async ({ page }) => {
+  await start(page, "effect");
+  await page.keyboard.press("l");
+  await page.keyboard.press("Space");
+  await expect.poll(() => app(page, (a) => a.player.position ?? 0)).toBeGreaterThan(0);
+  await page.waitForTimeout(700);
+  expect(await app(page, (a) => a.player.playing)).toBe(true);
+  await page.keyboard.press("l");
+  await expect(page.locator("#playButton")).toHaveText("Play");
+});
+
 test("a sound is recorded from the microphone", async ({ page }) => {
   await openApp(page, "./?new=effect");
   const dialog = page.locator("#recordDialog");
