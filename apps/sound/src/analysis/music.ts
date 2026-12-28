@@ -43,9 +43,7 @@ function inWorker(
     };
     worker.onerror = (ev) => {
       ev.preventDefault();
-      end(() =>
-        reject(new Error("The model couldn't be run here. It needs about 2 GB of memory."))
-      );
+      end(() => reject(new Error("The model couldn't be run here.")));
     };
     worker.postMessage(request, [request.model]);
   });

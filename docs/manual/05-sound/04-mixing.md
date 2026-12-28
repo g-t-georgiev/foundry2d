@@ -32,8 +32,8 @@ A quiet sound at the same pitch as a loud one stays partly inside it: no way of 
 **Split music…**, under the sounds, takes a piece of music apart into **Drums**, **Bass**, **Voice** and **The rest**, each in a lane of a mix, with a model that was trained on songs. All lanes together are the recording again, and a lane can be taken apart further on the map.
 
 - The model (HT-Demucs, by Meta, MIT licence) isn't part of the studio. The first time, Sound asks whether to download it: 166 MB from huggingface.co. After that it works offline. Your recordings never leave your computer.
-- It needs about 2 GB of free memory, and longer than the music lasts. **Stop** ends it.
-- It knows instruments and singing, not a game's sounds: for effects over a siren, the map is better.
+- It needs about 1.5 GB of free memory, and several times as long as the music lasts: four minutes for 36 seconds on a small laptop. **Stop** ends it.
+- It knows instruments and singing, not a game's sounds. A siren over a tune comes out well, as **Voice**. Effects over a siren stay mixed: use the map for those.
 - The studio's **Settings**, **Remove the model for music**, gives the space back.
 
 ## The mix
