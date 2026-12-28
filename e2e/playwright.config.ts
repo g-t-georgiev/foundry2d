@@ -76,6 +76,8 @@ export default defineConfig({
         },
       },
     },
+    // The engine has no page of its own: its tests load it in Sound's.
+    { ...project("sound", "engine.spec.ts"), name: "engine" },
     project("docs", "docs.spec.ts"),
     project("piskel", "piskel.spec.ts"),
     project("studio", "site.spec.ts"),
