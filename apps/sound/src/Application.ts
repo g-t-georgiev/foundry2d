@@ -1326,9 +1326,7 @@ export default class Application {
   private toggleLoop(): void {
     this.loop = !this.loop;
     $("#loopButton").setAttribute("aria-pressed", String(this.loop));
-    if (!this.player.playing || this.aside) return;
-    if (this.project.recording) void this.play(this.player.position ?? this.cue);
-    else this.renderSoon();
+    if (!this.aside) this.player.loop = this.loop;
   }
 
   // ------------------------------------------------------------------ files

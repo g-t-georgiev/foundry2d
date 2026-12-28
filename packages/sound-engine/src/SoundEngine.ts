@@ -1,6 +1,11 @@
-import { parseSoundAsset, type SoundAsset } from "@gs2d/contracts";
+import {
+  parseSoundAsset,
+  type HarmonicWaveSpec,
+  type SoundAsset,
+  type WaveTable,
+} from "@gs2d/contracts";
 import { render, SAMPLE_RATE, type Rendered } from "./render";
-import { durationOf, stretched } from "./timing";
+import { durationOf, stretched, tracksOf } from "./timing";
 
 /** What the engine plays: notes, a file's bytes, samples, or the address of a file. */
 export type SoundSource = SoundAsset | Rendered | AudioBuffer | ArrayBuffer | Blob | string | URL;
@@ -17,8 +22,10 @@ export interface PlayOptions {
   end?: number;
   /** How fast. Notes keep their pitch; samples get higher when faster, as a tape does. */
   rate?: number;
-  /** Instead of a rate: how many seconds the whole sound is to take. */
+  /** How many seconds the whole sound is to take, at rate 1; goes before a frame rate. */
   seconds?: number;
+  /** The game's frames a second, for this sound alone; see the engine's own. */
+  frameRate?: number;
   /** A name to stop, pause or resume it by, with others of that name. */
   channel?: string;
   /** Ends what else plays on its channel. */
@@ -26,6 +33,9 @@ export interface PlayOptions {
   /** Seconds in which it grows to its volume. */
   fadeIn?: number;
 }
+
+/** What makes a sound faster or slower. */
+type Speed = Pick<PlayOptions, "rate" | "seconds" | "frameRate">;
 
 export type PlaybackState = "loading" | "playing" | "paused" | "ended";
 
@@ -55,12 +65,37 @@ function bufferOf({ channels, sampleRate, loops }: Rendered): Ready {
 /** Rates this close are one. */
 const keyOf = (rate: number) => Math.round(rate * 1e4) / 1e4;
 
+/** The frames a second that notes were made for, if they follow the game's. */
+const followed = ({ timing }: SoundAsset): number | null =>
+  timing && timing.lockToFps !== false ? timing.fpsBasis : null;
+
 /** How fast a sound is to be played. */
-function rateOf(sound: SoundAsset | Ready, { rate = 1, seconds }: PlayOptions): number {
+function rateOf(sound: SoundAsset | Ready, { rate = 1, seconds, frameRate }: PlayOptions): number {
   const length = isNotes(sound) ? durationOf(sound) : sound.buffer.duration;
-  const made = seconds ? length / seconds : rate;
+  const frames = frameRate !== undefined && isNotes(sound) ? followed(sound) : null;
+  const made = rate * (seconds ? length / seconds : frames ? frameRate! / frames : 1);
   if (!(made > 0) || !Number.isFinite(made)) throw new Error("A sound's rate is above 0.");
   return made;
+}
+
+/** The waves that notes name and don't bring along. */
+function missing(sound: SoundAsset): string[] {
+  const names = new Set<string | undefined>(sound.kind === "loop" ? [sound.wave] : []);
+  for (const track of tracksOf(sound)) {
+    names.add(track.wave);
+    for (const { wave } of track.events) names.add(wave);
+  }
+  const own = { ...sound.customWaves, ...sound.harmonicWaves };
+  return [...names].filter(
+    (name): name is string => name !== undefined && !Object.hasOwn(own, name)
+  );
+}
+
+/** Notes that play: how they were asked for, and the rate that comes to. */
+interface Timed {
+  sound: SoundAsset;
+  options: PlayOptions;
+  rate: number;
 }
 
 /** One sound being played. */
@@ -74,10 +109,21 @@ export class Playback {
   private readonly gain: GainNode;
   private startedAt = 0;
   private from = 0;
+  /** Where it should have been then, when its samples are of another speed. */
+  private due = 0;
   private part = { start: 0, end: 0 };
-  private rate = 1;
+  /** How fast its samples are played. */
+  private speed = 1;
+  /** How many seconds of its samples a second as heard is, at the speed it should have. */
+  private scale = 1;
+  /** What a source goes through, to hand over to another without a click. */
+  private edge: GainNode | null = null;
   /** Paused before it could start. */
   private held = false;
+  /** Whether it is played over and over, when that isn't left to the sound. */
+  private looped: boolean | undefined;
+  /** Whether the browser was told when it ends, which can't be taken back. */
+  private limited = false;
 
   /** @internal */
   constructor(
@@ -87,6 +133,7 @@ export class Playback {
     private level: number,
     private readonly gone: (playback: Playback) => void
   ) {
+    this.looped = options.loop;
     this.gain = context.createGain();
     this.gain.connect(out);
     this.finished = new Promise((resolve, reject) => (this.settle = { resolve, reject }));
@@ -104,13 +151,13 @@ export class Playback {
 
   /** How many seconds the sound lasts; `null` until it is read. */
   get duration(): number | null {
-    return this.ready && this.ready.buffer.duration / this.rate;
+    return this.ready && this.ready.buffer.duration / this.scale;
   }
 
   /** Seconds into the sound; `null` before it starts and after it ends. */
   get position(): number | null {
-    if (this.now === "paused") return this.from / this.rate;
-    return this.now === "playing" ? this.at() / this.rate : null;
+    if (this.now === "paused") return this.from / this.scale;
+    return this.now === "playing" ? this.at() / this.scale : null;
   }
 
   get volume(): number {
@@ -122,10 +169,34 @@ export class Playback {
     if (this.now !== "ended") this.fade(this.level, CLICK);
   }
 
+  /**
+   * Whether it is played over and over. Changed while it plays, it goes on
+   * from where it is: to its end, or round again.
+   */
+  get loop(): boolean {
+    return this.looped ?? this.ready?.loops ?? false;
+  }
+
+  set loop(loop: boolean) {
+    const { source, ready } = this;
+    if (this.now !== "playing" || !source || !ready || loop === this.loop) {
+      this.looped = loop;
+      return;
+    }
+    this.rebase();
+    this.looped = loop;
+    if (!this.limited && (loop || this.part.end >= ready.buffer.duration)) {
+      source.loop = loop;
+      return;
+    }
+    // The browser is to end it elsewhere than it was told: another takes over.
+    this.handOver();
+  }
+
   pause(): void {
     if (this.now === "loading") this.held = true;
     if (this.now !== "playing") return;
-    this.from = this.at();
+    this.rebase();
     this.now = "paused";
     this.end(CLICK);
   }
@@ -145,24 +216,62 @@ export class Playback {
     this.settle.resolve();
   }
 
-  /** @internal The sound can start: `rate` is how much faster its samples are played. */
-  begin(ready: Ready, rate: number): void {
+  /**
+   * @internal The sound can start: `speed` is how much faster its samples are
+   * played, `scale` how much faster than them it should be.
+   */
+  begin(ready: Ready, speed: number, scale = speed): void {
     if (this.now !== "loading") return;
     this.ready = ready;
-    this.rate = rate;
+    this.speed = speed;
+    this.scale = scale;
     const { start = 0, end = Infinity, from = start } = this.options;
     const { duration } = ready.buffer;
     this.part = {
-      start: Math.min(duration, Math.max(0, start * rate)),
-      end: Math.min(duration, end * rate),
+      start: Math.min(duration, Math.max(0, start * scale)),
+      end: Math.min(duration, end * scale),
     };
     if (this.part.end <= this.part.start) this.part = { start: 0, end: duration };
     const { start: first, end: last } = this.part;
-    const at = from * rate;
+    const at = from * scale;
     this.from = at >= first && at < last ? at : first;
-    if (this.loops && at >= last) this.from = first + ((at - first) % (last - first));
+    if (this.loop && at >= last) this.from = first + ((at - first) % (last - first));
+    this.due = this.from;
     if (this.held) this.now = "paused";
     else this.go(this.options.fadeIn ?? 0);
+  }
+
+  /** @internal It should be so much faster from here on; `refit` brings the samples for it. */
+  retime(factor: number): void {
+    if (this.now === "playing") this.rebase();
+    this.scale *= factor;
+  }
+
+  /**
+   * @internal The samples at the speed it should have are there. It goes on
+   * where it would be, had it been at that speed since it was asked for.
+   */
+  refit(ready: Ready): void {
+    if (this.now === "loading" || this.now === "ended") return;
+    if (ready === this.ready && Math.abs(this.due - this.from) < CLICK) return;
+    const { scale, part } = this;
+    const whole = part.end >= this.ready!.buffer.duration;
+    const { duration } = ready.buffer;
+    const playing = this.now === "playing";
+    if (playing) this.rebase();
+    const start = Math.min(duration, part.start / scale);
+    const end = whole ? duration : Math.min(duration, part.end / scale);
+    let from = this.due / scale;
+    if (from >= end) {
+      if (this.loop) from = start + ((from - start) % (end - start));
+      else if (playing) return this.stop();
+      else from = end;
+    }
+    this.ready = ready;
+    this.scale = 1;
+    this.part = { start, end };
+    this.from = this.due = from;
+    if (playing) this.handOver();
   }
 
   /** @internal */
@@ -174,36 +283,69 @@ export class Playback {
     this.settle.reject(error);
   }
 
-  private get loops(): boolean {
-    return this.options.loop ?? this.ready!.loops;
+  /** Counts from now on, from where it is. */
+  private rebase(): void {
+    const { start, end } = this.part;
+    const now = this.context.currentTime;
+    this.due += Math.max(0, now - this.startedAt) * this.scale;
+    if (this.loop && this.due > end) this.due = start + ((this.due - start) % (end - start));
+    this.from = this.at();
+    this.startedAt = now;
   }
 
   private at(): number {
     const { start, end } = this.part;
-    const at = this.from + Math.max(0, this.context.currentTime - this.startedAt) * this.rate;
-    return this.loops && at > end ? start + ((at - start) % (end - start)) : Math.min(at, end);
+    const at = this.from + Math.max(0, this.context.currentTime - this.startedAt) * this.speed;
+    return this.loop && at > end ? start + ((at - start) % (end - start)) : Math.min(at, end);
+  }
+
+  /** Other samples, or the same told otherwise, take over from what plays. */
+  private handOver(): void {
+    const { source, edge, context } = this;
+    if (source && edge) {
+      source.onended = () => edge.disconnect();
+      edge.gain.setValueAtTime(1, context.currentTime);
+      edge.gain.linearRampToValueAtTime(0, context.currentTime + CLICK);
+      source.stop(context.currentTime + CLICK);
+    }
+    this.begun(CLICK);
   }
 
   private go(fadeIn: number): void {
+    const { gain } = this.gain;
+    const now = this.context.currentTime;
+    gain.cancelScheduledValues(now);
+    if (fadeIn > 0) {
+      gain.setValueAtTime(0, now);
+      gain.linearRampToValueAtTime(this.level, now + fadeIn);
+    } else gain.setValueAtTime(this.level, now);
+    this.begun(0);
+  }
+
+  /** Starts a source where the sound is, which takes so long to come in. */
+  private begun(over: number): void {
     const { context, part } = this;
+    const edge = context.createGain();
+    edge.connect(this.gain);
+    if (over > 0) {
+      edge.gain.setValueAtTime(0, context.currentTime);
+      edge.gain.linearRampToValueAtTime(1, context.currentTime + over);
+    }
     const source = context.createBufferSource();
     source.buffer = this.ready!.buffer;
-    source.playbackRate.value = this.rate;
-    source.loop = this.loops;
+    source.playbackRate.value = this.speed;
+    source.loop = this.loop;
     source.loopStart = part.start;
     source.loopEnd = part.end;
-    source.connect(this.gain);
+    source.connect(edge);
     source.onended = () => {
       if (this.source === source) this.stop();
     };
-    this.gain.gain.cancelScheduledValues(context.currentTime);
-    if (fadeIn > 0) {
-      this.gain.gain.setValueAtTime(0, context.currentTime);
-      this.gain.gain.linearRampToValueAtTime(this.level, context.currentTime + fadeIn);
-    } else this.gain.gain.setValueAtTime(this.level, context.currentTime);
-    if (source.loop) source.start(0, this.from);
-    else source.start(0, this.from, part.end - this.from);
+    this.limited = !source.loop && part.end < this.ready!.buffer.duration;
+    if (this.limited) source.start(0, this.from, part.end - this.from);
+    else source.start(0, this.from);
     this.source = source;
+    this.edge = edge;
     this.startedAt = context.currentTime;
     this.now = "playing";
   }
@@ -217,7 +359,7 @@ export class Playback {
   }
 
   private end(fadeOut: number): void {
-    const { source, gain } = this;
+    const { source, gain, edge } = this;
     const over = this.now === "ended";
     this.source = null;
     if (!source) {
@@ -226,7 +368,7 @@ export class Playback {
     }
     if (fadeOut > 0) this.fade(0, fadeOut);
     source.onended = () => {
-      source.disconnect();
+      edge?.disconnect();
       if (over) gain.disconnect();
     };
     source.stop(this.context.currentTime + fadeOut);
@@ -249,14 +391,25 @@ export class SoundEngine {
   private readonly read = new Map<string, SoundAsset | Ready>();
   /** What is being read under a name; the last one counts. */
   private readonly loading = new Map<string, Promise<SoundAsset | Ready>>();
-  /** The rates that notes are kept at because they were asked for. */
-  private readonly prepared = new WeakMap<SoundAsset, Set<number>>();
-  private readonly rendered = new WeakMap<SoundAsset, Map<number, Ready | Promise<Ready>>>();
+  /** The speeds that notes are kept ready at, as they were asked for. */
+  private readonly prepared = new WeakMap<SoundAsset, Map<string, Speed>>();
+  private frames: number | undefined;
+  private rendered = new WeakMap<SoundAsset, Map<number, Ready | Promise<Ready>>>();
+  /** Waves for every sound that names one it doesn't bring along. */
+  private readonly waves = new Map<string, WaveTable | HarmonicWaveSpec>();
   private readonly active = new Set<Playback>();
+  /** The notes that play, and the rate they should have now. */
+  private readonly timed = new Map<Playback, Timed>();
+  private fitting = false;
 
   /** `context` is for games that have one already. */
-  constructor({ volume = 1, context }: { volume?: number; context?: AudioContext } = {}) {
+  constructor({
+    volume = 1,
+    context,
+    frameRate,
+  }: { volume?: number; context?: AudioContext; frameRate?: number } = {}) {
     this.level = Math.max(0, volume);
+    this.frameRate = frameRate;
     if (context) this.use(context);
   }
 
@@ -268,7 +421,7 @@ export class SoundEngine {
   async load(name: string, source: SoundSource): Promise<void> {
     const reading = this.reading(source);
     const ready = reading.then(async (sound) => {
-      if (isNotes(sound)) await this.renderedAt(sound, 1);
+      if (isNotes(sound)) await this.renderedAt(sound, this.usual(sound));
       return sound;
     });
     this.loading.set(name, ready);
@@ -279,6 +432,8 @@ export class SoundEngine {
       if (this.loading.get(name) !== ready) return;
       this.known.set(name, reading);
       this.read.set(name, sound);
+      // The frame rate may have changed meanwhile.
+      if (isNotes(sound)) await this.renderedAt(sound, this.usual(sound));
     } catch (error) {
       if (this.loading.get(name) === ready && !this.read.has(name)) this.known.delete(name);
       throw error;
@@ -288,19 +443,61 @@ export class SoundEngine {
   }
 
   /**
-   * Makes a sound ready to start at once at another speed. Notes keep their
-   * pitch, so each speed is rendered for itself; without this, that happens
-   * when it is first played. It stays ready until its name is loaded again or
-   * forgotten: then prepare it anew.
+   * Makes a sound ready at another speed. Notes keep their pitch, so each speed
+   * is rendered for itself; without this, that happens when it is first played,
+   * and it begins at the closest speed there is. It stays ready, at every frame
+   * rate, until its name is loaded again or forgotten: then prepare it anew.
    */
-  async prepare(sound: SoundSource, options: Pick<PlayOptions, "rate" | "seconds">): Promise<void> {
+  async prepare(sound: SoundSource, { rate, seconds, frameRate }: Speed): Promise<void> {
     const read = await this.at(sound);
-    const rate = rateOf(read, options);
+    const speed: Speed = {
+      ...(rate === undefined ? {} : { rate }),
+      ...(seconds === undefined ? {} : { seconds }),
+      ...(frameRate === undefined ? {} : { frameRate }),
+    };
+    const wanted = rateOf(read, { frameRate: this.frames, ...speed });
     if (!isNotes(read)) return;
     let kept = this.prepared.get(read);
-    if (!kept) this.prepared.set(read, (kept = new Set<number>()));
-    kept.add(keyOf(rate));
-    await this.renderedAt(read, rate);
+    if (!kept) this.prepared.set(read, (kept = new Map<string, Speed>()));
+    kept.set(JSON.stringify(speed), speed);
+    await this.renderedAt(read, wanted);
+  }
+
+  /**
+   * Waves that sounds can share: notes that name one they don't bring along
+   * play it. A sound's own wave comes first, and a shared one before a
+   * built-in one of its name. Best added before the sounds are loaded; sounds
+   * that use it are made anew otherwise.
+   */
+  addWaves(waves: Readonly<Record<string, WaveTable | HarmonicWaveSpec>>): void {
+    const checked = structuredClone(waves);
+    for (const [name, wave] of Object.entries(checked)) {
+      const lists = "real" in wave ? [wave.real, wave.imag] : [wave];
+      const right =
+        lists.every((list) => list.length >= 2 && list.every(Number.isFinite)) &&
+        lists[0].length === lists.at(-1)!.length &&
+        ("real" in wave || wave.every((v) => v >= 0 && v <= 15));
+      if (!right)
+        throw new Error(
+          `The wave "${name}" isn't at least two levels from 0 to 15, or harmonics as real and imag.`
+        );
+    }
+    for (const [name, wave] of Object.entries(checked)) this.waves.set(name, wave);
+    const { rendered } = this;
+    this.rendered = new WeakMap();
+    for (const sound of this.read.values()) {
+      if (!isNotes(sound)) continue;
+      const made = rendered.get(sound);
+      if (made && !missing(sound).some((name) => name in checked)) {
+        this.rendered.set(sound, made);
+        continue;
+      }
+      for (const rate of this.kept(sound)) {
+        const ready = this.renderedAt(sound, rate);
+        // Who plays it hears of it.
+        if (ready instanceof Promise) ready.catch(() => {});
+      }
+    }
   }
 
   /** Forgets a sound; what plays of it goes on. */
@@ -327,19 +524,30 @@ export class SoundEngine {
       this.out!,
       options,
       Math.max(0, options.volume ?? 1),
-      (gone) => this.active.delete(gone)
+      (gone) => {
+        this.active.delete(gone);
+        this.timed.delete(gone);
+      }
     );
     this.active.add(playback);
     const start = (read: SoundAsset | Ready) => {
-      const rate = rateOf(read, options);
+      const rate = rateOf(read, { frameRate: this.frames, ...options });
       if (!isNotes(read)) return playback.begin(read, rate);
+      if (playback.state === "ended") return;
       const ready = this.renderedAt(read, rate);
-      if (ready instanceof Promise)
-        ready.then(
-          (made) => playback.begin(made, 1),
-          (error) => playback.fail(error)
-        );
-      else playback.begin(ready, 1);
+      if (!(ready instanceof Promise)) {
+        this.timed.set(playback, { sound: read, options, rate });
+        return playback.begin(ready, 1);
+      }
+      // At once at a speed there is, and at its own as soon as that is ready.
+      const near = this.nearest(read, rate);
+      if (near) {
+        this.timed.set(playback, { sound: read, options, rate });
+        playback.begin(near.ready, 1, rate / near.rate);
+        void this.settle(playback);
+      } else
+        // The frame rate may be another by then.
+        ready.then(() => start(read)).catch((error) => playback.fail(error));
     };
     try {
       const read = this.at(sound);
@@ -395,6 +603,41 @@ export class SoundEngine {
    */
   unlock(): Promise<void> {
     return this.wake().resume();
+  }
+
+  /**
+   * How many frames the game runs a second. Notes made in a game's frames
+   * (`timing`, unless its `lockToFps` is false) then last as many of these:
+   * at the same pitch, only faster or slower. Others, and audio files, play as
+   * they are. It can change at any time: what plays goes on at the new speed
+   * from where it is.
+   */
+  get frameRate(): number | undefined {
+    return this.frames;
+  }
+
+  set frameRate(frameRate: number | undefined) {
+    if (frameRate !== undefined && !(frameRate > 0 && Number.isFinite(frameRate)))
+      throw new Error("A frame rate is above 0.");
+    if (frameRate === this.frames) return;
+    this.frames = frameRate;
+    for (const [playback, timed] of this.timed) {
+      const rate = rateOf(timed.sound, { frameRate, ...timed.options });
+      if (rate === timed.rate) continue;
+      playback.retime(rate / timed.rate);
+      timed.rate = rate;
+    }
+    void this.fit();
+  }
+
+  /**
+   * The seconds sound has run, and whether it runs now: a browser holds it
+   * until a key or button is pressed. Reading it starts nothing. For a game
+   * to see whether a sound keeps up with what it belongs to.
+   */
+  get clock(): { time: number; running: boolean } {
+    const { context } = this;
+    return { time: context?.currentTime ?? 0, running: context?.state === "running" };
   }
 
   /** Stops everything and lets the browser's audio go. */
@@ -463,27 +706,119 @@ export class SoundEngine {
     return { buffer: await reader.decodeAudioData(bytes.slice(0)), loops: false };
   }
 
+  /** The sound with the shared waves it uses. */
+  private withWaves(sound: SoundAsset): SoundAsset {
+    const customWaves: Record<string, WaveTable> = {};
+    const harmonicWaves: Record<string, HarmonicWaveSpec> = {};
+    if (this.waves.size === 0) return sound;
+    for (const name of missing(sound)) {
+      const wave = this.waves.get(name);
+      if (!wave) continue;
+      if ("real" in wave) harmonicWaves[name] = wave;
+      else customWaves[name] = wave;
+    }
+    return {
+      ...sound,
+      customWaves: { ...sound.customWaves, ...customWaves },
+      harmonicWaves: { ...sound.harmonicWaves, ...harmonicWaves },
+    };
+  }
+
+  /** Brings a playback the samples for the rate it should have, once they are ready. */
+  private async settle(playback: Playback): Promise<void> {
+    const timed = this.timed.get(playback);
+    if (!timed) return;
+    const { sound, rate } = timed;
+    try {
+      const ready = await this.renderedAt(sound, rate);
+      if (this.timed.get(playback)?.rate === rate) playback.refit(ready);
+    } catch {
+      // It goes on at the speed it has.
+    }
+  }
+
+  /**
+   * Makes the sounds that follow the frame rate ready for it, those that play
+   * first. One after the other and always for the latest rate, as a slider
+   * may bring dozens in a second.
+   */
+  private async fit(): Promise<void> {
+    if (this.fitting) return;
+    this.fitting = true;
+    try {
+      while (!(await this.fitted(this.frames)));
+    } finally {
+      this.fitting = false;
+    }
+  }
+
+  /** Whether all were made ready before the frame rate changed again. */
+  private async fitted(frames: number | undefined): Promise<boolean> {
+    for (const playback of this.timed.keys()) {
+      await this.settle(playback);
+      if (this.frames !== frames) return false;
+    }
+    for (const sound of this.read.values()) {
+      if (!isNotes(sound) || !followed(sound)) continue;
+      for (const rate of this.kept(sound)) {
+        // Who plays it hears of what goes wrong.
+        await Promise.resolve(this.renderedAt(sound, rate)).catch(() => {});
+        if (this.frames !== frames) return false;
+      }
+      this.forget(sound, 1);
+    }
+    return true;
+  }
+
+  /** The samples there are at the rate closest to this one. */
+  private nearest(sound: SoundAsset, rate: number): { ready: Ready; rate: number } | null {
+    let near: { ready: Ready; rate: number } | null = null;
+    const off = (other: number) => Math.abs(Math.log(other / rate));
+    for (const [other, ready] of this.rendered.get(sound) ?? []) {
+      if (ready instanceof Promise || (near && off(near.rate) <= off(other))) continue;
+      near = { ready, rate: other };
+    }
+    return near;
+  }
+
+  /** Keeps so many rates that nobody asked to keep, the latest; and one that can be played. */
+  private forget(sound: SoundAsset, keep: number, making?: number): void {
+    const rates = this.rendered.get(sound);
+    if (!rates) return;
+    const kept = this.kept(sound);
+    const spare = [...rates.keys()].filter((r) => r !== making && !kept.has(r));
+    for (const old of spare.slice(0, Math.max(0, spare.length - keep))) {
+      const ready = [...rates.values()].filter((r) => !(r instanceof Promise));
+      if (ready.length === 1 && rates.get(old) === ready[0]) continue;
+      rates.delete(old);
+    }
+  }
+
+  /** The rates that notes should be ready at now. */
+  private kept(sound: SoundAsset): Set<number> {
+    const speeds: Speed[] = [{}, ...(this.prepared.get(sound)?.values() ?? [])];
+    return new Set(speeds.map((s) => keyOf(rateOf(sound, { frameRate: this.frames, ...s }))));
+  }
+
+  /** The rate of notes that are simply played. */
+  private usual(sound: SoundAsset): number {
+    return rateOf(sound, { frameRate: this.frames });
+  }
+
   private renderedAt(sound: SoundAsset, rate: number): Ready | Promise<Ready> {
     let rates = this.rendered.get(sound);
     if (!rates) this.rendered.set(sound, (rates = new Map<number, Ready | Promise<Ready>>()));
     const key = keyOf(rate);
     const made = rates.get(key);
     if (made) return made;
-    const making = render(stretched(sound, 1 / rate)).then((samples) => {
+    const making = render(stretched(this.withWaves(sound), 1 / rate)).then((samples) => {
       const ready = bufferOf(samples);
       if (rates.get(key) === making) rates.set(key, ready);
       return ready;
     });
     making.catch(() => rates.delete(key));
     rates.set(key, making);
-    const kept = this.prepared.get(sound);
-    let spare = [...rates.keys()].filter((r) => r !== 1 && !kept?.has(r)).length - RATES_KEPT;
-    for (const old of rates.keys()) {
-      if (spare <= 0) break;
-      if (old === 1 || kept?.has(old)) continue;
-      rates.delete(old);
-      spare--;
-    }
+    this.forget(sound, RATES_KEPT, key);
     return making;
   }
 }

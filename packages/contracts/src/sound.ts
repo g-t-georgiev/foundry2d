@@ -25,10 +25,10 @@ export type WaveTable = readonly number[];
 /** One linear-ramp frequency point: seconds from event start, frequency in Hz. */
 export type SweepPoint = readonly [offsetSec: number, hz: number];
 
-/** Piecewise-linear frequency curve fed into `SoundEngine.tone()`. */
+/** Piecewise-linear frequency curve of a note. */
 export type SoundSweep = readonly SweepPoint[];
 
-/** LFO shapes supported by `SoundEngine` continuous looping sirens/tones. */
+/** LFO shapes of continuous looping sirens/tones. */
 export type LfoShape = "triangle" | "sawtooth_up" | "sawtooth_down" | "sine" | "square";
 
 /**
