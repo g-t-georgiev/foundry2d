@@ -19,6 +19,8 @@ export class PhaserSheet {
   private asset!: SpriteSheetAsset;
   private clips = new Map<string, PlayClip>();
   private readonly playing = new Map<GameObjects.Sprite, string>();
+  /** The game gives the time itself, with `advance`. */
+  private paced = false;
 
   /** The texture and the animations go under `id`; two sheets need two ids. */
   constructor(
@@ -41,6 +43,7 @@ export class PhaserSheet {
     const sprite = this.scene.add.sprite(x, y, this.id, this.clip(clip).frames[0].sprite);
     this.fit(sprite);
     sprite.play(this.key(clip));
+    if (this.paced) sprite.anims.timeScale = 0;
     this.playing.set(sprite, clip);
     sprite.once("destroy", () => this.playing.delete(sprite));
     return sprite;
@@ -52,6 +55,19 @@ export class PhaserSheet {
     this.clip(clip);
     this.playing.set(sprite, clip);
     sprite.play(this.key(clip));
+  }
+
+  /**
+   * Plays the sprites on by `ms`. From the first call on they follow this time
+   * alone, not the scene's, for a game that pauses or slows its time.
+   */
+  advance(ms: number): void {
+    this.paced = true;
+    for (const { anims } of this.playing.keys()) {
+      anims.timeScale = 1;
+      if (ms) anims.update(0, ms);
+      anims.timeScale = 0; // the scene's own update plays nothing
+    }
   }
 
   /** Takes a new version of the files; sprites on the screen go on from the frame they show. */

@@ -27,7 +27,7 @@ function fakeScene() {
   const anims = new Map<string, { frames: object[]; repeat: number }>();
   const sprite = {
     frame: { name: "run/1" },
-    anims: { currentFrame: { index: 2 }, isPlaying: true },
+    anims: { currentFrame: { index: 2 }, isPlaying: true, timeScale: 1, update: vi.fn() },
     play: vi.fn(),
     stop: vi.fn(),
     setTexture: vi.fn(),
@@ -90,6 +90,19 @@ describe("a sheet in Phaser", () => {
     sheet.change(made, "still");
     expect(sprite.play).toHaveBeenLastCalledWith("hero:still");
     expect(() => sheet.play("fly")).toThrow('called "fly"');
+  });
+
+  it("follows the game's own time once it is given", () => {
+    const { scene, sprite } = fakeScene();
+    const sheet = new PhaserSheet(scene, "hero", asset(["run/0", "run/1"]), image);
+    sheet.play("run");
+    expect(sprite.anims.timeScale).toBe(1);
+    sheet.advance(0);
+    expect(sprite.anims.update).not.toHaveBeenCalled();
+    sprite.anims.update.mockImplementation(() => expect(sprite.anims.timeScale).toBe(1));
+    sheet.advance(16);
+    expect(sprite.anims.update).toHaveBeenCalledWith(0, 16);
+    expect(sprite.anims.timeScale).toBe(0);
   });
 
   it("follows its files, going on from the frame shown", () => {

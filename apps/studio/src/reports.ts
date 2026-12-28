@@ -9,6 +9,7 @@ const TABS = [
   { id: "changes", title: "Changes" },
   { id: "problems", title: "Problems" },
   { id: "server", title: "Dev server" },
+  { id: "inspector", title: "Inspector" },
 ] as const;
 type TabId = (typeof TABS)[number]["id"];
 
@@ -26,6 +27,10 @@ interface Change {
 export class Reports {
   readonly problems = el("div", { className: "game-check" });
   readonly server = el("div", { className: "game-server" });
+  readonly inspector = el("div");
+  /** Called when another tab shows. */
+  shows: () => void = () => undefined;
+  private readonly isPaused = el("span", { className: "tab-note", textContent: "paused" });
   private readonly list = el("ul", { id: "changesList" });
   private readonly noChanges = el("p", { className: "hint" });
   private readonly count = el("span", { className: "tab-count", hidden: true });
@@ -41,10 +46,12 @@ export class Reports {
       changes: [this.list, this.noChanges],
       problems: [this.problems],
       server: [this.server],
+      inspector: [this.inspector],
     };
     for (const { id, title } of TABS) {
       const button = el("button", { id: `tab-${id}` }, title);
       if (id === "problems") button.append(" ", this.count);
+      if (id === "inspector") button.append(" ", this.isPaused);
       button.setAttribute("role", "tab");
       button.setAttribute("aria-controls", `panel-${id}`);
       button.addEventListener("click", () => {
@@ -68,6 +75,7 @@ export class Reports {
       next.click();
       next.focus();
     });
+    this.setPaused(false);
     root.replaceChildren(bar, ...all.map((t) => t.panel));
     this.select("changes");
   }
@@ -83,10 +91,16 @@ export class Reports {
       button.tabIndex = tab === id ? 0 : -1;
       panel.hidden = tab !== id;
     }
+    this.shows();
   }
 
   isShown(id: TabId): boolean {
     return !this.tabs.get(id)!.panel.hidden;
+  }
+
+  /** Says beside the inspector's name that the game stands still. */
+  setPaused(paused: boolean): void {
+    this.isPaused.hidden = !paused;
   }
 
   /** How many problems the check found. */

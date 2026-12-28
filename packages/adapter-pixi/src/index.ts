@@ -10,13 +10,15 @@ import {
   type PlayClip,
   type SpriteSheetAsset,
 } from "@gs2d/contracts";
-import { AnimatedSprite, Spritesheet, Texture, type TextureSource } from "pixi.js";
+import { AnimatedSprite, Spritesheet, Texture, Ticker, type TextureSource } from "pixi.js";
 
 export class PixiSheet {
   /** By sprite name. A new version of the files changes these textures, it doesn't replace them. */
   readonly textures = new Map<string, Texture>();
   private clips = new Map<string, PlayClip>();
   private readonly playing = new Map<AnimatedSprite, string>();
+  /** The game gives the time itself, with `advance`. */
+  private paced = false;
 
   /** `source` is the sheet's image; its `scaleMode` ("nearest" for pixel art) is the game's choice. */
   constructor(asset: SpriteSheetAsset, source: TextureSource, animation?: AnimationAsset) {
@@ -25,7 +27,7 @@ export class PixiSheet {
 
   /** An animated sprite playing a clip (or showing one sprite). */
   play(clip: string): AnimatedSprite {
-    const sprite = new AnimatedSprite(this.frames(clip));
+    const sprite = new AnimatedSprite(this.frames(clip), !this.paced);
     this.playing.set(sprite, clip);
     sprite.once("destroyed", () => this.playing.delete(sprite));
     this.start(sprite, clip);
@@ -38,6 +40,21 @@ export class PixiSheet {
     sprite.textures = this.frames(clip);
     this.playing.set(sprite, clip);
     this.start(sprite, clip);
+  }
+
+  /**
+   * Plays the sprites on by `ms`. From the first call on they follow this time
+   * alone, not PixiJS's ticker, for a game that pauses or slows its time.
+   */
+  advance(ms: number): void {
+    if (!this.paced) for (const sprite of this.playing.keys()) sprite.autoUpdate = false;
+    this.paced = true;
+    if (!ms) return;
+    // PixiJS counts in frames of 60 a second.
+    const deltaTime = ms * Ticker.targetFPMS;
+    for (const sprite of this.playing.keys()) {
+      if (sprite.playing) sprite.update({ deltaTime } as Ticker);
+    }
   }
 
   /** Takes a new version of the files; sprites on the screen go on from the frame they show. */

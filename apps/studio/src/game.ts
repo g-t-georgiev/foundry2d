@@ -56,6 +56,7 @@ import { withMenu, type MenuEntry } from "./menu";
 import { TOOLS, toolUrl } from "./tools";
 import { kindOf, levelFacts, Pictures } from "./pictures";
 import { answers, PreviewPane } from "./preview";
+import { Inspector } from "./inspector";
 import { Reports } from "./reports";
 import { drawingNames, isDrawingPath } from "../../packer/src/io/drawings";
 
@@ -239,6 +240,7 @@ export class GameView {
   private readonly preview: PreviewPane;
   private readonly files: FilesPane;
   private readonly reports: Reports;
+  private readonly inspector: Inspector;
   private readonly name = el("button", { className: "btn game-button" });
   private readonly nameText = el("strong", { className: "game-name" });
 
@@ -253,6 +255,12 @@ export class GameView {
       () => this.showStage()
     );
     this.reports = new Reports(views.reports, (tab) => this.left({ tab }));
+    this.inspector = new Inspector(
+      (message) => this.say(message),
+      (paused) => this.reports.setPaused(paused)
+    );
+    this.reports.inspector.append(this.inspector.root);
+    this.reports.shows = () => this.inspector.setShown(this.reports.isShown("inspector"));
     this.files = new FilesPane(
       views.files,
       views.gallery,
@@ -729,7 +737,13 @@ export class GameView {
     if (address !== this.linkedTo) {
       this.link?.stop();
       this.linkedTo = address;
-      this.link = address ? linkToGame(address, () => this.showStage()) : null;
+      this.link = address
+        ? linkToGame(address, () => {
+            this.showStage();
+            this.inspector.again();
+          })
+        : null;
+      this.inspector.setLink(this.link);
     }
     this.showStage();
   }

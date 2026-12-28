@@ -24,6 +24,7 @@ void startGame({
     const layer = new Container();
     app.stage.addChild(walls, layer);
     const sprites = new Map<string, AnimatedSprite>();
+    let drawn = 0;
     return {
       showLevel(level, isWall) {
         const size = level.tileSize;
@@ -36,7 +37,9 @@ void startGame({
         }
         walls.fill(WALL_COLOR);
       },
-      draw(actors) {
+      draw(actors, ms) {
+        sheet.advance(ms - drawn);
+        drawn = ms;
         for (const { id, clip, x, y, flipX } of actors) {
           let sprite = sprites.get(id);
           if (!sprite) {
