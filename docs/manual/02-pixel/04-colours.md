@@ -11,7 +11,7 @@ The palette below the swatch is a set of colours saved with the sprite.
 - **Click** a colour to use it.
 - **+** adds the current colour.
 - **Right-click** a colour, or focus it and press **Delete**, to remove it.
-- **Import** reads a palette file: `.hex` (one colour per line, as Lospec offers them) or `.gpl` (GIMP, Aseprite and Krita palettes).
-- **Export** saves the palette as `.hex` or `.gpl`, so you can use it in other tools or sprites.
+- **Open** reads a palette file: `.hex` (one colour per line, as Lospec offers them) or `.gpl` (GIMP, Aseprite and Krita palettes).
+- **Save as…** saves it as `.hex` or `.gpl`, so you can use it in other tools or sprites.
 
 [Lospec's palette list](https://lospec.com/palette-list) is a good source of ready-made pixel-art palettes.

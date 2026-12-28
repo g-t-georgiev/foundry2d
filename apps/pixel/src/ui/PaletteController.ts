@@ -50,6 +50,6 @@ export class PaletteController {
     const name = this.hooks.getName();
     const text = format === "hex" ? toHexPalette(colors) : toGplPalette(colors, name);
     downloadBlob(new Blob([text], { type: "text/plain" }), `${name}.${format}`);
-    this.hooks.notify(`Exported ${colors.length} colours as .${format}`);
+    this.hooks.notify(`Saved ${colors.length} colours as .${format}`);
   }
 }
