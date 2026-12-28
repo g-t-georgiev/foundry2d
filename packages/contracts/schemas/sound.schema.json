@@ -236,7 +236,7 @@
       "items": {
         "$ref": "#/definitions/SweepPoint"
       },
-      "description": "Piecewise-linear frequency curve fed into `SoundEngine.tone()`."
+      "description": "Piecewise-linear frequency curve of a note."
     },
     "SweepPoint": {
       "type": "array",
@@ -362,7 +362,7 @@
         "sine",
         "square"
       ],
-      "description": "LFO shapes supported by `SoundEngine` continuous looping sirens/tones."
+      "description": "LFO shapes of continuous looping sirens/tones."
     },
     "SoundPatternLoopConfig": {
       "type": "object",
