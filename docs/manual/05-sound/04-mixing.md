@@ -27,6 +27,15 @@ Each sound has a colour. The studio guesses what belongs together: what goes on 
 
 A quiet sound at the same pitch as a loud one stays partly inside it: no way of listening can part the two entirely. When you can, record the sounds one at a time, for example with the game's music turned off.
 
+### Music
+
+**Split music…**, under the sounds, takes a piece of music apart into **Drums**, **Bass**, **Voice** and **The rest**, each in a lane of a mix, with a model that was trained on songs. All lanes together are the recording again, and a lane can be taken apart further on the map.
+
+- The model (HT-Demucs, by Meta, MIT licence) isn't part of the studio. The first time, Sound asks whether to download it: 166 MB from huggingface.co. After that it works offline. Your recordings never leave your computer.
+- It needs about 2 GB of free memory, and longer than the music lasts. **Stop** ends it.
+- It knows instruments and singing, not a game's sounds: for effects over a siren, the map is better.
+- The studio's **Settings**, **Remove the model for music**, gives the space back.
+
 ## The mix
 
 A mix has a lane for every sound. There are several ways to begin one:

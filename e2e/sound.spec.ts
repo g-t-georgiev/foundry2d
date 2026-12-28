@@ -1,4 +1,6 @@
 import { Buffer } from "node:buffer";
+import { createHash } from "node:crypto";
+import { shareModel } from "./onnx";
 import { readFile } from "node:fs/promises";
 import { expect, test, type Download, type Page } from "@playwright/test";
 import { drag, expectFirstRunTour, expectOneCopyPerFile, openApp, runOption } from "./helpers";
@@ -599,6 +601,70 @@ test("sounds heard at the same time are taken apart, and followed closely", asyn
   await page.keyboard.press("Control+z");
   await page.keyboard.press("Control+z");
   await expect.poll(cuts).toEqual([true]);
+});
+
+test("music is split by a model that is downloaded once", async ({ page }) => {
+  const model = shareModel([0.5, 0.25, 0.25, 0], 343_980);
+  const url = "https://models.example/shares.onnx";
+  let downloads = 0;
+  let broken = true;
+  await page.route(url, (route) => {
+    downloads++;
+    const body = Buffer.from(model);
+    if (broken) body[body.length - 1] ^= 1;
+    return route.fulfill({ body, headers: { "Access-Control-Allow-Origin": "*" } });
+  });
+  await openApp(page, "./?new=effect");
+  const file = {
+    name: "shares",
+    url,
+    bytes: model.length,
+    sha256: createHash("sha256").update(model).digest("hex"),
+  };
+  await page.evaluate((file) => {
+    (window.foundry as unknown as { musicModel: object }).musicModel = file;
+  }, file);
+  const rate = 48_000;
+  const tone = Float32Array.from({ length: rate }, (_, i) => 0.4 * Math.sin(i * 0.05));
+  await page.setInputFiles("#soundInput", {
+    name: "tune.wav",
+    mimeType: "audio/wav",
+    buffer: Buffer.from(encodeWav([tone, tone.map((v) => v / 2)], rate)),
+  });
+  const panel = page.locator("#panel");
+  await expect(panel).toContainText(/sound \d+% like it/, { timeout: 30_000 });
+  await panel.getByRole("button", { name: "Take apart…" }).click();
+  const dialog = page.locator("#apartDialog");
+  const split = dialog.locator("#apartMusic");
+  // The dialogs of these tests are accepted: that is the question whether to download it.
+  await split.click();
+  await expect(dialog.locator("#apartMessage")).toContainText("isn't the model");
+  broken = false;
+  await split.click();
+  await expect(dialog).toBeHidden({ timeout: 30_000 });
+  expect(downloads).toBe(2);
+
+  // A lane each, without the silent one, and together the recording again.
+  const lanes = await app(page, async (a) => {
+    const mixing = a as unknown as {
+      project: { mix: { lanes: { name: string }[] } };
+      maker: { mix(mix: object): Promise<{ channels: Float32Array[] }> };
+    };
+    const { mix } = mixing.project;
+    const { channels } = await mixing.maker.mix(mix);
+    return {
+      names: mix.lanes.map((l) => l.name),
+      heard: channels.map((ear) => Array.from(ear.slice(24_000, 24_100))),
+    };
+  });
+  expect(lanes.names).toEqual([
+    expect.stringContaining("Drums"),
+    expect.stringContaining("Bass"),
+    expect.stringContaining("The rest"),
+  ]);
+  lanes.heard[0].forEach((v, i) => expect(v).toBeCloseTo(tone[24_000 + i], 3));
+  lanes.heard[1].forEach((v, i) => expect(v).toBeCloseTo(tone[24_000 + i] / 2, 3));
+  expect(await page.evaluate(() => caches.has("gs2d-models"))).toBe(true);
 });
 
 test("several files are mixed, and a lane is taken apart again", async ({ page }) => {
