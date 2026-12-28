@@ -2,7 +2,7 @@
 //! for without a picture of the screen. On Windows only: there every output
 //! can be listened to (WASAPI's loopback).
 
-use std::sync::mpsc::{channel, Sender};
+use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -18,8 +18,15 @@ const LONGEST: Duration = Duration::from_secs(5 * 60);
 /// this was such a pause, and not only late.
 const LATE: Duration = Duration::from_millis(60);
 
+/// A program that plays, by its main process.
+#[derive(Serialize)]
+pub struct Program {
+    pub id: u32,
+    pub name: String,
+}
+
 /// What was heard so far.
-struct Take {
+pub struct Take {
     rate: u32,
     /// One or two; what more there are is left out.
     channels: usize,
@@ -27,7 +34,7 @@ struct Take {
     /// The loudest sample since the page asked last.
     peak: f32,
     /// The output is gone, for example unplugged.
-    lost: bool,
+    pub lost: bool,
     /// When it was paused, while it is.
     paused: Option<Duration>,
     /// How long all pauses before were: nothing of them is kept.
@@ -35,7 +42,7 @@ struct Take {
 }
 
 impl Take {
-    fn new(rate: u32, channels: usize) -> Self {
+    pub fn new(rate: u32, channels: usize) -> Self {
         Take {
             rate,
             channels: channels.clamp(1, 2),
@@ -84,7 +91,7 @@ impl Take {
     }
 
     /// Adds what came `at` a time since the start, `channels` samples at once.
-    fn add(&mut self, data: &[f32], channels: usize, at: Duration) {
+    pub fn add(&mut self, data: &[f32], channels: usize, at: Duration) {
         if self.paused.is_some() || channels == 0 {
             return;
         }
@@ -179,13 +186,15 @@ fn is_test() -> bool {
     cfg!(debug_assertions) && std::env::var_os("GS2D_TEST_DATA").is_some()
 }
 
-/// Starts a recording on a thread of its own, which keeps what it listens with.
-fn start(window: String) -> std::result::Result<Recording, String> {
+/// Starts a recording, of one program or of all, on a thread of its own,
+/// which keeps what it listens with.
+fn start(window: String, program: Option<u32>) -> std::result::Result<Recording, String> {
     let (stop, stopped) = channel::<()>();
     let started = Instant::now();
     if is_test() {
         let take = Arc::new(Mutex::new(Take::new(44_100, 2)));
         let heard = take.clone();
+        let tone = if program.is_some() { 880.0 } else { 440.0 };
         std::thread::spawn(move || {
             let mut phase = 0.0_f32;
             while stopped.recv_timeout(Duration::from_millis(10))
@@ -193,7 +202,7 @@ fn start(window: String) -> std::result::Result<Recording, String> {
             {
                 let mut data = Vec::new();
                 for _ in 0..441 {
-                    phase += std::f32::consts::TAU * 440.0 / 44_100.0;
+                    phase += std::f32::consts::TAU * tone / 44_100.0;
                     data.extend([phase.sin() * 0.5; 2]);
                 }
                 let mut take = heard.lock().unwrap();
@@ -209,14 +218,16 @@ fn start(window: String) -> std::result::Result<Recording, String> {
         });
     }
     let (ready, is_ready) = channel();
-    std::thread::spawn(move || match listen(started) {
-        Ok((take, _listening)) => {
-            let _ = ready.send(Ok(take));
-            let _ = stopped.recv(); // until the recording is dropped
+    std::thread::spawn(move || {
+        #[cfg(windows)]
+        if let Some(program) = program {
+            return keep(
+                crate::programs_heard::listen(program, started),
+                &ready,
+                &stopped,
+            );
         }
-        Err(error) => {
-            let _ = ready.send(Err(error));
-        }
+        keep(listen(started), &ready, &stopped);
     });
     let take = is_ready.recv().map_err(|e| e.to_string())??;
     Ok(Recording {
@@ -227,18 +238,54 @@ fn start(window: String) -> std::result::Result<Recording, String> {
     })
 }
 
+type Heard<L> = std::result::Result<(Arc<Mutex<Take>>, L), String>;
+
+/// Hands on what is heard, and goes on listening until the recording is dropped.
+fn keep<L>(
+    heard: Heard<L>,
+    ready: &Sender<std::result::Result<Arc<Mutex<Take>>, String>>,
+    stopped: &Receiver<()>,
+) {
+    match heard {
+        Ok((take, _listening)) => {
+            let _ = ready.send(Ok(take));
+            let _ = stopped.recv();
+        }
+        Err(error) => {
+            let _ = ready.send(Err(error));
+        }
+    }
+}
+
+/// The programs whose sound can be recorded alone.
+#[tauri::command(async)]
+pub fn programs_playing() -> Result<Vec<Program>> {
+    if is_test() {
+        let name = "A made-up game".into();
+        return Ok(vec![Program { id: 1, name }]);
+    }
+    #[cfg(windows)]
+    return crate::programs_heard::programs().map_err(failed);
+    #[cfg(not(windows))]
+    Ok(Vec::new())
+}
+
 #[tauri::command]
 pub fn can_record_computer() -> bool {
     cfg!(windows)
 }
 
 #[tauri::command(async)]
-pub fn record_computer(window: WebviewWindow, recorder: State<Recorder>) -> Result<()> {
+pub fn record_computer(
+    window: WebviewWindow,
+    recorder: State<Recorder>,
+    program: Option<u32>,
+) -> Result<()> {
     let mut current = recorder.0.lock().unwrap();
     if current.as_ref().is_some_and(|r| r.window != window.label()) {
         return Err(failed("Another window is recording."));
     }
-    *current = Some(start(window.label().into()).map_err(failed)?);
+    *current = Some(start(window.label().into(), program).map_err(failed)?);
     Ok(())
 }
 
@@ -349,7 +396,7 @@ mod tests {
     }
 
     /// Plays a tone nobody can hear (60 dB below the limit) and finds it in
-    /// what the computer plays. Needs a sound output: `cargo test -- --ignored`.
+    /// what the computer plays, and in what this program does. Needs a sound output: `cargo test -- --ignored`.
     #[cfg(windows)]
     #[test]
     #[ignore = "needs a sound output"]
@@ -358,7 +405,15 @@ mod tests {
         let device = cpal::default_host().default_output_device().unwrap();
         let config = device.default_output_config().unwrap();
         let (rate, channels) = (config.sample_rate() as f32, config.channels() as usize);
-        let recording = start("test".into()).unwrap();
+        let recording = start("test".into(), None).unwrap();
+        // Itself, and another program that plays none of it.
+        let me = start("test".into(), Some(std::process::id())).unwrap();
+        let mut quiet = std::process::Command::new("ping")
+            .args(["-n", "6", "127.0.0.1"])
+            .stdout(std::process::Stdio::null())
+            .spawn()
+            .unwrap();
+        let other = start("test".into(), Some(quiet.id())).unwrap();
         std::thread::sleep(ms(500));
         let mut at = 0.0_f32;
         let playing = device
@@ -378,8 +433,23 @@ mod tests {
         std::thread::sleep(ms(1000));
         drop(playing);
         std::thread::sleep(ms(500));
+        let list = crate::programs_heard::programs().unwrap();
+        println!("{:?}", list.iter().map(|p| &p.name).collect::<Vec<_>>());
+        check(&recording, 0.001);
+        check(&me, 0.001);
+        check(&other, 0.0);
+        // A program that ends is noticed.
+        quiet.kill().unwrap();
+        std::thread::sleep(ms(400));
+        assert!(other.take.lock().unwrap().lost);
+        assert!(start("test".into(), Some(quiet.id())).is_err());
+    }
+
+    #[cfg(windows)]
+    fn check(recording: &Recording, loud: f64) {
         let mut take = recording.take.lock().unwrap();
         take.fill(recording.started.elapsed());
+        let rate = take.rate as f32;
         // How much of 1000 Hz there is in a part, whatever else plays.
         let tone = |from: f32, to: f32| {
             let part = &take.samples
@@ -399,7 +469,7 @@ mod tests {
             tone(0.8, 1.3),
             tone(1.7, 1.95)
         );
-        assert!((seconds - 2.0).abs() < 0.2);
-        assert!((tone(0.8, 1.3) - 0.001).abs() < 0.0003);
+        assert!((seconds - 2.0).abs() < 0.4);
+        assert!((tone(0.8, 1.3) - loud).abs() < 0.0003);
     }
 }

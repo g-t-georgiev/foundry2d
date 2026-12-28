@@ -493,6 +493,16 @@ test("what the computer plays, and a microphone, are recorded", async () => {
   await toolReady(sound);
   await sound.locator("#recordSound").click();
   // The tests' studio hears a made-up tone of 440 Hz, not what really plays.
+  // One program alone is chosen the same way.
+  const alone = sound.locator("#recordSource optgroup[label='One program alone'] option");
+  await expect(alone).toHaveText(["A made-up game"]);
+  await sound.locator("#recordSource").selectOption({ label: "A made-up game" });
+  await sound.locator("#recordButton").click();
+  await expect(sound.locator("#recordTime")).not.toHaveText("0.0 s");
+  await sound.locator("#recordButton").click();
+  await expect(sound.locator("#statMessage")).toContainText(/^Recorded \d\.\d s/);
+  sound.once("dialog", (dialog) => void dialog.accept()); // that one is unsaved
+  await sound.locator("#recordSound").click();
   await sound.locator("#recordSource").selectOption({ label: "What this computer plays" });
   // Small, only the recorder is shown; the window gets its size back.
   const width = () => sound.evaluate(() => window.innerWidth);
