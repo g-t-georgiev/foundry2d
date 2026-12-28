@@ -10,7 +10,7 @@ export interface PlayOptions {
   volume?: number;
   /** Over and over, until stopped. Notes that are a loop are one anyway. */
   loop?: boolean;
-  /** Seconds into the sound to begin at. */
+  /** Seconds into the sound to begin at, as it is heard: at twice the rate, half as many. */
   from?: number;
   /** The part that is heard, in seconds; all of it, unless said. */
   start?: number;
@@ -50,6 +50,17 @@ function bufferOf({ channels, sampleRate, loops }: Rendered): Ready {
   });
   channels.forEach((samples, i) => buffer.copyToChannel(samples, i));
   return { buffer, loops };
+}
+
+/** Rates this close are one. */
+const keyOf = (rate: number) => Math.round(rate * 1e4) / 1e4;
+
+/** How fast a sound is to be played. */
+function rateOf(sound: SoundAsset | Ready, { rate = 1, seconds }: PlayOptions): number {
+  const length = isNotes(sound) ? durationOf(sound) : sound.buffer.duration;
+  const made = seconds ? length / seconds : rate;
+  if (!(made > 0) || !Number.isFinite(made)) throw new Error("A sound's rate is above 0.");
+  return made;
 }
 
 /** One sound being played. */
@@ -236,6 +247,10 @@ export class SoundEngine {
   private readonly known = new Map<string, Promise<SoundAsset | Ready>>();
   /** What of it is read already, to start at once. */
   private readonly read = new Map<string, SoundAsset | Ready>();
+  /** What is being read under a name; the last one counts. */
+  private readonly loading = new Map<string, Promise<SoundAsset | Ready>>();
+  /** The rates that notes are kept at because they were asked for. */
+  private readonly prepared = new WeakMap<SoundAsset, Set<number>>();
   private readonly rendered = new WeakMap<SoundAsset, Map<number, Ready | Promise<Ready>>>();
   private readonly active = new Set<Playback>();
 
@@ -245,24 +260,52 @@ export class SoundEngine {
     if (context) this.use(context);
   }
 
-  /** Reads a sound to play it by its name, at once when it is needed. */
+  /**
+   * Reads a sound to play it by its name, at once when it is needed. Under a
+   * name that is in use, the sound it had is played until the new one is ready,
+   * and stays if that one can't be read; what plays already goes on.
+   */
   async load(name: string, source: SoundSource): Promise<void> {
     const reading = this.reading(source);
-    this.known.set(name, reading);
-    this.read.delete(name);
-    try {
-      const sound = await reading;
-      if (this.known.get(name) !== reading) return;
-      this.read.set(name, sound);
+    const ready = reading.then(async (sound) => {
       if (isNotes(sound)) await this.renderedAt(sound, 1);
+      return sound;
+    });
+    this.loading.set(name, ready);
+    if (!this.read.has(name)) this.known.set(name, reading);
+    try {
+      const sound = await ready;
+      // Loaded again or forgotten meanwhile.
+      if (this.loading.get(name) !== ready) return;
+      this.known.set(name, reading);
+      this.read.set(name, sound);
     } catch (error) {
-      if (this.known.get(name) === reading) this.known.delete(name);
+      if (this.loading.get(name) === ready && !this.read.has(name)) this.known.delete(name);
       throw error;
+    } finally {
+      if (this.loading.get(name) === ready) this.loading.delete(name);
     }
+  }
+
+  /**
+   * Makes a sound ready to start at once at another speed. Notes keep their
+   * pitch, so each speed is rendered for itself; without this, that happens
+   * when it is first played. It stays ready until its name is loaded again or
+   * forgotten: then prepare it anew.
+   */
+  async prepare(sound: SoundSource, options: Pick<PlayOptions, "rate" | "seconds">): Promise<void> {
+    const read = await this.at(sound);
+    const rate = rateOf(read, options);
+    if (!isNotes(read)) return;
+    let kept = this.prepared.get(read);
+    if (!kept) this.prepared.set(read, (kept = new Set<number>()));
+    kept.add(keyOf(rate));
+    await this.renderedAt(read, rate);
   }
 
   /** Forgets a sound; what plays of it goes on. */
   unload(name: string): void {
+    this.loading.delete(name);
     this.known.delete(name);
     this.read.delete(name);
   }
@@ -288,9 +331,7 @@ export class SoundEngine {
     );
     this.active.add(playback);
     const start = (read: SoundAsset | Ready) => {
-      const length = isNotes(read) ? durationOf(read) : read.buffer.duration;
-      const rate = options.seconds ? length / options.seconds : (options.rate ?? 1);
-      if (!(rate > 0) || !Number.isFinite(rate)) throw new Error("A sound's rate is above 0.");
+      const rate = rateOf(read, options);
       if (!isNotes(read)) return playback.begin(read, rate);
       const ready = this.renderedAt(read, rate);
       if (ready instanceof Promise)
@@ -403,7 +444,8 @@ export class SoundEngine {
 
   private async reading(source: SoundSource): Promise<SoundAsset | Ready> {
     const ready = this.ready(source);
-    if (ready) return isNotes(ready) ? parseSoundAsset(ready) : ready;
+    // A copy: whoever gave the notes may change them and load them again.
+    if (ready) return isNotes(ready) ? structuredClone(parseSoundAsset(ready)) : ready;
     let bytes: ArrayBuffer;
     if (source instanceof ArrayBuffer) bytes = source;
     else if (source instanceof Blob) bytes = await source.arrayBuffer();
@@ -424,7 +466,7 @@ export class SoundEngine {
   private renderedAt(sound: SoundAsset, rate: number): Ready | Promise<Ready> {
     let rates = this.rendered.get(sound);
     if (!rates) this.rendered.set(sound, (rates = new Map<number, Ready | Promise<Ready>>()));
-    const key = Math.round(rate * 1e4) / 1e4;
+    const key = keyOf(rate);
     const made = rates.get(key);
     if (made) return made;
     const making = render(stretched(sound, 1 / rate)).then((samples) => {
@@ -434,9 +476,13 @@ export class SoundEngine {
     });
     making.catch(() => rates.delete(key));
     rates.set(key, making);
+    const kept = this.prepared.get(sound);
+    let spare = [...rates.keys()].filter((r) => r !== 1 && !kept?.has(r)).length - RATES_KEPT;
     for (const old of rates.keys()) {
-      if (rates.size <= RATES_KEPT) break;
-      if (old !== 1) rates.delete(old);
+      if (spare <= 0) break;
+      if (old === 1 || kept?.has(old)) continue;
+      rates.delete(old);
+      spare--;
     }
     return making;
   }
