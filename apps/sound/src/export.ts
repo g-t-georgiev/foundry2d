@@ -15,6 +15,7 @@ import { encodeWav } from "./audio/wav";
 import { tableOf } from "@gs2d/sound-engine";
 import { cutId } from "./io/soundFile";
 import { soundText } from "./io/soundJson";
+import type { Mix } from "./model/mix";
 import { isUntouched, type Cut, type Recording } from "./model/recording";
 import { forGame, safeId, tracksOf, withTracks } from "./model/sound";
 import type { SoundWork } from "./model/SoundProject";
@@ -48,6 +49,8 @@ export interface Maker {
   render(sound: SoundAsset): Promise<Rendered>;
   /** The samples of a recording. */
   heard(recording: Recording): Promise<Rendered>;
+  /** The samples of a mix. */
+  mix(mix: Mix): Promise<Rendered>;
   /** The notes that sound like these samples, as far as an engine with these features plays them. */
   notes(
     heard: Rendered,
@@ -101,7 +104,7 @@ export function featuresOf(manifest: GameManifest): readonly string[] {
 
 /** The files of a sound, or of every chosen cut of a recording. */
 export async function exportFiles(
-  { sound, recording }: SoundWork,
+  { sound, recording, mix }: SoundWork,
   format: SoundFormat | ((cut: Cut) => SoundFormat),
   maker: Maker,
   manifest?: GameManifest,
@@ -134,6 +137,13 @@ export async function exportFiles(
     return notes(ready);
   };
 
+  if (mix) {
+    if (!mix.lanes.some((l) => !l.muted)) throw new Error("There is nothing to hear in it yet.");
+    const heard = await maker.mix(mix);
+    const kind = typeof format === "string" ? format : "wav";
+    const id = safeId(sound.id);
+    return [kind === "json" ? await notesOf(heard, id, sound.name) : await audio(id, kind, heard)];
+  }
   if (!recording) {
     const ready = forGame(sound);
     if (!ready) throw new Error("There are no notes yet.");
@@ -174,7 +184,7 @@ export async function exportFiles(
  */
 export function formatFor(
   manifest: GameManifest,
-  { sound, output, recording }: SoundWork,
+  { sound, output, recording, mix }: SoundWork,
   cut?: Cut,
   canOgg = true
 ): SoundFormat {
@@ -196,6 +206,8 @@ export function formatFor(
     const audio = able.filter((f) => f !== "json");
     return audio.find((f) => asItCame(recording, cut, f)) ?? audio[0] ?? "json";
   }
+  // A mix stays audio, too, if the game reads any.
+  if (mix) return able.find((f) => f !== "json") ?? "json";
   const problems = soundProblems(manifest, forGame(sound) ?? sound);
   const fits = able.find((f) => f !== "json" || !problems.length);
   if (!fits) throw new Error(problems.join(" "));

@@ -8,7 +8,7 @@ import {
   type GameManifest,
   type SoundAsset,
 } from "@gs2d/contracts";
-import { createZip, type Storage } from "@gs2d/core";
+import { bytesToDataUrl, createZip, type Storage } from "@gs2d/core";
 import {
   bindProjectBrowser,
   SplitButtonEvents,
@@ -27,11 +27,21 @@ import {
   ProjectSession,
   sendToGame,
 } from "@gs2d/workspace";
-import { Analyst } from "./analysis/Analyst";
+import { Analyst, type Ears } from "./analysis/Analyst";
+import type { Lifted } from "./analysis/apart";
 import { quietest, soundWithin } from "./analysis/clean";
 import { notesLike, playsClose, type HeardNotes } from "./analysis/likeNotes";
 import { encodeWav } from "./audio/wav";
-import { decodeAudio, finished, mixed, openAudio, Recordings, secondsOf } from "./audio/audioFile";
+import {
+  decodeAudio,
+  finished,
+  mixed,
+  openAudio,
+  Recordings,
+  secondsOf,
+  withParts,
+} from "./audio/audioFile";
+import { LaneSounds, renderMix } from "./audio/mix";
 import { encodeMp3 } from "./audio/mp3";
 import { canEncodeOgg, encodeOgg } from "./audio/ogg";
 import { Player } from "./audio/Player";
@@ -52,6 +62,7 @@ import {
   fromGameSound,
   fromSoundFile,
   idOf,
+  mixWork,
   recordingWork,
   SOUND_EXTENSION,
   SOUND_MIME,
@@ -62,6 +73,20 @@ import {
 import { soundText } from "./io/soundJson";
 import { bindKeys } from "./keys";
 import {
+  addLanes,
+  changeLane,
+  copyLane,
+  EMPTY_MIX,
+  isPlain,
+  mixSeconds,
+  removeLane,
+  replaceLane,
+  splitLane,
+  type Lane,
+  type Mix,
+  type Source,
+} from "./model/mix";
+import {
   changeCut,
   cutAt,
   cutUnder,
@@ -70,6 +95,7 @@ import {
   soundsLike,
   splitCut,
   whole,
+  withSounds,
   type Recording,
 } from "./model/recording";
 import {
@@ -92,9 +118,11 @@ import {
 } from "./model/sound";
 import { SoundProject, type SoundWork } from "./model/SoundProject";
 import { TEMPLATES } from "./templates";
+import { ApartDialog, type ApartHost, type TakenOut } from "./ui/ApartDialog";
 import { GameSounds, type GameSound } from "./ui/GameSounds";
 import { Panel } from "./ui/Panel";
-import { drawPicture, drawRecording } from "./ui/picture";
+import { MixView } from "./ui/MixView";
+import { drawMix, drawPicture, drawRecording } from "./ui/picture";
 import type { Finding } from "./ui/recordingPanel";
 import { RecordDialog } from "./ui/RecordDialog";
 import { RecordingView } from "./ui/RecordingView";
@@ -102,6 +130,9 @@ import { Timeline, type TimelineTool } from "./ui/Timeline";
 
 const $ = <T extends Element = HTMLElement>(selector: string) =>
   document.querySelector<T>(selector)!;
+
+/** Stands in for one where only its name is asked for. */
+const EMPTY_RECORDING: Recording = { audio: "", seconds: 1, cuts: [] };
 
 const fresh = (): SoundWork => ({ sound: TEMPLATES[0].sound, output: "game" });
 
@@ -129,26 +160,33 @@ export default class Application {
 
   /** The chosen cut of the open recording; -1 for none. */
   cut = -1;
+  /** The chosen lane of the open mix; -1 for none. */
+  lane = -1;
   heardNotes: HeardNotes | null = null;
   finding: Finding = { silence: null, pause: null };
 
   cleaning = false;
 
   private readonly analyst = new Analyst();
+  /** Takes recordings apart: it remembers much, and mustn't wait for notes to be found. */
+  private readonly separator = new Analyst();
   private readonly recordings = this.newRecordings();
+  private readonly laneSounds = new LaneSounds();
   private readonly recordDialog = new RecordDialog(
     $<HTMLDialogElement>("#recordDialog"),
-    (heard) => void this.startFromTake(heard)
+    (heard) => void (this.project.mix ? this.addTake(heard) : this.startFromTake(heard))
   );
   private readonly maker: Maker = {
     render: (sound) => render(sound),
     heard: (recording) => this.recordings.heard(recording),
+    mix: (mix) => renderMix(mix, this.laneSounds),
     notes: async (heard, name, how, features) =>
       (await notesLike(this.analyst, render, heard, name, how, features)).asset,
     ogg: encodeOgg,
     canOgg: canEncodeOgg,
     mp3: encodeMp3,
   };
+  private readonly apartDialog = new ApartDialog($<HTMLDialogElement>("#apartDialog"), SAMPLE_RATE);
   /** The open recording's samples, both ears mixed; `null` until they are read. */
   private heard: { of: Recording; samples: Float32Array } | null = null;
   /** Which part of the recording `heardNotes` are of. */
@@ -157,6 +195,7 @@ export default class Application {
 
   private readonly timeline: Timeline;
   private readonly waveform: RecordingView;
+  private readonly mixView: MixView;
   private readonly panel: Panel;
   private readonly sounds: GameSounds;
   /** The open game's gs2d.json, when there is one. */
@@ -181,11 +220,16 @@ export default class Application {
       $<HTMLCanvasElement>("#heardNotes"),
       this
     );
+    this.mixView = new MixView($<HTMLCanvasElement>("#mixLanes"), this);
     this.panel = new Panel($("#panel"), this);
     this.sounds = new GameSounds($("#gameSoundsPane"), {
       storage,
       open: (sound, set) => void this.openGameSound(sound, set),
       play: (sound) => void this.playAside(sound),
+      add: (sound) => void this.addGameSound(sound),
+      get mixes() {
+        return project.mix !== null;
+      },
       setsRead: () => this.panel.render(),
     });
 
@@ -224,7 +268,11 @@ export default class Application {
       createFromTemplate: (id) => {
         const template = TEMPLATES.find((t) => t.id === id) ?? TEMPLATES[0];
         return {
-          project: { sound: template.sound, output: "game" },
+          project: {
+            sound: template.sound,
+            output: "game",
+            ...(template.mix ? { mix: template.mix } : {}),
+          },
           message: `New sound (${template.label})`,
         };
       },
@@ -256,8 +304,8 @@ export default class Application {
   }
 
   get gameReads(): string | null {
-    const { sound, recording } = this.project;
-    return this.manifest && readsOf(this.manifest, recording ? null : sound);
+    const { sound, recording, mix } = this.project;
+    return this.manifest && readsOf(this.manifest, recording || mix ? null : sound);
   }
 
   get sets(): readonly string[] | null {
@@ -284,11 +332,13 @@ export default class Application {
 
   /** How long the open sound or recording is, in seconds. */
   private get length(): number {
-    return this.project.recording?.seconds ?? durationOf(this.project.sound);
+    const { recording, mix, sound } = this.project;
+    return mix ? mixSeconds(mix) : (recording?.seconds ?? durationOf(sound));
   }
 
   private picture(): HTMLCanvasElement | undefined {
-    const { recording, sound } = this.project;
+    const { recording, sound, mix } = this.project;
+    if (mix) return drawMix(mix, 160, 100);
     if (!recording) return drawPicture(sound, 160, 100);
     return this.heard && soundsLike(this.heard.of, recording)
       ? drawRecording(recording, this.heard.samples, 160, 100)
@@ -308,6 +358,7 @@ export default class Application {
     this.track = 0;
     this.cue = work.recording?.cuts[0]?.start ?? 0;
     this.cut = 0;
+    this.lane = 0;
     this.muted.clear();
     this.solo.clear();
     this.project.load(work);
@@ -319,9 +370,17 @@ export default class Application {
 
   private onChanged(): void {
     const { project } = this;
-    const { sound, recording } = project;
-    $("#recording").hidden = $("#cutTools").hidden = !recording;
-    $("#timelineBox").hidden = $("#tools").hidden = recording !== null;
+    const { sound, recording, mix } = project;
+    $("#recording").hidden = !recording;
+    $("#cutTools").hidden = !recording && !mix;
+    $("#mixBox").hidden = !mix;
+    $("#timelineBox").hidden = $("#tools").hidden = recording !== null || mix !== null;
+    if (this.mixes !== (mix !== null)) {
+      this.mixes = mix !== null;
+      this.sounds.showMixes();
+    }
+    this.laneSounds.keepOnly(mix);
+    if (mix) return this.onMixChanged(mix);
     if (recording) return this.onRecordingChanged(recording);
     this.selection = this.selection.filter((ref) => noteAt(sound, ref));
     const tracks = tracksOf(sound);
@@ -364,6 +423,234 @@ export default class Application {
       sound: { ...sound, name: next, id },
       ...(one ? { recording: changeCut(recording, 0, { name: next }) } : {}),
     });
+  }
+
+  // ------------------------------------------------------------------ a mix
+
+  private mixes = false;
+
+  private onMixChanged(mix: Mix): void {
+    this.selection = [];
+    this.heard = null;
+    this.lane = Math.min(Math.max(this.lane, 0), mix.lanes.length - 1);
+    this.showWork();
+    $("#statNotes").textContent =
+      `Mix, ${mixSeconds(mix).toFixed(1)} s, ${mix.lanes.length} lane${mix.lanes.length === 1 ? "" : "s"}`;
+    $("#mixHint").hidden = mix.lanes.length > 0;
+    $<HTMLButtonElement>('[data-command="join"]').disabled = true;
+    this.sounds.setCurrent(safeId(this.project.sound.id), this.project.set);
+    this.panel.render();
+    void this.readLanes(mix);
+    if (mix.lanes.length) this.renderSoon();
+    else this.rendered = null;
+    this.session.refresh();
+  }
+
+  /** Reads the lanes' samples, to draw them. */
+  private async readLanes(mix: Mix): Promise<void> {
+    this.mixView.draw();
+    const read = await Promise.allSettled(mix.lanes.map((lane) => this.laneSounds.of(lane)));
+    if (this.project.mix !== mix) return;
+    this.mixView.setSamples(
+      read.map((r) => (r.status === "fulfilled" ? r.value.channels[0] : null))
+    );
+    const lost = read.find((r) => r.status === "rejected");
+    if (lost) this.notify((lost.reason as Error).message, 5000);
+  }
+
+  get soloLanes(): ReadonlySet<number> {
+    return this.solo;
+  }
+
+  chooseLane(index: number): void {
+    this.lane = index;
+    this.panel.render();
+    this.mixView.draw();
+  }
+
+  toggleSolo(index: number): void {
+    this.toggle("solo", index);
+  }
+
+  isSilentLane(index: number): boolean {
+    const { mix } = this.project;
+    return this.solo.size > 0 ? !this.solo.has(index) : mix?.lanes[index]?.muted === true;
+  }
+
+  laneRemoved(index: number): void {
+    this.trackRemoved(index);
+  }
+
+  addFiles(): void {
+    $<HTMLInputElement>("#soundInput").click();
+  }
+
+  private addToMix(label: string, sources: readonly Source[]): void {
+    const { mix } = this.project;
+    if (!mix || !sources.length) return;
+    const first = mix.lanes.length;
+    this.project.editMix(label, addLanes(mix, sources));
+    this.chooseLane(first);
+    if (!first) this.fit();
+  }
+
+  /** Audio as the sound of a lane. */
+  private sourceOf(name: string, heard: Rendered, more: Partial<Lane> = {}): Source {
+    const wav = encodeWav(heard.channels, heard.sampleRate);
+    const audio = bytesToDataUrl(wav, "audio/wav");
+    this.laneSounds.know(audio, heard);
+    return { ...more, name, audio, seconds: secondsOf(heard) };
+  }
+
+  private async notesSource(notes: SoundAsset): Promise<Source> {
+    const lane = { notes } as Lane;
+    return { name: notes.name, notes, seconds: secondsOf(await this.laneSounds.of(lane)) };
+  }
+
+  /** What a sound's work has to give to a mix: its notes, its cuts or its lanes. */
+  private async sourcesOf(work: SoundWork, only?: string): Promise<Source[]> {
+    const { mix, recording, sound } = work;
+    if (mix) return [...mix.lanes];
+    if (!recording) return [await this.notesSource(sound)];
+    const heard = await (
+      recording === this.project.recording ? this.recordings : this.newRecordings()
+    ).heard(recording);
+    const cuts = recording.cuts.filter((c) => (only === undefined ? c.on : c.name === only));
+    return cuts.map((cut) =>
+      this.sourceOf(cut.name, finished(heard, recording, cut), {
+        // One starts at once; several keep their places.
+        at: cuts.length > 1 ? cut.start : 0,
+      })
+    );
+  }
+
+  private async sourcesOfFile(file: File): Promise<Source[]> {
+    const name = file.name.replace(/(\.sound)?\.\w+$/, "");
+    if (file.name.toLowerCase().endsWith(SOUND_EXTENSION))
+      return this.sourcesOf(fromSoundFile(JSON.parse(await file.text())));
+    if (/\.json$/i.test(file.name)) return this.sourcesOf(fromGameSound(await file.text()));
+    const { audio, heard } = await openAudio(file);
+    this.laneSounds.know(audio, heard);
+    return [{ name, audio, seconds: secondsOf(heard) }];
+  }
+
+  private async addGameSound({ id, handle, cut }: GameSound): Promise<void> {
+    try {
+      const file = await handle.getFile();
+      const sources = cut
+        ? await this.sourcesOf(fromSoundFile(JSON.parse(await file.text())), cut.name)
+        : await this.sourcesOfFile(file);
+      this.addToMix(
+        `Add ${id}`,
+        sources.map((s) => ({ ...s, at: (s.at ?? 0) + this.cue }))
+      );
+    } catch (error) {
+      this.notify(`${id}: ${(error as Error).message}`, 5000);
+    }
+  }
+
+  /** What was just recorded, in a lane from the red line on. */
+  private addTake(heard: Rendered): void {
+    this.addToMix("Record into a lane", [this.sourceOf("Recording", heard, { at: this.cue })]);
+  }
+
+  /** The open work goes on as another kind: undone in one step, and kept from replacing its file. */
+  private become(label: string, parts: Partial<SoundWork>, message: string): void {
+    this.player.stop();
+    this.solo.clear();
+    this.muted.clear();
+    this.cue = 0;
+    this.cut = this.lane = 0;
+    const { name } = this.project;
+    const { sound } = recordingWork(EMPTY_RECORDING, name);
+    this.project.change(label, { sound, mix: undefined, recording: undefined, ...parts });
+    this.session.resetIdentity();
+    this.session.markDirty();
+    this.showHead(0);
+    this.fit();
+    this.notify(message, 5000);
+  }
+
+  /** Puts the open sound in the lanes of a mix. */
+  async startMix(): Promise<void> {
+    const { work } = this.project;
+    try {
+      const sources = await this.sourcesOf(work);
+      if (!sources.length) throw new Error("No part of the recording is ticked.");
+      if (this.project.work !== work) return;
+      this.become("Mix", { mix: addLanes(EMPTY_MIX, sources) }, "Now it is a mix; Undo goes back.");
+    } catch (error) {
+      this.notify((error as Error).message, 5000);
+    }
+  }
+
+  /** Blends the mix into one recording. */
+  async asRecording(): Promise<void> {
+    const { mix, name } = this.project;
+    if (!mix) return;
+    try {
+      const heard = await renderMix(mix, this.laneSounds);
+      if (this.project.mix !== mix) return;
+      const audio = bytesToDataUrl(encodeWav(heard.channels, heard.sampleRate), "audio/wav");
+      this.recordings.know(audio, heard);
+      this.become(
+        "Blend the mix",
+        { recording: whole(audio, secondsOf(heard), name) },
+        "Blended into one recording; Undo goes back."
+      );
+    } catch (error) {
+      this.notify((error as Error).message, 5000);
+    }
+  }
+
+  /** A lane's sound alone, as it is shaped there, but not where and how loud. */
+  private async laneAlone(lane: Lane): Promise<Rendered> {
+    if (isPlain(lane) && !lane.fadeIn && !lane.fadeOut) return this.laneSounds.of(lane);
+    const { side: _, ...own } = lane;
+    return renderMix({ lanes: [{ ...own, at: 0, level: 1, muted: false }] }, this.laneSounds);
+  }
+
+  takeLaneApart(): void {
+    const { mix } = this.project;
+    const index = this.lane;
+    const lane = mix?.lanes[index];
+    if (!mix || !lane) return;
+    this.player.stop();
+    this.openApart(
+      lane.name,
+      () => this.laneAlone(lane),
+      (sounds) => {
+        if (this.project.mix !== mix) return;
+        const { level, side } = lane;
+        const shape = side ? { level, side } : { level };
+        const sources = this.lanesOf(sounds).map((s) => ({ ...s, ...shape }));
+        this.project.editMix("Take a lane apart", replaceLane(mix, index, sources));
+        this.solo.clear();
+        this.chooseLane(index);
+      },
+      "mix"
+    );
+  }
+
+  private lanesOf(sounds: readonly TakenOut[]): Source[] {
+    return sounds.map(({ name, part }) =>
+      this.sourceOf(
+        name,
+        { channels: channelsOf(part), sampleRate: SAMPLE_RATE, loops: false },
+        { at: part.at }
+      )
+    );
+  }
+
+  /** Goes on with a lane's sound alone. */
+  editLane(): void {
+    const lane = this.project.mix?.lanes[this.lane];
+    if (!lane) return;
+    const { name, notes, audio, seconds } = lane;
+    const work: SoundWork = notes
+      ? { sound: { ...notes, name, id: idOf(name) }, output: "game" }
+      : recordingWork(whole(audio!, seconds, name), name);
+    this.files.startFrom(work, `The sound of ${name}`);
   }
 
   // ------------------------------------------------------------------ a recording
@@ -596,6 +883,93 @@ export default class Application {
     );
   }
 
+  takeApart(): void {
+    const { recording } = this.project;
+    const from = this.cut;
+    const cut = recording?.cuts[from];
+    if (!recording || !cut) return;
+    this.player.stop();
+    this.openApart(
+      cut.name,
+      async () => finished(await this.recordings.heard(recording), recording, cut),
+      (sounds, where) => {
+        if (where === "after") return void this.addParts(recording, from, sounds);
+        if (this.project.recording !== recording) return;
+        this.become(
+          "Mix",
+          { mix: addLanes(EMPTY_MIX, this.lanesOf(sounds)) },
+          "Every sound has a lane now; Undo goes back."
+        );
+      }
+    );
+  }
+
+  /** Counts what is taken apart, to tell one from the next. */
+  private aparts = 0;
+
+  private openApart(
+    name: string,
+    make: () => Promise<Rendered>,
+    use: ApartHost["use"],
+    uses?: "mix"
+  ): void {
+    const key = String(++this.aparts);
+    let made: Promise<Ears> | undefined;
+    const samples = () =>
+      (made ??= make().then((heard) => ({
+        samples: mixed(heard),
+        ears: heard.channels.length > 1 ? heard.channels : [],
+      })));
+    this.apartDialog.open(
+      {
+        name,
+        samples,
+        map: async (fineness) => this.separator.map(await samples(), SAMPLE_RATE, key, fineness),
+        lift: async (what: Lifted) => this.separator.lift(await samples(), SAMPLE_RATE, key, what),
+        play: (part, from) => {
+          this.aside = true;
+          this.player.play(
+            { channels: channelsOf(part), sampleRate: SAMPLE_RATE, loops: false },
+            { loop: false, ...(from === undefined ? {} : { from }) }
+          );
+          this.showPlaying();
+        },
+        stop: () => this.player.stop(),
+        position: () => this.player.position,
+        closed: () => this.separator.rest(),
+        use,
+      },
+      uses
+    );
+  }
+
+  /** Puts the sounds found in a cut after the recording, each with a cut of its own. */
+  private async addParts(
+    recording: Recording,
+    from: number,
+    taken: readonly TakenOut[]
+  ): Promise<void> {
+    const parts = taken.map((t) => t.part);
+    try {
+      const { name } = recording.cuts[from];
+      const raw = await this.recordings.original(recording);
+      const { audio, seconds, spans, heard } = withParts(raw, parts);
+      const sounds = spans.map((span, i) => {
+        const { name: own, named } = taken[i];
+        return { ...span, name: named ? own : `${name} ${own}` };
+      });
+      if (this.project.recording !== recording) return;
+      this.recordings.know(audio, heard);
+      const next = withSounds(recording, from, audio, seconds, sounds);
+      this.project.editRecording("Take apart", next);
+      this.chooseCut(recording.cuts.length);
+      this.fit();
+      this.notify(`${parts.length} sound${parts.length === 1 ? "" : "s"} added`, 4000);
+    } catch (error) {
+      this.notify((error as Error).message, 5000);
+    }
+  }
+
   findSounds(): void {
     const { recording, name } = this.project;
     if (!recording) return;
@@ -617,7 +991,13 @@ export default class Application {
   }
 
   private split(): void {
-    const { recording } = this.project;
+    const { recording, mix } = this.project;
+    if (mix) {
+      const next = splitLane(mix, this.lane, this.cue);
+      if (!next) return this.notify("Put the red line inside the chosen lane's sound first.", 4000);
+      this.project.editMix("Cut a lane in two", next);
+      return this.chooseLane(this.lane + 1);
+    }
     const next = recording && splitCut(recording, this.cue);
     if (next) {
       this.project.editRecording("Cut in two", next);
@@ -697,12 +1077,14 @@ export default class Application {
   }
 
   private showHead(at: number): void {
-    if (this.project.recording) this.waveform.setHead(at);
+    if (this.project.mix) this.mixView.setHead(at);
+    else if (this.project.recording) this.waveform.setHead(at);
     else this.timeline.setHead(at);
   }
 
   private fit(): void {
-    if (this.project.recording) this.waveform.fit();
+    if (this.project.mix) this.mixView.fit();
+    else if (this.project.recording) this.waveform.fit();
     else this.timeline.fit();
   }
 
@@ -730,7 +1112,11 @@ export default class Application {
 
   private step(by: number): void {
     const { notes } = this;
-    const { recording } = this.project;
+    const { recording, mix } = this.project;
+    if (mix) {
+      if (mix.lanes[this.lane + by]) this.chooseLane(this.lane + by);
+      return;
+    }
     if (recording) {
       const next = this.cut < 0 ? 0 : this.cut + by;
       if (recording.cuts[next]) this.chooseCut(next);
@@ -743,7 +1129,17 @@ export default class Application {
   }
 
   private nudge(time: number, semitones: number): void {
-    const { sound, recording } = this.project;
+    const { sound, recording, mix } = this.project;
+    const lane = mix?.lanes[this.lane];
+    if (mix && lane) {
+      if (semitones) this.step(-Math.sign(semitones));
+      else
+        this.project.editMix(
+          "Move a lane",
+          changeLane(mix, this.lane, { at: lane.at + time / 100 })
+        );
+      return;
+    }
     const cut = recording?.cuts[this.cut];
     if (recording && cut && time) {
       // Shift, which makes notes go further, moves a cut's end.
@@ -766,6 +1162,13 @@ export default class Application {
   }
 
   private removeSelected(): void {
+    const { mix } = this.project;
+    if (mix) {
+      if (!mix.lanes[this.lane]) return;
+      const { lane } = this;
+      this.laneRemoved(lane);
+      return this.project.editMix("Remove a lane", removeLane(mix, lane));
+    }
     if (this.project.recording) return this.waveform.remove();
     if (!this.selection.length) return;
     const gone = this.selection;
@@ -775,7 +1178,12 @@ export default class Application {
 
   /** Puts a copy of the chosen notes right after them. */
   private duplicate(): void {
-    const { sound } = this.project;
+    const { sound, mix } = this.project;
+    if (mix) {
+      if (!mix.lanes[this.lane]) return;
+      this.project.editMix("Copy a lane", copyLane(mix, this.lane));
+      return this.chooseLane(this.lane + 1);
+    }
     const events = this.selection.map((ref) => ({ ref, event: noteAt(sound, ref) }));
     if (!events.length) return;
     const basis = basisOf(sound);
@@ -817,10 +1225,12 @@ export default class Application {
   private async samples(): Promise<Rendered | null> {
     if (this.rendered) return this.rendered;
     const run = this.renderRun;
-    const { sound, recording } = this.project;
+    const { sound, recording, mix } = this.project;
     if (recording) return this.recordings.heard(recording);
     const silent = new Set(tracksOf(sound).flatMap((_, i) => (this.isSilent(i) ? [i] : [])));
-    const made = await render(sound, silent);
+    const made = await (mix
+      ? renderMix(mix, this.laneSounds, (i) => !this.isSilentLane(i))
+      : render(sound, silent));
     if (run !== this.renderRun) return null;
     return (this.rendered = made);
   }
@@ -868,9 +1278,10 @@ export default class Application {
   }
 
   /** Plays a sound of the list without opening it. */
-  private playAside({ id, sound, handle, cut }: GameSound): Promise<void> {
+  private playAside({ id, sound, handle, cut, mix }: GameSound): Promise<void> {
     return this.playOther(id, async () => {
       if (sound) return render(sound);
+      if (mix) return renderMix(mix, new LaneSounds());
       const file = await handle.getFile();
       if (!cut) return decodeAudio(new Uint8Array(await file.arrayBuffer()));
       const { recording } = fromSoundFile(JSON.parse(await file.text()));
@@ -992,7 +1403,8 @@ export default class Application {
   record(): void {
     if (this.recordDialog.isOpen) return;
     // Asked first: a "no" afterwards would throw the new recording away.
-    if (!this.files.confirmDiscard("Record a new sound")) return;
+    // Into a mix, it is only added.
+    if (!this.project.mix && !this.files.confirmDiscard("Record a new sound")) return;
     this.player.stop();
     void this.recordDialog.open();
   }
@@ -1025,8 +1437,36 @@ export default class Application {
     );
   }
 
+  /** One file is opened; several, or any while a mix is open, get lanes. */
+  private async importFiles(files: readonly File[]): Promise<void> {
+    if (!files.length) return;
+    const { mix } = this.project;
+    if (!mix && files.length === 1) return this.importFile(files[0]);
+    const sources: Source[] = [];
+    const failed: string[] = [];
+    for (const file of files) {
+      try {
+        sources.push(...(await this.sourcesOfFile(file)));
+      } catch (error) {
+        failed.push(`${file.name}: ${(error as Error).message}`);
+      }
+    }
+    if (sources.length && mix) this.addToMix("Add sounds", sources);
+    else if (sources.length)
+      this.files.startFrom(
+        mixWork(addLanes(EMPTY_MIX, sources), "Mix"),
+        `Opened ${sources.length} sounds as a mix`
+      );
+    if (failed.length) this.notify(failed.join(" "), 8000);
+  }
+
   private async importFile(file: File): Promise<void> {
     try {
+      if (file.name.toLowerCase().endsWith(SOUND_EXTENSION)) {
+        const work = fromSoundFile(JSON.parse(await file.text()));
+        this.files.startFrom(work, `Opened a copy of ${file.name}`);
+        return;
+      }
       if (/\.json$/i.test(file.name)) {
         this.startFromGame(await file.text(), { message: `Opened a copy of ${file.name}` });
       } else await this.startFromAudio(file, file.name.replace(/\.\w+$/, ""), file.name);
@@ -1152,18 +1592,18 @@ export default class Application {
     const picker = $<HTMLInputElement>("#soundInput");
     $("#importSound").addEventListener("click", () => picker.click());
     picker.addEventListener("change", () => {
-      const [file] = picker.files ?? [];
+      const files = [...(picker.files ?? [])];
       picker.value = ""; // the same file can be picked again
-      if (file) void this.importFile(file);
+      void this.importFiles(files);
     });
     window.addEventListener("dragover", (ev) => {
       if (ev.dataTransfer?.types.includes("Files")) ev.preventDefault();
     });
     window.addEventListener("drop", (ev) => {
-      const [file] = ev.dataTransfer?.files ?? [];
-      if (!file) return;
+      const files = [...(ev.dataTransfer?.files ?? [])];
+      if (!files.length) return;
       ev.preventDefault();
-      void this.importFile(file);
+      if (!this.apartDialog.isOpen) void this.importFiles(files);
     });
   }
 
@@ -1183,7 +1623,8 @@ export default class Application {
       setTool: (tool) => this.setTool(tool),
       selectAll: () => this.select(this.notes),
       cancel: () => {
-        if (this.project.recording) this.waveform.cancel();
+        if (this.project.mix) this.mixView.cancel();
+        else if (this.project.recording) this.waveform.cancel();
         else if (!this.timeline.cancel()) this.select([]);
       },
       remove: () => this.removeSelected(),
@@ -1193,10 +1634,17 @@ export default class Application {
       split: () => this.split(),
       join: () => this.join(),
       fit: () => this.fit(),
-      zoom: (by) => (this.project.recording ? this.waveform : this.timeline).zoom(by),
+      zoom: (by) =>
+        (this.project.mix
+          ? this.mixView
+          : this.project.recording
+            ? this.waveform
+            : this.timeline
+        ).zoom(by),
     });
     window.addEventListener("keydown", (ev) => {
-      if (this.recordDialog.isOpen) return; // the keys are the dialog's
+      // The keys are the dialog's.
+      if (this.recordDialog.isOpen || this.apartDialog.isOpen) return;
       if ($<HTMLDialogElement>("#textDialog").open) return;
       // Space presses the button that has the keyboard, as everywhere.
       const pressed = (ev.target as Element).closest?.("button, a, select, input[type=checkbox]");
@@ -1237,6 +1685,10 @@ export default class Application {
     this.panel.render();
   }
 }
+
+/** Each ear's samples, or one for both. */
+const channelsOf = ({ samples, ears }: Partial<Ears> & Pick<Ears, "samples">) =>
+  ears?.length ? ears : [samples];
 
 /** What a game reads, and whether it plays this sound's notes. */
 function readsOf(manifest: GameManifest, sound: SoundAsset | null): string {

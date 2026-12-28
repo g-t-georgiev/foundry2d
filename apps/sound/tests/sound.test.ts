@@ -37,6 +37,9 @@ import {
 import { SoundProject } from "../src/model/SoundProject";
 import { TEMPLATES } from "../src/templates";
 
+/** An empty mix has no notes. */
+const WITH_NOTES = TEMPLATES.filter((t) => t.id !== "mix");
+
 const text = (name: string) =>
   readFileSync(
     new URL(`../../../packages/contracts/tests/fixtures/${name}.sound.json`, import.meta.url),
@@ -50,6 +53,7 @@ const first = { track: 0, note: 0 };
 
 const quiet = { channels: [new Float32Array(10)], sampleRate: 48_000, loops: false };
 const silence: Maker = {
+  mix: () => Promise.reject(new Error("not asked for")),
   render: () => Promise.resolve(quiet),
   heard: () => Promise.resolve(quiet),
   notes: () => Promise.resolve(effect),
@@ -92,7 +96,7 @@ describe("a game's files", () => {
 });
 
 describe("templates", () => {
-  it.each(TEMPLATES.map((t) => [t.id, t.sound] as const))("%s can be worked on", (_, sound) => {
+  it.each(WITH_NOTES.map((t) => [t.id, t.sound] as const))("%s can be worked on", (_, sound) => {
     expect(problemsOf(sound)).toEqual([]);
   });
 });
@@ -162,7 +166,7 @@ describe("sounds", () => {
   });
 
   it("turn into another kind and stay readable", () => {
-    for (const { sound } of TEMPLATES) {
+    for (const { sound } of WITH_NOTES) {
       for (const kind of ["once", "loop", "siren"] as const) {
         const other = convert(sound, kind);
         expect(kindOf(other)).toBe(kind);

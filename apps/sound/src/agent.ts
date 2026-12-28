@@ -22,7 +22,7 @@ export function letAgentsCompose(app: Application): void {
       file: fileName,
       inLibrary: libraryId !== null,
       unsaved: dirty,
-      kind: project.recording ? "recording" : "notes",
+      kind: project.mix ? "mix" : project.recording ? "recording" : "notes",
       playing: app.player.playing,
       revision,
       game: app.gameReads,
@@ -31,7 +31,7 @@ export function letAgentsCompose(app: Application): void {
   };
   /** How loud all of it is, which an agent can't hear. */
   const measured = async () => {
-    const sound = project.recording ? null : forGame(project.sound);
+    const sound = project.recording || project.mix ? null : forGame(project.sound);
     if (!sound) return null;
     const { channels } = await render(sound);
     const peak = peakOf(channels);
@@ -42,11 +42,17 @@ export function letAgentsCompose(app: Application): void {
     state,
     read: async () => {
       const now = state();
-      const { recording, ...work } = toSoundFile(project.work);
+      const { recording, mix, ...work } = toSoundFile(project.work);
       // A recording's audio is long, and nothing an agent can read.
+      const silent = "data:audio;base64,";
       const sound = recording
-        ? { ...work, recording: { ...recording, audio: "data:audio;base64," } }
-        : work;
+        ? { ...work, recording: { ...recording, audio: silent } }
+        : mix
+          ? {
+              ...work,
+              mix: { lanes: mix.lanes.map((l) => (l.audio ? { ...l, audio: silent } : l)) },
+            }
+          : work;
       return { ...now, sound, loudness: await measured() };
     },
     change: async ({ sound, revision: read }) => {
@@ -54,8 +60,8 @@ export function letAgentsCompose(app: Application): void {
       if (read !== revision || project.dragging) {
         throw new Error("The user changed the sound meanwhile. Read it again, and try once more.");
       }
-      if (project.recording || next.recording)
-        throw new Error("A recording is the user's to work on.");
+      if (project.recording || next.recording || project.mix || next.mix)
+        throw new Error("Recordings and mixes are the user's to work on.");
       project.edit("Change the sound (AI agent)", next.sound);
       return { ...state(), loudness: await measured() };
     },

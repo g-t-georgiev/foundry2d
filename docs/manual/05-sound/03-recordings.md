@@ -53,6 +53,10 @@ Under **Finding sounds**:
 
 Both replace the boxes; **Undo** brings the old ones back.
 
+## Sounds heard at the same time
+
+**Take apart…** under **Finding sounds** shows the chosen box as a map of its tones and noises, on which you pick what belongs together (see [Taking sounds apart, and mixing them](04-mixing.md)).
+
 ## Cleaning up
 
 Under **Clean up**. The recording itself stays as it is: everything here can be changed or taken back later, also after saving.
@@ -85,4 +89,4 @@ The panel says how much the notes sound like the recording, and how large they a
 
 The work file (`.gs2dsound`) keeps the whole recording with its boxes, so you can cut it again later.
 
-**Export OGG** and **Export MP3** make files about a tenth the size of WAV. Several sounds are exported together as a `.zip`. A recording that wasn't cut or cleaned is exported in its own format exactly as it came. A game gets a file for each ticked sound whenever the work file is saved in its folder (see [Sounds in a game](04-games.md)).
+**Export OGG** and **Export MP3** make files about a tenth the size of WAV. Several sounds are exported together as a `.zip`. A recording that wasn't cut or cleaned is exported in its own format exactly as it came. A game gets a file for each ticked sound whenever the work file is saved in its folder (see [Sounds in a game](05-games.md)).

@@ -31,6 +31,17 @@ interface SoundApp {
   waveform: { xOf(seconds: number): number };
 }
 
+interface MixApp {
+  project: {
+    mix: {
+      lanes: { name: string; at: number; level: number; muted?: boolean; seconds: number }[];
+    } | null;
+  };
+}
+
+const lanes = (page: Page) =>
+  page.evaluate(() => (window.foundry as unknown as MixApp).project.mix?.lanes ?? null);
+
 /** A tone as a WAV file. */
 const toneFile = (name: string, hz: number, seconds: number) => ({
   name: `${name}.wav`,
@@ -518,6 +529,112 @@ test("what the computer plays is recorded by sharing it", async ({ page }) => {
   });
   await expect(dialog).toBeHidden();
   await expect(page.locator("#statMessage")).toContainText(/^Recorded 1\.\d s/);
+});
+
+test("sounds heard at the same time are taken apart, and followed closely", async ({ page }) => {
+  await openApp(page, "./?new=effect");
+  const rate = 48_000;
+  const samples = new Float32Array(rate * 2);
+  let phase = 0;
+  for (let i = 0; i < samples.length; i++) {
+    const t = i / rate;
+    if (t > 0.2 && t < 1.2) {
+      for (let h = 1; h < 6; h++)
+        samples[i] += (0.15 / h) * Math.sin(2 * Math.PI * 300 * h * t) * Math.exp(-3 * (t - 0.2));
+    }
+    if (t > 0.6 && t < 1.1) {
+      phase += (2 * Math.PI * (1700 + 3000 * (t - 0.6))) / rate;
+      samples[i] += 0.2 * Math.sin(phase);
+    }
+  }
+  await page.setInputFiles("#soundInput", {
+    name: "both.wav",
+    mimeType: "audio/wav",
+    buffer: Buffer.from(encodeWav([samples], rate)),
+  });
+  const panel = page.locator("#panel");
+  await expect(panel).toContainText(/sound \d+% like it/, { timeout: 30_000 });
+
+  await panel.getByRole("button", { name: "Take apart…" }).click();
+  const dialog = page.locator("#apartDialog");
+  const names = dialog.getByLabel(/^Name of sound/);
+  await expect(names.first()).toBeVisible({ timeout: 30_000 });
+  const found = await names.count();
+  expect(found).toBeGreaterThan(1);
+  const name = (n: number) => names.nth(n).inputValue();
+  await dialog.getByLabel(`Play ${await name(0)}`, { exact: true }).click();
+  await expect.poll(() => app(page, (a) => a.player.playing)).toBe(true);
+
+  // The user puts two together: one sound fewer, until it is undone.
+  const [first, second] = [await name(0), await name(1)];
+  await dialog.getByLabel(`Choose ${second}`, { exact: true }).click();
+  await dialog.getByLabel(`Give what is chosen to ${first}`, { exact: true }).click();
+  await expect(names).toHaveCount(found - 1);
+  await page.keyboard.press("Control+z");
+  await expect(names).toHaveCount(found);
+  // Left out, a sound isn't added.
+  await dialog.getByLabel(`Use ${second}`, { exact: true }).uncheck();
+  await expect(dialog.locator("#apartUse")).toHaveText(
+    found === 2 ? "Add 1 sound" : `Add ${found - 1} sounds`
+  );
+  await dialog.getByLabel(`Use ${second}`, { exact: true }).check();
+  await names.first().fill("Bell");
+  await names.first().press("Enter");
+  await dialog.locator("#apartUse").click();
+  await expect(dialog).toBeHidden();
+  const cuts = () => app(page, (a) => a.project.recording!.cuts.map((c) => c.on));
+  await expect.poll(cuts).toEqual([false, ...Array<boolean>(found).fill(true)]);
+  expect(await app(page, (a) => a.project.recording!.cuts[1].name)).toBe("Bell");
+
+  // Their notes are as close as is asked for.
+  const like = async () =>
+    Number(/sound (\d+)% like it/.exec(await panel.innerText())?.[1] ?? Number.NaN);
+  await panel.getByLabel("Follow it").selectOption("melody");
+  await expect.poll(like, { timeout: 30_000 }).toBeGreaterThan(0);
+  await panel.getByLabel("Follow it").selectOption("closest");
+  await expect(panel).toContainText("All its tones and noises", { timeout: 30_000 });
+  expect(await like()).toBeGreaterThan(70);
+
+  await page.keyboard.press("Control+z");
+  await page.keyboard.press("Control+z");
+  await page.keyboard.press("Control+z");
+  await expect.poll(cuts).toEqual([true]);
+});
+
+test("several files are mixed, and a lane is taken apart again", async ({ page }) => {
+  await openApp(page, "./?new=effect");
+  await page.setInputFiles("#soundInput", [toneFile("low", 220, 1), toneFile("high", 2000, 0.5)]);
+  await expect.poll(async () => (await lanes(page))?.map((l) => l.name)).toEqual(["low", "high"]);
+  await expect(page.locator("#mixBox")).toBeVisible();
+  const panel = page.locator("#panel");
+
+  // The second starts later, and the first is turned down.
+  const box = (await page.locator("#mixLanes").boundingBox())!;
+  await page.mouse.click(box.x + 80, box.y + 190);
+  await panel.getByLabel("Starts at (s)").fill("0.5");
+  await panel.getByLabel("Starts at (s)").press("Enter");
+  await expect.poll(async () => (await lanes(page))![1].at).toBe(0.5);
+  await panel.getByRole("button", { name: /mute.*: low|low.*mute/i }).click();
+  await expect.poll(async () => (await lanes(page))![0].muted).toBe(true);
+  await page.keyboard.press("Control+z");
+  await expect.poll(async () => (await lanes(page))![0].muted ?? false).toBe(false);
+
+  // A third file joins them; what is exported has them all.
+  await page.setInputFiles("#soundInput", toneFile("end", 700, 0.25));
+  await expect.poll(async () => (await lanes(page))?.length).toBe(3);
+  const file = await readFile(await (await exported(page, "wav")).path());
+  expect((file.length - 44) / 2 / 48_000).toBeCloseTo(1, 1);
+
+  // As one recording it is taken apart, and its sounds get lanes of their own.
+  await panel.getByRole("button", { name: "As a recording…" }).click();
+  await expect.poll(() => app(page, (a) => a.project.recording?.seconds ?? 0)).toBeGreaterThan(0.9);
+  await expect(panel).toContainText(/sound \d+% like it/, { timeout: 30_000 });
+  await panel.getByRole("button", { name: "Take apart…" }).click();
+  const dialog = page.locator("#apartDialog");
+  await expect(dialog.getByLabel(/^Name of sound/).first()).toBeVisible({ timeout: 30_000 });
+  await dialog.locator("#apartMix").click();
+  await expect(dialog).toBeHidden({ timeout: 30_000 });
+  await expect.poll(async () => (await lanes(page))?.length ?? 0).toBeGreaterThan(1);
 });
 
 test("a recording's harmonics are shown, and its melody gets another wave", async ({ page }) => {

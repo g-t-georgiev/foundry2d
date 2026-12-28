@@ -4,7 +4,7 @@ import { placePath, type DirectoryHandleLike, type FileHandleLike } from "@gs2d/
 import { isDrawingPath, readDrawing } from "../../packer/src/io/drawings";
 import { fromSoundFile } from "../../sound/src/io/soundFile";
 import { decodeAudio, mixed } from "../../sound/src/audio/audioFile";
-import { drawPicture, drawRecording } from "../../sound/src/ui/picture";
+import { drawMix, drawPicture, drawRecording } from "../../sound/src/ui/picture";
 
 /*
  * What the work files look like, for the hub's lists and details: a
@@ -248,7 +248,8 @@ export class Pictures {
       });
     }
     if (kindOf(path) === "sound") {
-      const { sound, recording } = fromSoundFile(JSON.parse(await file.text()));
+      const { sound, recording, mix } = fromSoundFile(JSON.parse(await file.text()));
+      if (mix) return drawMix(mix, 320, 200);
       if (!recording) return drawPicture(sound, 320, 200);
       const heard = await decodeAudio(dataUrlToBytes(recording.audio).bytes);
       return drawRecording(recording, mixed(heard), 320, 200);

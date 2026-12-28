@@ -1,4 +1,5 @@
 import type { SoundAsset, SoundLoopAsset } from "@gs2d/contracts";
+import { heardFor, laneEnd, type Mix } from "../model/mix";
 import { cutUnder, type Recording } from "../model/recording";
 import { basisOf, durationOf, endOf, kindOf, lfoPeriod, startOf, tracksOf } from "../model/sound";
 
@@ -8,6 +9,18 @@ import { basisOf, durationOf, endOf, kindOf, lfoPeriod, startOf, tracksOf } from
  */
 
 const COLOURS = ["#3b82f6", "#facc15", "#22c55e", "#f472b6", "#38bdf8", "#fb923c", "#a78bfa"];
+/** Many sounds beside each other need more. */
+const MORE = [
+  ...COLOURS,
+  "#f87171",
+  "#2dd4bf",
+  "#a3e635",
+  "#e879f9",
+  "#fcd9a8",
+  "#94a3b8",
+  "#c08457",
+];
+export const soundColour = (sound: number) => MORE[sound % MORE.length];
 export const colourOf = (track: number) => COLOURS[track % COLOURS.length];
 
 /** The pitches a picture of the sound covers, with some room around them. */
@@ -111,6 +124,23 @@ const canvasOf = (width: number, height: number) => {
 export function drawPicture(sound: SoundAsset, width: number, height: number): HTMLCanvasElement {
   const { canvas, context } = canvasOf(width, height);
   paintSound(context, sound, { width, height });
+  return canvas;
+}
+
+/** A small picture of a mix: its lanes, one under the other. */
+export function drawMix({ lanes }: Mix, width: number, height: number): HTMLCanvasElement {
+  const { canvas, context } = canvasOf(width, height);
+  const seconds = Math.max(0.1, ...lanes.map(laneEnd));
+  const each = (height - 8) / Math.max(4, lanes.length);
+  lanes.forEach((lane, i) => {
+    context.fillStyle = lane.muted ? "#55555f" : soundColour(i);
+    context.fillRect(
+      4 + (lane.at / seconds) * (width - 8),
+      4 + i * each,
+      Math.max(2, (heardFor(lane) / seconds) * (width - 8)),
+      Math.max(1, each - 3)
+    );
+  });
   return canvas;
 }
 

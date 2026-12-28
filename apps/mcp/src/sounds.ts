@@ -18,6 +18,7 @@ import {
   toSoundFile,
 } from "../../sound/src/io/soundFile";
 import { soundText } from "../../sound/src/io/soundJson";
+import { laneEnd, mixSeconds } from "../../sound/src/model/mix";
 import {
   addNotes,
   addTrack,
@@ -107,7 +108,11 @@ function noteText(event: SoundSequenceEvent, basis: number): string {
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
 
 /** What an agent is told of a sound, or of one track of it. */
-export function describeSound(path: string, { sound, recording, set }: SoundWork, only?: number) {
+export function describeSound(
+  path: string,
+  { sound, recording, mix, set }: SoundWork,
+  only?: number
+) {
   const where = set === undefined ? "" : `, of the set ${set}`;
   if (recording) {
     const { cuts, seconds, noise, loudness: loud } = recording;
@@ -120,6 +125,15 @@ export function describeSound(path: string, { sound, recording, set }: SoundWork
       ...(loud
         ? [`Its loudness is ${loud === "even" ? "evened out" : "as high as it goes"}.`]
         : []),
+    ].join("\n");
+  }
+  if (mix) {
+    return [
+      `${path}: a mix of ${plural(mix.lanes.length, "sound")}, ${number(mixSeconds(mix))} s${where}. It is worked on in Sound, by the user.`,
+      ...mix.lanes.map(
+        (l) =>
+          `  ${l.name}: ${number(l.at)} to ${number(laneEnd(l))} s, level ${number(l.level)}${l.muted ? ", left out" : ""}`
+      ),
     ].join("\n");
   }
   const kind = kindOf(sound);
@@ -446,6 +460,7 @@ function changed(sound: SoundAsset, change: SoundChange): SoundAsset {
 /** The work with the changes made, all or none. */
 export function changeSound(work: SoundWork, changes: readonly SoundChange[]): SoundWork {
   if (work.recording) throw new Refusal("It is a recording, which the user works on in Sound.");
+  if (work.mix) throw new Refusal("It is a mix, which the user works on in Sound.");
   const sound = changes.reduce(changed, work.sound);
   const waves = { ...BUILTIN_WAVES, ...sound.customWaves, ...sound.harmonicWaves };
   const missing = [...usedWaves(sound)].find((name) => !Object.hasOwn(waves, name));
@@ -486,6 +501,7 @@ const MAKER: Maker = {
   notes: inStudio,
   ogg: inStudio,
   mp3: inStudio,
+  mix: inStudio,
   canOgg: () => Promise.resolve(true),
 };
 
