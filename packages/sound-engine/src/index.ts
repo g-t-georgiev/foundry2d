@@ -8,4 +8,10 @@ export * from "./render";
 export * from "./timing";
 export * from "./waves";
 export { parseSoundAsset, validateSoundAsset } from "@gs2d/contracts";
-export type { SoundAsset, SoundLoopAsset, SoundSequenceAsset } from "@gs2d/contracts";
+export type {
+  HarmonicWaveSpec,
+  SoundAsset,
+  SoundLoopAsset,
+  SoundSequenceAsset,
+  WaveTable,
+} from "@gs2d/contracts";

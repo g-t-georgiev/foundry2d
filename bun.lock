@@ -299,7 +299,7 @@
     },
     "packages/sound-engine": {
       "name": "@gs2d/sound-engine",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "devDependencies": {
         "@gs2d/contracts": "workspace:*",
         "typescript": "^5.4.0",
