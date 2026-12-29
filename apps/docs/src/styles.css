@@ -237,6 +237,12 @@ body {
   border-radius: 6px;
 }
 
+/* Drawings, unlike screenshots, need no frame. */
+.article img[src*=".svg"] {
+  border: 0;
+  border-radius: 0;
+}
+
 .article code {
   font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
   font-size: 0.9em;
