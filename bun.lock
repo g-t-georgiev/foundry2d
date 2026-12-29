@@ -15,7 +15,7 @@
     },
     "apps/desktop": {
       "name": "@apps/desktop",
-      "version": "0.5.2",
+      "version": "0.5.3",
       "devDependencies": {
         "@tauri-apps/cli": "^2.13.1",
       },
