@@ -15,6 +15,11 @@ export interface GameManifest {
   version: 1;
   /** The game's name. */
   game: string;
+  /**
+   * Whether this folder is a skin: it holds only what is different from its game, so
+   * a kind without files is no reason for a warning. Default false.
+   */
+  skin?: boolean;
   contracts: Partial<{
     /** With the scales the game wants every sheet in. */
     spritesheet: SheetUse;
@@ -279,6 +284,8 @@ export function validateManifest(raw: unknown): ValidationResult {
   const errors: string[] = [];
   if (raw.version !== 1) errors.push("version must be 1.");
   if (!isText(raw.game)) errors.push("game must be the game's name.");
+  if (raw.skin !== undefined && typeof raw.skin !== "boolean")
+    errors.push("skin must be true or false.");
   if (!isRecord(raw.contracts)) errors.push("contracts must list the kinds the game reads.");
   else {
     for (const [kind, use] of Object.entries(raw.contracts)) {

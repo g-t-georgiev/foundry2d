@@ -49,6 +49,25 @@ describe("checking a game against its gs2d.json", () => {
     ]);
   });
 
+  it("takes a skin without a kind of file, as the game's own stays", () => {
+    const own = { ...(JSON.parse(fixture("gs2d.json")) as object), requires: undefined };
+    const only = (skin?: unknown) =>
+      checkGame(new Map([["gs2d.json", JSON.stringify({ ...own, skin })]]));
+    const none = ["spritesheet", "level", "sound"].map(
+      (kind) => `No ${kind} files where gs2d.json puts them.`
+    );
+    expect(only().warnings).toEqual(none);
+    expect(only(false).warnings).toEqual(none);
+    expect(only(true)).toMatchObject({ errors: [], warnings: [] });
+    expect(only("moss").errors).toEqual(["gs2d.json: skin must be true or false."]);
+    // What a skin does have is checked as ever.
+    const broken = game({
+      "gs2d.json": { ...own, skin: true },
+      "src/audio/sounds/odd.sound.json": "{ nope",
+    });
+    expect(checkGame(broken).errors).toHaveLength(1);
+  });
+
   it("tells clips that are drawn but not packed from those that are nowhere", () => {
     const manifest = JSON.stringify({ ...JSON.parse(fixture("gs2d.json")), workFiles: "art" });
     const { warnings, errors } = checkGame(

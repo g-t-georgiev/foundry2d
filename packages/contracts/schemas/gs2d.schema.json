@@ -13,6 +13,10 @@
           "type": "string",
           "description": "The game's name."
         },
+        "skin": {
+          "type": "boolean",
+          "description": "Whether this folder is a skin: it holds only what is different from its game, so a kind without files is no reason for a warning. Default false."
+        },
         "contracts": {
           "type": "object",
           "properties": {

@@ -260,8 +260,8 @@ export function checkGame(files: GameFiles, drawings: GameDrawings = new Map()):
       );
     }
   }
-  // Animation files are optional: clips come from frame names.
-  for (const kind of KINDS.filter((k) => k !== "animation")) {
+  // Animation files are optional: clips come from frame names. A skin has only what differs.
+  for (const kind of KINDS.filter((k) => k !== "animation" && !manifest.skin)) {
     if (assetPlace(manifest, kind) && !report.found[kind]?.length) {
       report.warnings.push(`No ${kind} files where gs2d.json puts them.`);
     }
