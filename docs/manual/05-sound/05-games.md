@@ -42,6 +42,8 @@ In the game, load its own sounds first, and then those of the chosen set over th
 
 When a work file inside the game's folder is saved, the game's file is written too, under the sound's **File name**. **Send to game**, in the menu of **Export**, does the same for a sound that isn't saved there.
 
+A sound with a work file is changed there: every save writes the game's file anew, and a change made to it by hand is lost. The work file belongs to the sound with the same **File name**, whatever the work file itself is called. More in [Work files and game files](../01-getting-started/04-game-manifest.md#work-files-and-game-files).
+
 The game says in its `gs2d.json` which files it reads, the one it likes best first:
 
 ```json
