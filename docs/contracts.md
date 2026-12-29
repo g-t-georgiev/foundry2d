@@ -157,7 +157,7 @@ As in the engines (PixiJS's `animations`, Phaser's `generateFrameNames` with `fr
     "spritesheet": { "dir": "assets/sprites", "tools": ["packer", "pixel"] },
     "animation": "assets/sprites",
     "level": { "dir": "assets/levels" },
-    "sound": "src/audio/sounds"
+    "sound": "assets/sounds"
   },
   "workFiles": "workFiles",
   "requires": {
@@ -234,14 +234,14 @@ The pilot is called **Nombit** (since 2026-12-27; "Arcade Maze Lab" before, and 
 - **Sheets:** the `spritesheet` contract, or TexturePacker JSON (Hash or Array), read into the contract and checked by its validator (frame names lose their image extension; trimmed → `source`, `anchor` → `pivot`, `meta.scale` → `scale`).
 - **Clips from frame names** (see [Clips from frame names](#clips-from-frame-names-decided-2026-11-28)): the frames of clip `X` are `X<sep><n>`; a lone sprite `X` is a one-frame clip; a series wins over a sprite of the same name. An `.animation.json` is optional and only overrides the frames and playback of the clips it names; its durations are not used.
 - **Timing is the game's, in whole game frames** (60.606 Hz, as the arcade counted; never clock time, no frame rates). The mouth follows the player's position in the tile (a 3-drawing clip is closed, half, wide as the arcade's table gives it; other counts spread over one 8-pixel chomp, so a 4-frame closed/half/wide/half works); the death is spread over its 110 frames; enemy bodies step every 8 frames (an estimate, to measure on footage); an energizer shows its next drawing every 10; the frightened flash (14-frame halves) is a game rule choosing the clip, not an animation.
-- **The art** (since 2026-12-27, the game's `3aabc40`) is Aseprite drawings in `art/sprites/`, letters and maze included, packed by the `.gs2dpack` beside them into one sheet, `assets/sprites/sprites.png` with `sprites.sheet.json` (padding 2, extrude 1), without an animation file. An enemy is its body with the eyes of its direction drawn over it; an eaten one is the eyes alone. Points are written with the small font.
+- **The art** (since 2026-12-27, the game's `3aabc40`) is Aseprite drawings in `workFiles/sprites/` (`art/sprites/` until 2026-12-29), letters and maze included, packed by the `.gs2dpack` beside them into one sheet, `assets/sprites/sprites.png` with `sprites.sheet.json` (padding 2, extrude 1), without an animation file. An enemy is its body with the eyes of its direction drawn over it; an eaten one is the eyes alone. Points are written with the small font.
 
 **Where the game reads** (no `public/`: a Vite game can't list it; root folders are bundled with `import.meta.glob` and hot-reloaded in dev, so **Send to game** shows up in a running dev build):
 
 - `assets/sprites/`: every `*.sheet.json`, every other `*.json` that is TexturePacker JSON (matched by its `meta.image`), every `*.animation.json` as overrides, and each sheet's image beside it. No fixed list; a later sheet wins for the clips it has.
 - `assets/levels/*.ldtk` (since 2026-12-25, level version 2: `maze.ldtk`, every LDtk level a maze to choose), and still `assets/levels/*.level.json`, any id (its level loader, `src/game/levels.ts`). A level with the id `classic` is shown as an edited copy of the built-in maze, which the golden replays keep.
-- `src/audio/sounds/*.sound.json`, bundled at build time. In dev builds a saved one is read again and played once (a loop for two seconds), without a reload; one the game can't use is refused with the reason, and the old one stays.
-- The game's `gs2d.json` places sprites and animations in `assets/sprites`, levels in `assets/levels`, sounds in `src/audio/sounds`, work files in `art`.
+- `assets/sounds/*.sound.json` (`src/audio/sounds/` until 2026-12-29), bundled at build time. In dev builds a saved one is read again and played once (a loop for two seconds), without a reload; one the game can't use is refused with the reason, and the old one stays.
+- The game's `gs2d.json` places sprites and animations in `assets/sprites`, levels in `assets/levels`, sounds in `assets/sounds`, work files in `workFiles`.
 
 **Level**: `tileSize` 8, 28 × 36 cells (rows 0–2 and 34–35 are HUD rows).
 

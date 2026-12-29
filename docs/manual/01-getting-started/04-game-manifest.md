@@ -171,7 +171,7 @@ When you export in the **Game Studio 2D** format (Pixel, Packer) from a window t
     "spritesheet": { "dir": "assets/sprites", "tools": ["packer"] },
     "animation": "assets/sprites",
     "level": { "dir": "assets/levels" },
-    "sound": "src/audio/sounds"
+    "sound": "assets/sounds"
   },
   "workFiles": "workFiles",
   "requires": {
