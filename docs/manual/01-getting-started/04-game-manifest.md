@@ -30,7 +30,7 @@ An open game fills the window: its files on the left, the game in the middle, th
 A game has a studio window of its own, and so does each tool you open from it. Those tools work **for that game**: their toolbar shows the game's name next to the project's.
 
 - Opening a game turns the start window into that game's window. Opening another game from there gives it a window of its own, so several can be open at once. To get the start window back, start the studio again.
-- **Send to game** names the game (**Send to Nombit**), and saving into the game's folder writes the game's files (below). **Send to** reaches that game's tools, and the home button goes back to its window.
+- **Send to game** names the game (**Send to Cave Run**), and saving into the game's folder writes the game's files (below). **Send to** reaches that game's tools, and the home button goes back to its window.
 - Unsaved work, recent files and saved projects are kept for each game. A game's window lists its own; the start window lists everything.
 - A tool opened from the start window works **without a game**: it has its own unsaved work, recent files and saves, and no **Send to game**.
 - **Close game**, or closing the game's window, closes its tools and stops its dev server. Unsaved work is kept.
@@ -101,8 +101,8 @@ A game that uses Vite is linked once:
 
 ```ts
 const studio = connectStudio(import.meta.hot, {
-  name: "Nombit",
-  currentLevel: () => ({ file: "assets/levels/maze.ldtk", level: "classic" }),
+  name: "Cave Run",
+  currentLevel: () => ({ file: "assets/levels/caves.ldtk", level: "Cave_1" }),
   playLevel: async ({ file, level }) => {
     // Start the level; throw an Error to say why it can't be played.
   },
@@ -160,7 +160,7 @@ When you export in the **Game Studio 2D** format (Pixel, Packer) from a window t
 ```json
 {
   "version": 1,
-  "game": "Nombit",
+  "game": "Cave Run",
   "contracts": {
     "spritesheet": 1,
     "animation": 1,
@@ -177,8 +177,8 @@ When you export in the **Game Studio 2D** format (Pixel, Packer) from a window t
   "requires": {
     "animation": { "clips": ["player.move.left", "player.death"] },
     "level": {
-      "grids": { "collision": ["wall", "gate"] },
-      "entities": ["Dot", "Energizer", "Player", "Enemy"]
+      "grids": { "collision": ["wall", "door"] },
+      "entities": ["Player", "Enemy", "Coin", "Key"]
     }
   }
 }
