@@ -161,7 +161,7 @@ pub fn open_design(
 
 /// The desktop tests start no other programs: what would open is written beside their answers.
 #[cfg(debug_assertions)]
-fn noted(path: &Path, program: Option<&Path>) -> bool {
+pub fn noted(path: &Path, program: Option<&Path>) -> bool {
     let Some(answers) = std::env::var_os("GS2D_TEST_PICK") else {
         return false;
     };
@@ -174,7 +174,7 @@ fn noted(path: &Path, program: Option<&Path>) -> bool {
     true
 }
 #[cfg(not(debug_assertions))]
-fn noted(_: &Path, _: Option<&Path>) -> bool {
+pub fn noted(_: &Path, _: Option<&Path>) -> bool {
     false
 }
 

@@ -1115,6 +1115,30 @@ test("a pack goes on watching its live folder, and Piskel's files open in Piskel
   expect(readFileSync(join(game, "art/sprites.gs2dpack"), "utf8")).not.toContain("gs2d-desktop-");
 });
 
+/** What was last given to the browser. */
+const openedOutside = () => {
+  const note = join(data, "pick.opened");
+  return existsSync(note) ? (JSON.parse(readFileSync(note, "utf8")) as { path: string }).path : "";
+};
+
+test("links that ask for a new window open the manual, or the browser", async () => {
+  const hub = await start();
+  await hub.locator('a[href*="pixel/"]').first().click();
+  const pixel = await windowAt(/\/pixel\//);
+  await toolReady(pixel);
+  // The manual, in a window of its own; this page stays.
+  await pixel.locator("help-button").click();
+  await pixel.getByRole("menuitem", { name: "Manual" }).click();
+  const manual = await windowAt(/\/docs\//);
+  expect(count(/\/pixel\//)).toBe(1);
+  expect(openedOutside()).toBe("");
+
+  await manual.evaluate(() => (location.hash = "#pixel/colours"));
+  await manual.getByRole("link", { name: "Lospec's palette list" }).click();
+  await expect.poll(openedOutside).toBe("https://lospec.com/palette-list");
+  expect(count(/\/docs\//)).toBe(1);
+});
+
 test("the hub offers a newer version, and refuses one the owner didn't sign", async () => {
   let version = "0.0.1";
   let downloads = 0;
@@ -1147,6 +1171,8 @@ test("the hub offers a newer version, and refuses one the owner didn't sign", as
     await hub.getByRole("button", { name: "Update to 99.0.0" }).click();
     const offer = hub.locator("#updateSection");
     await expect(offer.getByRole("heading")).toHaveText("Version 99.0.0 is here");
+    await offer.getByRole("link", { name: "What's new" }).click();
+    await expect.poll(openedOutside).toMatch(/\/releases\/tag\/v99\.0\.0$/);
     // Nothing is fetched before the user says so.
     expect(downloads).toBe(0);
     await offer.getByRole("button", { name: "Update and restart" }).click();

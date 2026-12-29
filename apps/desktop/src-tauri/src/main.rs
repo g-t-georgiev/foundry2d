@@ -76,7 +76,13 @@ fn main() {
                 .with_filter(|label| !label.starts_with(windows::OPENER) && !windows::is_quiet())
                 .build(),
         )
-        .plugin(tauri_plugin_opener::init())
+        // Its script would take the clicks on links to other sites, and ask for a command the
+        // pages may not use: `windows::follow` opens them.
+        .plugin(
+            tauri_plugin_opener::Builder::new()
+                .open_js_links_on_click(false)
+                .build(),
+        )
         .plugin(own_dialogs()) // before the next one
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
