@@ -11,6 +11,7 @@ use tauri::webview::NewWindowResponse;
 use tauri::{AppHandle, Manager, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 use tauri_plugin_opener::OpenerExt;
 
+use crate::programs::noted;
 use crate::session;
 use crate::target::{asks_to_open, site_path, Target, HUB, WORK_TOOLS};
 
@@ -149,6 +150,9 @@ fn follow(app: &AppHandle, from: Option<&str>, url: &Url) -> bool {
             }
         }
         if matches!(url.scheme(), "http" | "https") {
+            if noted(url.as_str().as_ref(), None) {
+                return false;
+            }
             if let Err(error) = app.opener().open_url(url.as_str(), None::<&str>) {
                 eprintln!("could not open {url}: {error}");
             }
