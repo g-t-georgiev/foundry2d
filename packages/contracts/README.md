@@ -44,7 +44,7 @@ Every release of the studio from 0.5.0 on has the package as a file:
 
 ```json
 "dependencies": {
-  "@gs2d/contracts": "https://github.com/g-t-georgiev/game-studio-2d/releases/download/v0.5.0/gs2d-contracts-1.0.0.tgz"
+  "@gs2d/contracts": "https://github.com/g-t-georgiev/game-studio-2d/releases/download/v0.5.1/gs2d-contracts-1.1.0.tgz"
 }
 ```
 
