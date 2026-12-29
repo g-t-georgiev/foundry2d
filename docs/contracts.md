@@ -159,7 +159,7 @@ As in the engines (PixiJS's `animations`, Phaser's `generateFrameNames` with `fr
     "level": { "dir": "assets/levels" },
     "sound": "src/audio/sounds"
   },
-  "workFiles": "art",
+  "workFiles": "workFiles",
   "requires": {
     "animation": { "clips": ["nibble.move.left", "nibble.death"] },
     "level": {

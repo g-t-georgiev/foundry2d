@@ -102,14 +102,17 @@ describe("game folders", () => {
     const dir = new FakeDir("game");
     const game = await createManifest(storage, dir, starterManifest("Maze"));
     await writeGameFiles(dir, [
-      { path: "art/levels/maze.gs2dlevel", data: "{}" },
-      { path: "art/hero.gs2dsprite", data: new Uint8Array([123, 125]) },
-      { path: "art/notes.txt", data: "" },
+      { path: "workFiles/levels/maze.gs2dlevel", data: "{}" },
+      { path: "workFiles/hero.gs2dsprite", data: new Uint8Array([123, 125]) },
+      { path: "workFiles/notes.txt", data: "" },
       { path: "assets/levels/1.level.json", data: "{}" },
     ]);
-    expect(await dir.read("art/hero.gs2dsprite")).toBe("{}");
+    expect(await dir.read("workFiles/hero.gs2dsprite")).toBe("{}");
     const files = await listWorkFiles(game, (name) => /\.gs2d(sprite|level|pack)$/.test(name));
-    expect(files.map((f) => f.path)).toEqual(["art/hero.gs2dsprite", "art/levels/maze.gs2dlevel"]);
+    expect(files.map((f) => f.path)).toEqual([
+      "workFiles/hero.gs2dsprite",
+      "workFiles/levels/maze.gs2dlevel",
+    ]);
     await expect(writeGameFiles(dir, [{ path: "../x.json", data: "" }])).rejects.toThrow(
       /inside the game/
     );
@@ -119,8 +122,10 @@ describe("game folders", () => {
     const storage = new MemoryStorage();
     const dir = new FakeDir("game");
     await createManifest(storage, dir, starterManifest("Maze"));
-    await writeGameFiles(dir, [{ path: "art/maze.gs2dlevel", data: "{}" }]);
-    const inside = await (await dir.getDirectoryHandle("art")).getFileHandle("maze.gs2dlevel");
+    await writeGameFiles(dir, [{ path: "workFiles/maze.gs2dlevel", data: "{}" }]);
+    const inside = await (
+      await dir.getDirectoryHandle("workFiles")
+    ).getFileHandle("maze.gs2dlevel");
     const build = (manifest: Parameters<typeof placePath>[0]) => [
       { path: placePath(manifest, "level", "1.level.json")!, data: '{"kind":"level"}' },
     ];

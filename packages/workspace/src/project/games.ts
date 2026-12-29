@@ -184,7 +184,7 @@ export function starterManifest(game: string): GameManifest {
       level: "assets/levels",
       sound: "assets/sounds",
     },
-    workFiles: "art",
+    workFiles: "workFiles",
     requires: { animation: { clips: [] }, level: { grids: {}, entities: [] } },
   };
 }

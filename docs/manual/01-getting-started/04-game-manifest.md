@@ -47,6 +47,21 @@ Work files belong in the game's repository, next to its code. Save one inside th
 
 Only the kinds the game reads, and lets that tool write, are written. Images go next to their sheet. The status bar says what was written, or why nothing was (no permission to write the folder, or a `gs2d.json` with problems: it is read again on every save). Work files saved elsewhere are not part of the game and export nothing.
 
+### Work files and game files
+
+Edit the work file; the studio writes the game's file from it. A change made by hand in a written file is lost the next time it is written, without a warning.
+
+| You edit                                 | The game gets                                                            | Written                                                                                                                           |
+| ---------------------------------------- | ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
+| `.gs2dsound`                             | `.sound.json`, or audio                                                  | When you save it in Sound                                                                                                         |
+| `.gs2dsprite`, or a drawing without tags | A sheet with its image, and its clip                                     | When you save it in Pixel                                                                                                         |
+| `.gs2dpack`, and the drawings beside it  | A sheet with its image                                                   | When you save the pack in Packer, or [while the game's dev server runs](../04-packer/05-exporting.md#packing-without-packer-open) |
+| `.ldtk`                                  | The same file: it lives in the game's levels folder and has no work file | When you save it in LDtk                                                                                                          |
+
+- **A sound without a work file** is its `.sound.json`: that one you can change by hand. It gets a work file the first time you save it in Sound, and from then on the work file is the one to edit.
+- **Moving or renaming the folder:** close the game's window, its tools and its dev server first, then change `workFiles` in `gs2d.json` to match, in the same upper and lower case. Recent files point at the old place; open them again from the game's window.
+- **Drawings without tags** give their sprites names that start with the pack's folder, such as `sprites/hero`. Moving the pack to a folder of another name renames them; clips from tags keep their names.
+
 ## The dev server
 
 With a `devServer` in the game's `gs2d.json`, **Start the game** runs the `dev` script of the game's `package.json`, or `start` without one, with the package manager the game uses (its `packageManager` field, or its lock file). The first time, the app shows the command and asks, since it runs the game's own code: only agree for a game you trust.
@@ -158,7 +173,7 @@ When you export in the **Game Studio 2D** format (Pixel, Packer) from a window t
     "level": { "dir": "assets/levels" },
     "sound": "src/audio/sounds"
   },
-  "workFiles": "art",
+  "workFiles": "workFiles",
   "requires": {
     "animation": { "clips": ["player.move.left", "player.death"] },
     "level": {

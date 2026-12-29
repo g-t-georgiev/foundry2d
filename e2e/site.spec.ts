@@ -348,7 +348,7 @@ test("a game's folder: its gs2d.json, its work files, and export on save", async
     Object.assign(window, {
       showDirectoryPicker: game,
       showSaveFilePicker: async ({ suggestedName }: { suggestedName: string }) => {
-        const art = await (await game()).getDirectoryHandle("art", { create: true });
+        const art = await (await game()).getDirectoryHandle("workFiles", { create: true });
         return art.getFileHandle(suggestedName, { create: true });
       },
     });
