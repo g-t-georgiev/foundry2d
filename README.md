@@ -78,7 +78,7 @@ packages/
 examples/           one small game drawn with each adapter
 docs/               this documentation
 e2e/                end-to-end tests (Playwright)
-scripts/            docs and site builds, screenshots, the Arcade maze preset, game:check, game:pack, game:plugin, dev:at
+scripts/            docs and site builds, screenshots, game:check, game:pack, game:plugin, dev:at
 ```
 
 ## Checks

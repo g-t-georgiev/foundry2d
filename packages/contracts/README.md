@@ -10,7 +10,7 @@ const { errors } = validateAsset(raw);
 if (errors.length) throw new Error(errors.join(" "));
 const sheet = raw as SpriteSheetAsset;
 
-const { levels } = levelsFromLdtk(await (await fetch("/assets/maze.ldtk")).json());
+const { levels } = levelsFromLdtk(await (await fetch("/assets/caves.ldtk")).json());
 ```
 
 ## What is in it
