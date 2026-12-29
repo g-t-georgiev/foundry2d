@@ -1,3 +1,5 @@
+<img src="docs/images/logo.svg" alt="" width="320">
+
 # Game Studio 2D
 
 A studio of tools for 2D games, built on one shared engine: a start page (the hub) and tools that work on their own and together, and with your game.
@@ -78,7 +80,7 @@ packages/
 examples/           one small game drawn with each adapter
 docs/               this documentation
 e2e/                end-to-end tests (Playwright)
-scripts/            docs and site builds, screenshots, game:check, game:pack, game:plugin, dev:at
+scripts/            docs and site builds, screenshots, the app's icon, game:check, game:pack, game:plugin, dev:at
 ```
 
 ## Checks

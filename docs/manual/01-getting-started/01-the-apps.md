@@ -1,5 +1,7 @@
 # The tools
 
+![Game Studio 2D's logo: five blocks, one for each tool, with the studio in the middle](../../images/logo.svg)
+
 Game Studio 2D is a start page and tools for 2D games that share one engine and one look. It works on standard files: drawings are [Aseprite](https://www.aseprite.org)'s `.aseprite` and levels are [LDtk](https://ldtk.io)'s `.ldtk`, so both programs open the same files. Each tool opens in a window of its own.
 
 | Tool       | Use it to…                                                                            | Work file    |
